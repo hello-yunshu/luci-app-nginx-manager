@@ -15,11 +15,8 @@ var responsiveTableSizingInstalled = false;
 var responsiveTableSizingFrame = null;
 
 function makeScrollableTable(table) {
-	return E('div', {
+	var wrapper = E('div', {
 		'class': 'nm-table-scroll',
-		'role': 'region',
-		'tabindex': '0',
-		'aria-label': _('Scrollable table'),
 		'keydown': function(ev) {
 			if (ev.target !== ev.currentTarget || (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight'))
 				return;
@@ -32,6 +29,29 @@ function makeScrollableTable(table) {
 				ev.preventDefault();
 		}
 	}, [table]);
+
+	function updateScrollRegion() {
+		if (wrapper.scrollHeight > wrapper.clientHeight || wrapper.scrollWidth > wrapper.clientWidth) {
+			wrapper.setAttribute('role', 'region');
+			wrapper.setAttribute('tabindex', '0');
+			wrapper.setAttribute('aria-label', _('Scrollable table'));
+		}
+		else {
+			wrapper.removeAttribute('role');
+			wrapper.removeAttribute('tabindex');
+			wrapper.removeAttribute('aria-label');
+		}
+	}
+
+	if (window.ResizeObserver) {
+		var observer = new ResizeObserver(updateScrollRegion);
+		observer.observe(wrapper);
+		observer.observe(table);
+	}
+	else
+		requestAnimationFrame(updateScrollRegion);
+
+	return wrapper;
 }
 
 function updateResponsiveTableSizing() {
@@ -68,7 +88,7 @@ function loadSharedCSS() {
 		var link = E('link', {
 			'id': 'nm-shared-css',
 			'rel': 'stylesheet',
-			'href': L.resource('nginx-manager/nginx-manager.css') + '?v=@PKG_FULL_VERSION@&ui=footer-pm-match-1&credentials=1&files-mobile-cards=6&toolbar-clearance=2&test-panel=4'
+			'href': L.resource('nginx-manager/nginx-manager.css') + '?v=@PKG_FULL_VERSION@&ui=footer-pm-match-1&credentials=1&files-mobile-cards=6&toolbar-clearance=2&test-panel=4&table-scroll=1'
 		});
 		document.head.appendChild(link);
 	}

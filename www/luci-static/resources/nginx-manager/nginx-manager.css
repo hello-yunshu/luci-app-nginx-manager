@@ -397,8 +397,14 @@ body:has(.floating-toolbar:not(.collapsed)) #maincontent #view:has(.nm-file-tool
 
 /* ===== 表格移动契约 / 窄屏 ===== */
 
-/* 外层滚动容器：表格在窄视口可横向滚动，不撑破文档 */
-.nm-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+/* 短表随内容自然撑开，长表和窄屏宽表仅在溢出时滚动。 */
+.nm-table-scroll {
+	max-width: 100%;
+	max-height: 400px;
+	overflow: auto;
+	-webkit-overflow-scrolling: touch;
+}
+#maincontent .nm-table-scroll > table.table { margin-block: 0 !important; }
 /* 主题可能把 section 内的表格拉出容器（Vantage 用负侧边距把表格加宽，并带
  * !important），滚动容器会把这截裁掉：首列内边距被吃掉，图标和文字贴着卡片
  * 左缘，还多出一段横向滚动。容器内的表格把宽度和负边距交回容器。 */
