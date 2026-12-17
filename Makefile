@@ -1,9 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
+# The recipe directory has to be captured before rules.mk is included: after
+# the include, MAKEFILE_LIST ends with the last file rules.mk pulled in, so the
+# version file was read from the staging dir instead of this recipe and
+# PKG_VERSION came out empty in the SDK build.
+PKG_MAKEFILE_DIR:=$(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-nginx-manager
-PKG_VERSION:=$(shell cat $(dir $(realpath $(lastword $(MAKEFILE_LIST))))VERSION)
+PKG_VERSION:=$(shell cat $(PKG_MAKEFILE_DIR)VERSION)
 PKG_RELEASE:=1
 
 PKG_LICENSE:=AGPL-3.0-only
