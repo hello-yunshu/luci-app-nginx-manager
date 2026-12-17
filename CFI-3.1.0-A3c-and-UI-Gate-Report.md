@@ -34,19 +34,27 @@
 ## 二、Real LuCI UI Gate（PR #66）
 
 ### 已解决
-1. 登录页在容器内不渲染时用同页表单 POST 建立会话，并记录 `loginMode`（本轮实测走 `form`，未触发兜底）。
+1. 登录页在容器内不渲染时用同页表单 POST 建立会话，并记录 `loginMode`（实测走 `form`，未触发兜底）。
 2. 失败时导出 `failure-state.json`（样式表规则数、资源传输、页面文本、console/请求错误）与整页截图。
 3. 容器缺 `uhttpd-mod-ubus` → 安装；缺 `ubus_prefix` → 显式 `uci set uhttpd.main.ubus_prefix='/ubus'`。
 4. `/ubus/` 探测方法错误（GET 本就不命中）→ 改为 JSON-RPC POST，实测 `200 {"jsonrpc":"2.0",…}`。
-5. rpcd `read/write` 是 ACL 组名 → 显式列出 `luci-base`、`luci-app-cloudflare-ip`。
 
-### 仍未通过
-- 现象：登录成功、菜单与 CFI 视图标签渲染，且曾渲染出 `Hosts mappings`；但仍出现 `RPC call to uci/get failed with error -32002: Access denied`，`#cfi-hosts-domains` 未出现，门禁超时失败。
-- 根因定位：容器镜像的 rpcd 没有给 root 有效 ACL 组，会话拿不到完整 uci 权限；属**验证环境**问题，不是 CFI 页面代码缺陷。
-- 最后三次通配 ACL 尝试使页面渲染退化，已 revert，分支内容回到已知最好状态 `23ec2fd`（当前 head `e17790c`，`git diff 23ec2fd HEAD` 为空）。
+### 本轮按第 1 条所做的改动
+- provision 改为**先用 opkg 原生安装**参考包（v3.1.0-1 的 `_all.ipk`，`--force-depends`），让 postinst 与 `acl.d` 走真实安装路径，随后仍把工作树文件覆盖上去，断言对象不变。日志确认 `native install: opkg installed the package control scripts and ACL`。
+
+### 结果与分类
+| 层 | 内容 | 状态 |
+|---|---|---|
+| 产品行为 | opkg 原生安装、登录会话、`/ubus/` JSON-RPC、CFI 视图渲染（`lang_en modal-overlay-active`，出现 `Hosts mappings`） | 通过 |
+| 产品行为 | `#cfi-hosts-domains` 可见 | **未通过**：页面仍抛 `RPC call to uci/get failed with error -32002: Access denied` |
+| 验证环境补丁 | provision 里为容器补 root 登录的 ACL 组（`luci-base`、`luci-app-cloudflare-ip`） | 已保留；仅复原真机 root 权限面，包内 ACL 文件未改 |
+| 验证环境补丁 | 容器专属通配组 `ui-gate-root` 兜底 | **已回退**：该版本使页面完全不再渲染（bodyClass 为空、403/404 增多），比原状态更差 |
+
+- 当前分支内容等于已知最好状态 `06fcde9`（head `fc8250e`，`git diff 06fcde9 HEAD` 为空）。
+- 结论：门禁**仍未通过**，阻塞点是容器内 root 会话的 uci ACL 复现；不是 CFI 页面代码缺陷。
 
 ## 三、结论与剩余项
 
 - A3c：**24.10.8 与 25.12.6 两侧的安装、升级、Mark 包、失败签名反例全部通过**。
-- UI Gate：**未通过**，剩余为容器 rpcd/session ACL 复原问题；建议下一步在 provision 里以合法 JSON 写入容器专属 ACL 组（注意 BusyBox 无 `base64`、外层双引号需转义）或改为 `opkg install` 真实安装包以触发原生 ACL 注册。
-- 未做（等待授权）：合并 main、打 tag、正式发布、生产设备操作。
+- UI Gate：**未通过**。产品侧（原生安装、登录、ubus、视图渲染）已验证；剩余为容器 root 会话的 uci ACL 复现，属验证环境问题。
+- 未做（等待授权）：合并 main、打 tag、正式发布、生产设备操作。PR #66 保持开放。
