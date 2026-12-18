@@ -26,8 +26,8 @@ Four site modes covering common use cases:
 | **Redirect** | 301 permanent redirect to a target URL |
 
 Per-site options:
-- Multiple listen ports (including SSL)
-- Automatic HTTP→HTTPS redirect
+- Single listen address and port, with optional SSL
+- Automatic HTTP→HTTPS redirect (from port 80 by default)
 - gRPC Passthrough (gRPC Path + gRPC Backend Address)
 - Site-level HSTS (customizable max-age)
 - Independent access/error log controls
@@ -86,21 +86,23 @@ Adjust common parameters through a visual editor — no manual file editing need
 
 ### Prerequisites
 
-- OpenWrt 24.10.x or snapshot
-- `nginx-ssl` or `nginx-full` installed
+- OpenWrt 24.10.x (ipk) or 25.12.x (apk)
+- `nginx-ssl` or `nginx-full` installed; `http2 on;` requires nginx 1.25.1+ (the nginx shipped with 23.05 is too old)
 
 ### Download & Install
 
-Grab the package for your architecture from the [Releases](../../releases) page:
+Grab the package for your architecture from the [Releases](../../releases) page (only `x86_64` is built):
 
 | Format | Target | Install Command |
 |--------|--------|-----------------|
 | `.ipk` | OpenWrt 24.10.x | `opkg install luci-app-nginx-manager_*.ipk` |
-| `.apk` | OpenWrt snapshot / 25.12+ | `apk add luci-app-nginx-manager_*.apk` |
+| `.apk` | OpenWrt 25.12+ | `apk add luci-app-nginx-manager_*.apk` |
 
 After installation, clear your browser cache and look for **Services → Nginx Manager** in the LuCI menu.
 
 ### Verify
+
+Download `sha256sums.txt` and the package files into the same directory, then run:
 
 ```sh
 sha256sum -c sha256sums.txt
@@ -123,7 +125,7 @@ luci-base  nginx (nginx-ssl / nginx-full)  rpcd  rpcd-mod-file  openssl-util  ac
    - **Mode**: Reverse Proxy
    - **Server Name**: `app.example.com`
    - **Proxy Pass**: `http://127.0.0.1:8080`
-   - **Listen**: `443 ssl` (for HTTPS)
+   - **Listen Port**: `443` (select an SSL certificate for HTTPS)
    - **SSL Certificate**: Select a previously added certificate
 4. Click **Save** — the system generates config, tests it, and reloads nginx
 
@@ -210,8 +212,8 @@ www/luci-static/resources/
 1. Frontend calls rpcd backend via `ubus call nginx_manager <method>`
 2. Backend reads/writes UCI config (`/etc/config/nginx_manager`)
 3. On changes, calls `nginx-manager-gen apply` to generate and deploy config
-4. Generator reads UCI and outputs to `/etc/nginx/conf.d/luci-manager/`
-5. Runs `nginx -t` automatically — reloads on success, rolls back on failure
+4. Generator reads UCI and outputs to `managed_dir` (default `/etc/nginx/conf.d/luci-manager/`)
+5. Runs `nginx -t` automatically — reloads on success, rolls back to the previous state on failure
 
 ## UCI Configuration Reference
 
@@ -219,14 +221,11 @@ www/luci-static/resources/
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `enabled` | boolean | 1 | Enable the manager |
-| `ssl_required` | boolean | 1 | Require SSL |
 | `managed_dir` | string | `/etc/nginx/conf.d/luci-manager` | Generated config directory |
 | `cert_dir` | string | `/etc/nginx/certs/luci-manager` | Certificate storage directory |
 | `backup_dir` | string | `/etc/nginx-manager/backups` | Backup storage directory |
 | `auto_backup` | boolean | 1 | Auto-backup before changes |
 | `test_before_reload` | boolean | 1 | Test config before reload |
-| `reload_after_save` | boolean | 1 | Auto-reload after save |
 | `advanced_mode` | boolean | 0 | Advanced mode |
 | `dangerous_core_edit` | boolean | 0 | Dangerous edit mode |
 | `max_backups` | integer | 10 | Maximum backup count |
@@ -235,16 +234,19 @@ www/luci-static/resources/
 | `gzip` | boolean | 0 | Compression toggle |
 | `server_tokens` | string | — | Version info visibility |
 | `sendfile` | boolean | 0 | Zero-copy file transfer |
+| `tcp_nopush` | boolean | — | TCP_NOPUSH toggle |
+| `tcp_nodelay` | boolean | — | TCP_NODELAY toggle |
 | `access_log` | string | — | Access log path |
 | `error_log` | string | — | Error log path |
-| `ssl_session_cache` | string | — | SSL session cache |
+| `ssl_session_cache` | string | shared:SSL:10m | SSL session cache |
 | `ssl_session_tickets` | string | 1 | SSL session tickets |
-| `ssl_session_timeout` | string | — | SSL session timeout |
-| `ssl_stapling` | string | — | OCSP Stapling (custom certs only) |
-| `ssl_buffer_size` | string | — | SSL buffer size |
+| `ssl_session_timeout` | string | 1d | SSL session timeout |
+| `ssl_stapling` | string | 1 | OCSP Stapling (custom certs only) |
+| `ssl_buffer_size` | string | 16k | SSL buffer size |
 | `custom_ssl_directives` | string | — | Custom SSL directives |
-| `http2` | boolean | 1 | HTTP/2 toggle |
+| `http2` | boolean | 1 | HTTP/2 toggle (requires nginx 1.25.1+) |
 | `http3` | boolean | 0 | HTTP/3 (QUIC) toggle |
+| `http3_stream_buffer_size` | string | 256k | HTTP/3 stream buffer size (when HTTP/3 is enabled) |
 | `security_headers` | boolean | 1 | Security response headers |
 | `core_config_initialized` | boolean | 0 | Whether core config has been initialized |
 
@@ -252,7 +254,7 @@ www/luci-static/resources/
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `name` | string | — | Site name (used as filename) |
+| `name` | string | — | Display name (config files and logs are named after the site ID) |
 | `mode` | enum | `reverse_proxy` | `reverse_proxy` / `static` / `custom` / `redirect` |
 | `server_name` | string | — | Domain name |
 | `enabled` | boolean | 1 | Enable site |
@@ -309,15 +311,14 @@ nginx-manager-gen --start               # Start nginx (JSON)
 
 ## Building
 
-This project uses GitHub Actions for automated builds:
+This project uses GitHub Actions for automated builds; only `x86_64` is produced:
 
-| Architecture | OpenWrt 24.10 (ipk) | Snapshot (apk) |
-|-------------|---------------------|----------------|
+| Architecture | OpenWrt 24.10 (ipk) | OpenWrt 25.12 (apk) |
+|-------------|---------------------|---------------------|
 | x86_64 | ✅ | ✅ |
-| aarch64 | ✅ | ✅ |
 
-- Push a `v*` tag to trigger a Release build
-- Manual dispatch is also available from the Actions tab
+- A push to the `main` branch triggers the Release build
+- Manual dispatch (`workflow_dispatch`) is also available from the Actions tab
 
 ## License
 

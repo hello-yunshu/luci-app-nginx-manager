@@ -54,7 +54,7 @@ const report = {
 	playwrightVersion: JSON.parse(fs.readFileSync(path.join(path.dirname(require.resolve('playwright')), 'package.json'), 'utf8')).version,
 	method: `Initial route state; all registered views; breakpoint-adjacent and common CSS widths; short portrait and landscape; selected theme set: ${themeSet}.`,
 	dataScenario: 'Two disposable managed sites (enabled and disabled), one missing certificate, one backup fixture, plus files/core configuration/log states.',
-	notCovered: ['manual visual review', 'business interactions and confirmed mutation flows', 'valid certificate/ACME success and full backup-restore lifecycle', 'installed router behavior'], rows: [], errors: []
+	notCovered: ['manual visual review', 'business interactions and confirmed mutation flows', 'valid certificate/ACME success and full backup-restore lifecycle', 'installed router behavior'], matrixStatus: 'PENDING', rows: [], scenarios: [], errors: []
 };
 fs.mkdirSync(output, { recursive: true });
 const expectedRows = selectedThemes.length * ((selectedWidths.length + selectedShortViewports.length) * routes.length + 1);
@@ -67,17 +67,149 @@ function shell(command) {
 	return execFileSync('docker', ['exec', container, 'sh', '-c', command], { encoding: 'utf8' }).trim();
 }
 
+async function smoke(page) {
+	const smokeErrors = [];
+	const failures = [];
+	let ubusUnreachable = false;
+	const onPageError = function(e) { smokeErrors.push('PAGE_ERROR ' + e.message); };
+	const onConsole = function(m) { if (m.type() === 'error') smokeErrors.push('CONSOLE ' + m.text()); };
+	page.on('pageerror', onPageError);
+	page.on('console', onConsole);
+	try {
+		for (const route of routes) {
+			smokeErrors.length = 0;
+			const url = base + '/cgi-bin/luci/admin/services/nginx-manager/' + route.path;
+			let waitError = null;
+			await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 })
+				.catch(function(err) { waitError = err.message; });
+			if (!waitError) {
+				try {
+					await page.waitForFunction(function() {
+						var main = document.querySelector('#maincontent');
+						if (document.querySelector('input[name="luci_password"]')) return true;
+						if (!main) return false;
+						var text = main.innerText || '';
+						return text.trim().length > 10 && !/Loading view|加载视图/.test(text);
+					}, null, { timeout: 15000 });
+				} catch (e) {
+					waitError = e.message;
+				}
+			}
+			const info = await page.evaluate(function() {
+				var main = document.querySelector('#maincontent');
+				return {
+					url: location.href,
+					title: document.title,
+					hasMain: !!main,
+					loginForm: !!document.querySelector('input[name="luci_password"]'),
+					text: (main || document.body).innerText.slice(0, 300)
+				};
+			}).catch(function(err) { return { url: url, evaluateError: String(err) }; });
+			console.log('SMOKE ' + route.path + ' ' + JSON.stringify(info));
+			if (waitError) console.log('SMOKE_WAIT ' + route.path + ' ' + JSON.stringify({ error: waitError }));
+			if (smokeErrors.length) console.log('SMOKE_ERRORS ' + route.path + ' ' + JSON.stringify(smokeErrors.slice(-10)));
+			if (waitError || !info.hasMain || info.loginForm || /Loading view|加载视图/.test(info.text || '')) {
+				const diag = await page.evaluate(async function() {
+					var result = { html: '', viewStatus: '', viewLength: 0, hasL: typeof window.L };
+					if (window.L) {
+						result.loaded = window.L.loaded;
+						result.preload = (window.L.env && window.L.env.preload) || null;
+						result.requestpath = (window.L.env && window.L.env.requestpath) || null;
+					}
+					result.resources = performance.getEntriesByType('resource').map(function(e) { return e.name; }).filter(function(n) { return n.indexOf('/luci-static/') >= 0; }).slice(-20);
+					if (window.L && window.L.env) {
+						result.ubuspath = window.L.env.ubuspath;
+						var controller = new AbortController();
+						var timer = setTimeout(function() { controller.abort(); }, 5000);
+						try {
+							var response = await fetch(window.L.env.ubuspath, {
+								method: 'POST',
+								headers: { 'Content-Type': 'application/json' },
+								body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'list', params: [] }),
+								signal: controller.signal
+							});
+							result.ubusStatus = response.status;
+						} catch (e) { result.ubusStatus = String(e); }
+						clearTimeout(timer);
+					}
+					var main = document.querySelector('#maincontent');
+					if (main) result.html = main.innerHTML.slice(0, 500);
+					try {
+						var response = await fetch('/luci-static/resources/view/nginx-manager/overview.js');
+						result.viewStatus = response.status;
+						result.viewLength = (await response.text()).length;
+					} catch (e) { result.viewStatus = String(e); }
+					return result;
+				}).catch(function(err) { return { evaluateError: String(err) }; });
+				if (diag.ubusStatus != null && !/^[0-9]+$/.test(String(diag.ubusStatus))) ubusUnreachable = true;
+				console.log('SMOKE_DIAG ' + route.path + ' ' + JSON.stringify(diag));
+				fs.mkdirSync(output, { recursive: true });
+				await page.screenshot({ path: path.join(output, 'smoke-failure-' + route.label + '.png'), fullPage: true }).catch(function() {});
+				fs.writeFileSync(path.join(output, 'smoke-failure-' + route.label + '.html'), await page.content());
+				console.log('SMOKE_FAIL ' + route.path + ' ' + JSON.stringify(info) + ' ' + JSON.stringify(smokeErrors.slice(-10)));
+				failures.push({ route: route.path, info: info, waitError: waitError, errors: smokeErrors.slice(-10), diag: diag });
+			}
+		}
+	} finally {
+		page.off('pageerror', onPageError);
+		page.off('console', onConsole);
+	}
+	const drifted = failures.length === routes.length && ubusUnreachable;
+	if (failures.length) {
+		report.errors.push({ smoke: true, environmentDrift: drifted, failures: failures });
+		if (drifted) {
+			let packages = '';
+			try {
+				packages = shell("opkg list-installed | grep -E '^(luci-base|luci-theme-bootstrap|luci-theme-aurora|uhttpd|rpcd|ubus|ubusd) ' || true");
+			} catch (e) { packages = 'unavailable: ' + e.message; }
+			report.matrixStatus = 'NOT VERIFIED';
+			console.log('ENV_DRIFT LuCI UI environment drift detected: ' + JSON.stringify({
+				reason: 'all smoke routes stuck loading and /ubus/ unreachable',
+				packages: packages,
+				diagnostics: failures.map(function(f) { return { route: f.route, waitError: f.waitError, diag: f.diag }; })
+			}));
+		}
+	}
+	return { failures: failures.length, drifted: drifted };
+}
+
 async function login(page) {
 	await page.goto(base + '/cgi-bin/luci/', { waitUntil: 'domcontentloaded' });
 	const username = page.locator('input[name="luci_username"]');
 	if (await username.count()) {
-		await username.fill('root');
-		await page.locator('input[name="luci_password"]').fill(password);
-		const submit = page.locator('button[type="submit"], input[type="submit"]').first();
-		if (await submit.count()) await submit.click();
-		else await page.locator('input[name="luci_password"]').press('Enter');
+		// The bootstrap theme keeps the sysauth form inside a hidden section and
+		// renders the real login UI from JS. Submitting the hidden form is fine,
+		// but the navigation has to finish before the session cookie exists;
+		// otherwise the first page.goto() aborts the login POST and every later
+		// request lands on the login page again.
+		const navigation = page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 30000 }).catch(function() {});
+		if (await username.isVisible().catch(() => false)) {
+			await username.fill('root');
+			await page.locator('input[name="luci_password"]').fill(password);
+			const submit = page.locator('button[type="submit"], input[type="submit"]').first();
+			if (await submit.count()) await submit.click();
+			else await page.locator('input[name="luci_password"]').press('Enter');
+		}
+		else {
+			await page.evaluate(function(credentials) {
+				var form = document.querySelector('form');
+				if (!form) return;
+				var user = form.querySelector('input[name="luci_username"]');
+				var pass = form.querySelector('input[name="luci_password"]');
+				if (!user || !pass) return;
+				user.value = credentials.user;
+				pass.value = credentials.password;
+				form.submit();
+			}, { user: 'root', password: password });
+		}
+		await navigation;
 	}
-	await page.waitForTimeout(1000);
+	await page.waitForTimeout(500);
+
+	// Verify the session before running the matrix: with an unauthenticated
+	// session every route would otherwise burn 20 seconds and look like a
+	// rendering regression.
+	await page.goto(base + '/cgi-bin/luci/admin/services/nginx-manager/overview', { waitUntil: 'domcontentloaded', timeout: 30000 });
 	if (await page.locator('input[name="luci_password"]').count()) throw new Error('LuCI login failed');
 }
 
@@ -348,14 +480,82 @@ async function capture(page, theme, route, width, height, label, checkTitle = tr
 		failures, metrics, screenshot: path.basename(file), viewportScreenshot: typeof viewportScreenshot === 'undefined' ? undefined : viewportScreenshot, errors: errors.slice(0, 8)
 	};
 	report.rows.push(row);
+	if (report.rows.length % 100 === 0) console.log('PROGRESS ' + report.rows.length + '/' + expectedRows);
 	if (failures.length) report.errors.push({ route: row.route, theme: theme.id, viewport: row.viewport, failures, errors: errors.slice(0, 8) });
 	fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
 	console.log(`${row.result} ${theme.id} ${row.viewport} ${label}${failures.length ? ' -- ' + failures.join(', ') : ''}`);
 }
 
+async function editExistingSiteListenAddrScenario(browser) {
+	const scenario = { name: 'edit-existing-site-listen-addr', result: 'FAIL', details: {} };
+	const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+	const page = await context.newPage();
+	async function notifications() {
+		return page.evaluate(function() {
+			return Array.from(document.querySelectorAll('.alert-message, .notification'))
+				.map(function(el) { return (el.innerText || '').trim(); })
+				.filter(Boolean).slice(-8);
+		}).catch(function() { return []; });
+	}
+	try {
+		await login(page);
+		const editUrl = base + '/cgi-bin/luci/admin/services/nginx-manager/sites/edit/ui_gate_site_enabled';
+		await page.goto(editUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+		await page.waitForSelector('#opt-listen_addr', { timeout: 15000 });
+		await page.waitForFunction(function() {
+			var input = document.getElementById('opt-name');
+			return input && input.value === 'demo_reverse_proxy';
+		}, null, { timeout: 15000 });
+		scenario.details.heading = await page.evaluate(function() {
+			var heading = document.querySelector('#maincontent h2');
+			return heading ? heading.innerText.trim() : '';
+		});
+		await page.locator('#opt-listen_addr').fill('127.0.0.1');
+		const saveButton = page.locator('button.cbi-button-apply').filter({ hasText: /^\s*(Save|保存)\s*$/ }).first();
+		if (!(await saveButton.count())) throw new Error('Save button not found');
+		await saveButton.click();
+		let persisted = '';
+		for (let i = 0; i < 30; i++) {
+			persisted = shell('uci -q get nginx_manager.ui_gate_site_enabled.listen_addr || true');
+			if (persisted === '127.0.0.1') break;
+			await page.waitForTimeout(500);
+		}
+		let generated = '';
+		for (let i = 0; i < 20; i++) {
+			generated = shell("grep -q 'listen 127.0.0.1:8080;' /etc/nginx/conf.d/luci-manager/sites/ui_gate_site_enabled.conf 2>/dev/null && echo ok || echo missing");
+			if (generated === 'ok') break;
+			await page.waitForTimeout(500);
+		}
+		await page.goto(editUrl, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(function() {});
+		await page.waitForSelector('#opt-listen_addr', { timeout: 15000 });
+		const rendered = await page.locator('#opt-listen_addr').inputValue();
+		scenario.details = Object.assign(scenario.details, {
+			persistedListenAddr: persisted,
+			generatedConfig: generated,
+			renderedListenAddr: rendered,
+			notifications: await notifications()
+		});
+		if (persisted !== '127.0.0.1') throw new Error('listen_addr was not persisted: ' + persisted);
+		if (generated !== 'ok') throw new Error('generated site config is missing listen 127.0.0.1:8080');
+		if (rendered !== '127.0.0.1') throw new Error('reopened edit page did not render saved listen_addr: ' + rendered);
+		scenario.result = 'PASS';
+	} catch (error) {
+		scenario.details.error = error.message;
+		scenario.details.notifications = await notifications();
+		report.errors.push({ scenario: scenario.name, error: error.message, details: scenario.details });
+		console.log('SCENARIO_FAIL ' + JSON.stringify(scenario));
+	} finally {
+		await context.close();
+	}
+	report.scenarios.push(scenario);
+	if (scenario.result === 'PASS') console.log('SCENARIO_PASS ' + JSON.stringify(scenario));
+	return scenario;
+}
+
 (async () => {
 	const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_EXECUTABLE || undefined });
 	report.browserVersion = browser.version();
+	let environmentDrift = false;
 	try {
 	for (const theme of selectedThemes) {
 			shell(`uci set luci.main.mediaurlbase='/luci-static/${theme.media}'; uci set luci.main.theme='${theme.theme}'; uci commit luci; rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache*; /etc/init.d/uhttpd restart >/dev/null 2>&1`);
@@ -365,16 +565,28 @@ async function capture(page, theme, route, width, height, label, checkTitle = tr
 			const page = await context.newPage();
 			try {
 				await login(page);
+				const smokeResult = await smoke(page);
+				if (smokeResult.drifted) {
+					environmentDrift = true;
+					break;
+				}
 				for (const width of selectedWidths) for (const route of routes) await capture(page, theme, route, width, 900, route.label);
 				for (const viewport of selectedShortViewports) for (const route of routes) await capture(page, theme, route, viewport.width, viewport.height, route.label);
 				await capture(page, theme, null, 1280, 900, 'root-alias', false);
 			} finally { await context.close(); }
+			if (environmentDrift) break;
 		}
+		if (!environmentDrift) await editExistingSiteListenAddrScenario(browser);
 	} finally { await browser.close(); }
-	console.log('VISUAL_MATRIX ' + JSON.stringify({ total: report.rows.length, expectedRows, pass: report.rows.filter(r => r.result === 'PASS').length, fail: report.errors.length }));
-	if (report.rows.length !== expectedRows || report.errors.length) process.exitCode = 1;
+	if (!environmentDrift) {
+		report.matrixStatus = report.rows.length === expectedRows && !report.errors.length ? 'COMPLETE' : 'COMPLETE_WITH_FAILURES';
+	}
+	fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
+	console.log('VISUAL_MATRIX ' + JSON.stringify({ total: report.rows.length, expectedRows, pass: report.rows.filter(r => r.result === 'PASS').length, fail: report.errors.length, matrixStatus: report.matrixStatus, scenarios: report.scenarios.map(s => ({ name: s.name, result: s.result })) }));
+	if (environmentDrift || report.rows.length !== expectedRows || report.errors.length) process.exitCode = 1;
 })().catch(error => {
 	report.errors.push({ fatal: error.stack || error.message });
+	if (!report.rows.length) report.matrixStatus = 'NOT VERIFIED';
 	fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
 	console.error(error);
 	process.exitCode = 1;

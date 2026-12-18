@@ -4,7 +4,6 @@
 'require view';
 'require ui';
 'require rpc';
-'require fs';
 'require nginx-manager/utils as utils';
 
 var callGetSite = rpc.declare({
@@ -42,6 +41,13 @@ var callSaveFile = rpc.declare({
 	object: 'nginx_manager',
 	method: 'save_file',
 	params: ['path', 'content'],
+	expect: {}
+});
+
+var callGetFileReadonly = rpc.declare({
+	object: 'nginx_manager',
+	method: 'get_file_readonly',
+	params: ['path'],
 	expect: {}
 });
 
@@ -260,11 +266,11 @@ return view.extend({
 		var redirectHttpPortInput = E('input', {
 			'type': 'text',
 			'class': 'cbi-input-text',
-			'placeholder': _('Leave empty to use same-port redirect.')
+			'placeholder': '80'
 		});
 		if (!isNew && site && site.redirect_http_port) redirectHttpPortInput.value = site.redirect_http_port;
 		var redirectHttpPortRow = makeField('opt-redirect_http_port', _('HTTP Redirect Port'), redirectHttpPortInput,
-			_('Leave empty to use same-port redirect.'));
+			_('Leave empty to redirect requests arriving on port 80. Requires an SSL certificate.'));
 		sslSection.appendChild(redirectHttpPortRow);
 
 		function updateRedirectHttpPortVisibility() {
@@ -554,10 +560,17 @@ return view.extend({
 
 			/* Load config file content */
 			if (configPath) {
-				fs.read(configPath).then(function(content) {
-					configEditor.setContent(content || '');
-				}).catch(function() {
-					configEditor.setContent(_('Config file not found. It will be created after saving the site.'));
+				callGetFileReadonly(configPath).then(function(result) {
+					if (result && result.error) {
+						configEditor.setContent(_('Unable to load config file: ') + result.error);
+						ui.addNotification(null, E('p', {}, _('Unable to load config file') + ': ' + result.error), 'error');
+						return;
+					}
+					configEditor.setContent((result && result.content) || '');
+				}).catch(function(err) {
+					var message = (err && err.message) || String(err);
+					configEditor.setContent(_('Unable to load config file: ') + message);
+					ui.addNotification(null, E('p', {}, _('Unable to load config file') + ': ' + message), 'error');
 				});
 			}
 

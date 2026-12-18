@@ -1,0 +1,1108 @@
+#!/bin/bash
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Functional tests for the config generator and the rpcd backend.
+#
+# These run on a plain Linux host: uci, /lib/functions.sh, logger, nginx and
+# the init script are replaced by shell stubs, and every path the generator
+# writes to is redirected into a temporary directory. The tests cover the
+# behaviour that regressed in v1.8.13:
+#   * config files and logs are named after the UCI section id (B3/B2)
+#   * a failed apply never empties the managed directory (B1)
+#   * auto_backup=0 still rolls back to the pre-apply state (B1)
+#   * backup/restore follows a custom managed_dir and reports copy errors (B1)
+#   * clone names are sanitised and unique (B2)
+#   * HTTP→HTTPS redirect and SSL defaults are generated (N1/N2)
+#   * a fresh-process generate with an empty MANAGED_DIR cannot wipe sites (A)
+#   * build failures and per-site failures never reach sync (B)
+#   * RPC set/update/enable/disable/delete, file mutations and restore_backup
+#   * IPv6 listen addresses, failed reload rollback and ACL hardening
+set -uo pipefail
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+GEN="$ROOT/root/usr/sbin/nginx-manager-gen"
+RPC="$ROOT/root/usr/libexec/rpcd/nginx_manager"
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT INT TERM
+
+fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
+ok() { printf 'ok: %s\n' "$*"; }
+
+# ---------------------------------------------------------------------------
+# Function extraction (the scripts have a top-level dispatch tail we must skip)
+# ---------------------------------------------------------------------------
+: > "$TMP/functions.sh"
+sed "s|/lib/functions.sh|$TMP/functions.sh|g" "$GEN" \
+	| awk '/^case "\$1" in$/{exit} {print}' > "$TMP/gen.sh"
+sed -e '/^\. \/usr\/share\/libubox\/jshn.sh$/d' \
+    -e '/^\. \/lib\/functions.sh$/d' "$RPC" \
+	| awk '/^case "\$1" in$/{exit} {print}' > "$TMP/rpc.sh"
+
+[ -s "$TMP/gen.sh" ] || fail "failed to extract generator functions"
+[ -s "$TMP/rpc.sh" ] || fail "failed to extract rpc functions"
+
+# ---------------------------------------------------------------------------
+# Stubs shared by both test groups
+# ---------------------------------------------------------------------------
+cat > "$TMP/stubs.sh" <<'STUBS'
+declare -A UCI_STORE=()
+declare -A UCI_TYPE=()
+
+uci() {
+	while [ "${1:-}" = "-q" ]; do shift; done
+	local cmd="${1:-}"
+	shift || true
+	case "$cmd" in
+		get)
+			local key="${1:-}"
+			if [ -n "${UCI_STORE[$key]+x}" ]; then
+				printf '%s\n' "${UCI_STORE[$key]}"
+				return 0
+			fi
+			if [ -n "${UCI_TYPE[$key]+x}" ]; then
+				printf '%s\n' "${UCI_TYPE[$key]}"
+				return 0
+			fi
+			return 1
+			;;
+		set)
+			local kv="${1:-}" key val
+			key="${kv%%=*}"
+			val="${kv#*=}"
+			case "$val" in
+				global|site|cert) UCI_TYPE["$key"]="$val" ;;
+				*) UCI_STORE["$key"]="$val" ;;
+			esac
+			return 0
+			;;
+		delete)
+			local key="${1:-}" k
+			unset "UCI_STORE[$key]" "UCI_TYPE[$key]" 2>/dev/null || true
+			for k in "${!UCI_STORE[@]}"; do
+				case "$k" in
+					"$key".*) unset "UCI_STORE[$k]" ;;
+				esac
+			done
+			return 0
+			;;
+		*)
+			return 0
+			;;
+	esac
+}
+
+uci_reset() {
+	UCI_STORE=()
+	UCI_TYPE=()
+}
+
+config_load() { :; }
+
+config_get() {
+	local var="$1" sec="$2" opt="$3" def="${4:-}" val
+	val="$(uci -q get "nginx_manager.${sec}.${opt}")" || val=""
+	[ -n "$val" ] || val="$def"
+	printf -v "$var" '%s' "$val"
+}
+
+config_foreach() {
+	local fn="$1" type="$2" key section
+	for key in "${!UCI_TYPE[@]}"; do
+		[ "${UCI_TYPE[$key]}" = "$type" ] || continue
+		section="${key#nginx_manager.}"
+		[ "$section" = "$key" ] && continue
+		"$fn" "$section"
+	done
+	return 0
+}
+
+config_list_foreach() {
+	local section="$1" opt="$2" fn="$3"
+	local key="nginx_manager.${section}.${opt}" value item old_ifs
+	value="$(uci -q get "$key")" || return 0
+	[ -n "$value" ] || return 0
+	old_ifs="$IFS"
+	IFS=','
+	for item in $value; do
+		IFS="$old_ifs"
+		"$fn" "$item"
+		IFS=','
+	done
+	IFS="$old_ifs"
+}
+
+set_global() {
+	UCI_TYPE[nginx_manager.global]="global"
+	UCI_STORE["nginx_manager.global.$1"]="$2"
+}
+STUBS
+
+# ===========================================================================
+# Generator behaviour
+# ===========================================================================
+(
+	# shellcheck disable=SC1090
+	. "$TMP/gen.sh"
+	# shellcheck disable=SC1090
+	. "$TMP/stubs.sh"
+
+	log_info() { :; }
+	log_warn() { :; }
+	log_err() { printf 'ERR %s\n' "$1" >> "$TMP/gen.log"; }
+
+	MANAGED_DIR="$TMP/managed"
+	BACKUP_DIR="$TMP/backups"
+	BUILD_DIR="$TMP/build"
+	LOCK_FILE="$TMP/gen.lock"
+	LOG_STATE_DIR="$TMP/logstate"
+	TEST_BEFORE_RELOAD="1"
+	AUTO_BACKUP="0"
+	MAX_BACKUPS="5"
+	mkdir -p "$BACKUP_DIR"
+
+	reset_world() {
+		uci_reset
+		MANAGED_DIR="$TMP/managed"
+		BACKUP_DIR="$TMP/backups"
+		BUILD_DIR="$TMP/build"
+		rm -rf "$MANAGED_DIR" "$BUILD_DIR" "$TMP/gen.log"
+		mkdir -p "$MANAGED_DIR/sites" "$BACKUP_DIR"
+		set_global managed_dir "$MANAGED_DIR"
+		set_global cert_dir "$TMP/certs"
+		set_global backup_dir "$BACKUP_DIR"
+		set_global auto_backup "0"
+		set_global test_before_reload "1"
+		set_global max_backups "5"
+		# certificate referenced by the ssl site
+		UCI_TYPE[nginx_manager.cert1]="cert"
+		UCI_STORE[nginx_manager.cert1.type]="manual"
+		UCI_STORE[nginx_manager.cert1.cert_path]="$TMP/certs/cert1/fullchain.pem"
+		UCI_STORE[nginx_manager.cert1.key_path]="$TMP/certs/cert1/privkey.pem"
+	}
+
+	add_site() {
+		local id="$1" name="$2" enabled="${3:-1}"
+		UCI_TYPE["nginx_manager.$id"]="site"
+		UCI_STORE["nginx_manager.$id.name"]="$name"
+		UCI_STORE["nginx_manager.$id.mode"]="static"
+		UCI_STORE["nginx_manager.$id.server_name"]="example.com"
+		UCI_STORE["nginx_manager.$id.root"]="/www/example"
+		UCI_STORE["nginx_manager.$id.index"]="index.html"
+		UCI_STORE["nginx_manager.$id.enabled"]="$enabled"
+		UCI_STORE["nginx_manager.$id.listen_port"]="443"
+		UCI_STORE["nginx_manager.$id.ssl_cert"]="cert1"
+		UCI_STORE["nginx_manager.$id.ssl_protocols"]=""
+		UCI_STORE["nginx_manager.$id.ssl_ciphers"]=""
+		UCI_STORE["nginx_manager.$id.redirect_https"]="1"
+		UCI_STORE["nginx_manager.$id.redirect_http_port"]=""
+		UCI_STORE["nginx_manager.$id.access_log"]="1"
+		UCI_STORE["nginx_manager.$id.error_log"]="1"
+	}
+
+	# --- B3: file names follow the section id, not the display name --------
+	reset_world
+	add_site "my_site_example_com" "my-site.example.com" 1
+	generate_all || fail "generate_all failed for dotted site name"
+	conf="$MANAGED_DIR/sites/my_site_example_com.conf"
+	[ -f "$conf" ] || fail "expected $conf (section-id naming)"
+	[ ! -e "$MANAGED_DIR/sites/my-site.example.com.conf" ] \
+		|| fail "generator still names files after the display name"
+	grep -q 'error_log /var/log/nginx/my_site_example_com.error.log;' "$conf" \
+		|| fail "error_log is not keyed by the section id (B2)"
+	grep -q 'access_log /var/log/nginx/my_site_example_com.access.log;' "$conf" \
+		|| fail "access_log is not keyed by the section id"
+	case "$(cat "$conf")" in
+		*'log level'*|*'(Copy)'*|*' '.*'.error.log'*) fail "invalid log path in generated config" ;;
+	esac
+	ok "B3/B2: config and logs are named after the UCI section id"
+
+	# --- N2: empty ssl_protocols/ssl_ciphers fall back to defaults ---------
+	grep -q 'ssl_protocols ;' "$conf" && fail "empty ssl_protocols generated an emerg"
+	grep -q 'ssl_protocols TLSv1.2 TLSv1.3;' "$conf" \
+		|| fail "default ssl_protocols missing"
+	grep -q 'ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256' "$conf" \
+		|| fail "default ssl_ciphers missing"
+	ok "N2: empty SSL options fall back to defaults"
+
+	# --- N1: redirect enabled by default even without an explicit port -----
+	grep -q 'return 301 https://\$host\$request_uri;' "$conf" \
+		|| fail "HTTP→HTTPS redirect was not generated"
+	awk '/server \{/{block++} block==1 && /listen 80;/{found=1} END{exit !found}' "$conf" \
+		|| fail "redirect server block does not listen on port 80"
+	ok "N1: HTTP→HTTPS redirect generated with the default port"
+
+	# --- IPv6 listen addresses are bracketed ------------------------------
+	UCI_STORE[nginx_manager.my_site_example_com.listen_addr]="::1"
+	UCI_STORE[nginx_manager.my_site_example_com.listen_port]="8443"
+	generate_all || fail "generate_all failed for an IPv6 listen address"
+	grep -q 'listen \[::1\]:8443 ssl;' "$conf" \
+		|| fail "IPv6 listen address is not bracketed"
+	grep -q 'listen ::1:8443' "$conf" && fail "unbracketed IPv6 listen address generated"
+	ok "low: IPv6 listen addresses are bracketed"
+
+	# --- disabled sites keep section-id naming -----------------------------
+	add_site "second_site" "second site" 0
+	generate_all || fail "generate_all failed with a disabled site"
+	[ -f "$MANAGED_DIR/disabled/second_site.conf.disabled" ] \
+		|| fail "disabled site is not stored as <section>.conf.disabled"
+	[ ! -e "$MANAGED_DIR/sites/second_site.conf" ] \
+		|| fail "disabled site leaked into sites/"
+	ok "disabled sites use the section-id naming"
+
+	# --- B1: failed nginx -t restores the pre-apply state (auto_backup=0) --
+	reset_world
+	add_site "my_site_example_com" "my-site.example.com" 1
+	printf 'previous-site\n' > "$MANAGED_DIR/keep.conf"
+	printf 'previous-global\n' > "$MANAGED_DIR/00-global.conf"
+
+	test_calls=0
+	test_nginx_config() {
+		test_calls=$((test_calls + 1))
+		[ "$test_calls" -le 2 ] || return 0
+		printf 'nginx: [emerg] invalid log level "(Copy).error.log"\n'
+		return 1
+	}
+	reload_nginx() { return 0; }
+	record_test_result() { :; }
+
+	if apply_output="$(apply_config 2>&1)"; then
+		fail "apply_config returned success for a config that fails nginx -t"
+	fi
+	case "$apply_output" in
+		*'"error":"config_test_failed"'*) ;;
+		*) fail "apply did not report config_test_failed: $apply_output" ;;
+	esac
+	[ -f "$MANAGED_DIR/keep.conf" ] || fail "rollback deleted pre-existing managed files"
+	[ "$(cat "$MANAGED_DIR/keep.conf")" = "previous-site" ] \
+		|| fail "rollback did not restore pre-existing file contents"
+	[ -f "$MANAGED_DIR/00-global.conf" ] && [ "$(cat "$MANAGED_DIR/00-global.conf")" = "previous-global" ] \
+		|| fail "rollback did not restore 00-global.conf"
+	[ ! -e "$MANAGED_DIR/sites/my_site_example_com.conf" ] \
+		|| fail "rejected config was left in the managed directory"
+	ok "B1: failed config test rolls back to the pre-apply snapshot"
+
+	# --- B1: copy errors abort apply instead of silently succeeding --------
+	reset_world
+	add_site "my_site_example_com" "my-site.example.com" 1
+	printf 'previous-global\n' > "$MANAGED_DIR/00-global.conf"
+	mkdir -p "$MANAGED_DIR/sites/my_site_example_com.conf"   # cp onto a dir fails
+	test_nginx_config() { return 0; }
+	if apply_output="$(apply_config 2>&1)"; then
+		fail "apply_config ignored a failed copy into the managed directory"
+	fi
+	case "$apply_output" in
+		*'"error":"generate_failed"'*) ;;
+		*) fail "copy failure not reported as generate_failed: $apply_output" ;;
+	esac
+	[ -d "$MANAGED_DIR/sites/my_site_example_com.conf" ] \
+		|| fail "rollback did not restore the pre-apply snapshot after a copy error"
+	[ "$(cat "$MANAGED_DIR/00-global.conf")" = "previous-global" ] \
+		|| fail "rollback lost 00-global.conf after a copy error"
+	# The standalone `generate` path used by init.d/acme must roll back too.
+	if generate_with_rollback; then
+		fail "generate_with_rollback ignored a failed copy"
+	fi
+	[ "$(cat "$MANAGED_DIR/00-global.conf")" = "previous-global" ] \
+		|| fail "generate_with_rollback did not restore the pre-apply snapshot"
+	ok "B1: cp failures abort apply and are rolled back"
+
+	# --- low: a failed reload rolls back the on-disk configuration --------
+	reset_world
+	add_site "my_site_example_com" "my-site.example.com" 1
+	printf 'previous-global\n' > "$MANAGED_DIR/00-global.conf"
+	test_nginx_config() { return 0; }
+	reload_nginx() { printf 'reload exploded\n'; return 1; }
+	if apply_output="$(apply_config 2>&1)"; then
+		fail "apply_config reported success although reload failed"
+	fi
+	case "$apply_output" in
+		*'"error":"reload_failed"'*) ;;
+		*) fail "reload failure not reported: $apply_output" ;;
+	esac
+	[ "$(cat "$MANAGED_DIR/00-global.conf")" = "previous-global" ] \
+		|| fail "failed reload left the rejected configuration on disk"
+	ok "low: failed reload rolls back to the pre-apply state"
+
+	# --- B1: backups and restore follow a custom managed_dir --------------
+	reset_world
+	mkdir -p "$MANAGED_DIR/sites"
+	printf 'v1\n' > "$MANAGED_DIR/sites/site1.conf"
+	create_backup 1 || fail "create_backup failed"
+	backup_dir="$(ls -1d "$BACKUP_DIR"/20* | tail -1)"
+	[ -f "$backup_dir/managed/sites/site1.conf" ] \
+		|| fail "backup does not contain the custom managed_dir"
+	printf 'v2\n' > "$MANAGED_DIR/sites/site1.conf"
+	printf 'stale\n' > "$MANAGED_DIR/sites/stale.conf"
+	restore_latest_backup || fail "restore_latest_backup failed for a custom managed_dir"
+	[ "$(cat "$MANAGED_DIR/sites/site1.conf")" = "v1" ] \
+		|| fail "restore did not bring back the backed-up content"
+	[ ! -e "$MANAGED_DIR/sites/stale.conf" ] \
+		|| fail "restore left files that were not part of the backup"
+	ok "B1: backup/restore honour a non-default managed_dir"
+
+	# --- B1: restore without usable backup data must fail, not wipe --------
+	mkdir -p "$BACKUP_DIR/2099-01-01-000000/nginx"
+	if restore_latest_backup; then
+		fail "restore_latest_backup succeeded without managed data"
+	fi
+	[ "$(cat "$MANAGED_DIR/sites/site1.conf")" = "v1" ] \
+		|| fail "a failed restore wiped the managed directory"
+	ok "B1: restore without backup data fails without deleting files"
+
+	# --- B1/A: an unresolved managed_dir must never be snapshotted ---------
+	MANAGED_DIR=""
+	if snapshot_managed_dir; then
+		fail "snapshot_managed_dir accepted an empty MANAGED_DIR"
+	fi
+	[ -z "${PRE_APPLY_SNAPSHOT}" ] || fail "empty MANAGED_DIR left a snapshot behind"
+	ok "B1: empty MANAGED_DIR is rejected before snapshotting"
+
+	# --- B/A: fresh-process generate must not wipe the live tree ----------
+	# init.d and ACME call `generate` in a new process where MANAGED_DIR is still
+	# empty until load_global_config runs. Injection: BUILD_DIR under /proc is
+	# unwritable even for root, so generation fails right after the snapshot.
+	fresh="$TMP/fresh"
+	mkdir -p "$fresh/managed/sites" "$fresh/bin"
+	printf 'keep-me\n' > "$fresh/managed/sites/keep.conf"
+	printf 'old-global\n' > "$fresh/managed/00-global.conf"
+	cat > "$fresh/bin/uci" <<EOF
+#!/bin/sh
+while [ "\${1:-}" = "-q" ]; do shift; done
+[ "\${1:-}" = "get" ] || exit 0
+case "\${2:-}" in
+	nginx_manager.global.managed_dir) printf '%s\n' "$fresh/managed" ;;
+	nginx_manager.global.auto_backup) printf '0\n' ;;
+	nginx_manager.global.test_before_reload) printf '1\n' ;;
+	nginx_manager.global.max_backups) printf '10\n' ;;
+	nginx_manager.global.cert_dir) printf '%s\n' "$fresh/certs" ;;
+	nginx_manager.global.backup_dir) printf '%s\n' "$fresh/backups" ;;
+	*) exit 1 ;;
+esac
+EOF
+	chmod +x "$fresh/bin/uci"
+	cat > "$fresh/run.sh" <<EOF
+#!/bin/sh
+logger() { :; }
+. "$TMP/gen.sh"
+BUILD_DIR="/proc/nginx-manager-fresh-\$\$"
+LOG_STATE_DIR="$fresh/logstate"
+generate_with_rollback
+rc=\$?
+echo "RC=\$rc"
+exit \$rc
+EOF
+	before="$(find "$fresh/managed" -type f -exec sha256sum {} + | sort)"
+	if PATH="$fresh/bin:$PATH" bash "$fresh/run.sh" > "$fresh/out" 2>&1; then
+		fail "fresh-process generate succeeded with an unwritable build directory"
+	fi
+	grep -q 'RC=1' "$fresh/out" || fail "fresh-process generate returned success: $(cat "$fresh/out")"
+	after="$(find "$fresh/managed" -type f -exec sha256sum {} + | sort)"
+	[ "$before" = "$after" ] || fail "fresh-process generate modified the managed tree"
+	[ "$(cat "$fresh/managed/sites/keep.conf")" = "keep-me" ] \
+		|| fail "fresh-process generate wiped the live site"
+	ok "A: fresh-process generate failure keeps the managed tree intact"
+
+	# --- B: unwritable BUILD_DIR aborts apply before sync -----------------
+	reset_world
+	add_site "my_site_example_com" "my-site.example.com" 1
+	printf 'sentinel-global\n' > "$MANAGED_DIR/00-global.conf"
+	printf 'sentinel-site\n' > "$MANAGED_DIR/sites/keep.conf"
+	before="$(find "$MANAGED_DIR" -type f -exec sha256sum {} + | sort)"
+	orig_build="$BUILD_DIR"
+	BUILD_DIR="/proc/nginx-manager-apply-test-$$"
+	test_nginx_config() { return 0; }
+	reload_nginx() { return 0; }
+	if apply_output="$(apply_config 2>&1)"; then
+		fail "apply_config succeeded although the build directory is unwritable"
+	fi
+	case "$apply_output" in
+		*'"error":"generate_failed"'*) ;;
+		*) fail "unwritable BUILD_DIR was not reported as generate_failed: $apply_output" ;;
+	esac
+	after="$(find "$MANAGED_DIR" -type f -exec sha256sum {} + | sort)"
+	[ "$before" = "$after" ] || fail "apply changed the managed tree after a build failure"
+	BUILD_DIR="$orig_build"
+	ok "B: unwritable BUILD_DIR returns generate_failed without touching managed files"
+
+	# --- B: one failing site aborts generation before sync ----------------
+	reset_world
+	add_site "good_site" "good.example.com" 1
+	# A site without server_name makes its generator return 1; the failure must
+	# propagate instead of silently dropping that site from the synced tree.
+	UCI_TYPE[nginx_manager.broken_site]="site"
+	UCI_STORE[nginx_manager.broken_site.name]="broken.example.com"
+	UCI_STORE[nginx_manager.broken_site.mode]="static"
+	UCI_STORE[nginx_manager.broken_site.root]="/www/broken"
+	UCI_STORE[nginx_manager.broken_site.enabled]="1"
+	printf 'sentinel\n' > "$MANAGED_DIR/keep.conf"
+	before="$(find "$MANAGED_DIR" -type f -exec sha256sum {} + | sort)"
+	if generate_with_rollback; then
+		fail "generate_with_rollback ignored a per-site generation failure"
+	fi
+	[ ! -e "$MANAGED_DIR/sites/good_site.conf" ] \
+		|| fail "generation synced a partial tree despite a failing site"
+	after="$(find "$MANAGED_DIR" -type f -exec sha256sum {} + | sort)"
+	[ "$before" = "$after" ] || fail "partial generation modified the managed tree"
+	ok "B: per-site generation failures abort before sync and roll back"
+
+	# --- low: template rewrite/restore keeps original bytes ----------------
+	template_sample="$TMP/uci.conf.template.sample"
+	printf '\tclient_max_body_size 8m;\n  server_tokens on;\n\n# keep me\n' > "$template_sample"
+	template_sha_before="$(sha256sum "$template_sample" | awk '{print $1}')"
+	max_body="1m"
+	keepalive=""
+	gzip=""
+	server_tokens="off"
+	sendfile=""
+	tcp_nopush=""
+	tcp_nodelay=""
+	access_log=""
+	error_log=""
+	ssl_session_timeout=""
+	ssl_session_cache=""
+	ssl_session_tickets=""
+	ssl_stapling_managed=""
+	ssl_buffer_size=""
+	http2=""
+	http3="0"
+	http3_stream_buffer_size=""
+	_strip_directives_from_file "$template_sample" || fail "template strip failed"
+	first_line="$(sed -n '1p' "$template_sample")"
+	[ "$first_line" = "$(printf '#managed-by-nginx-manager \tclient_max_body_size 8m;')" ] \
+		|| fail "stripped template lost original indentation: $(cat "$template_sample")"
+	_restore_directives_in_file "$template_sample" || fail "template restore failed"
+	template_sha_after="$(sha256sum "$template_sample" | awk '{print $1}')"
+	[ "$template_sha_before" = "$template_sha_after" ] \
+		|| fail "template restore is not byte-identical"
+	ok "low: template strip/restore preserves original bytes"
+
+	# --- C: failed restore keeps stale managed files and reports failure ----
+	reset_world
+	BACKUP_DIR="$TMP/c-backups"
+	rm -rf "$BACKUP_DIR"
+	mkdir -p "$BACKUP_DIR/2020-01-01-000000/managed"
+	printf 'from-backup\n' > "$BACKUP_DIR/2020-01-01-000000/managed/frombackup.conf"
+	printf 'stale\n' > "$MANAGED_DIR/stale.conf"
+	PRE_APPLY_SNAPSHOT=""
+	snapshot_managed_dir || fail "snapshot failed for restore failure test"
+	chmod 500 "$MANAGED_DIR"
+	if restore_managed_snapshot 2>/dev/null; then
+		chmod 700 "$MANAGED_DIR"
+		fail "restore_managed_snapshot ignored an rm failure"
+	fi
+	if restore_latest_backup 2>/dev/null; then
+		chmod 700 "$MANAGED_DIR"
+		fail "restore_latest_backup ignored an rm failure"
+	fi
+	if rollback_managed_config 2>/dev/null; then
+		chmod 700 "$MANAGED_DIR"
+		fail "rollback_managed_config ignored restore failures"
+	fi
+	[ -f "$MANAGED_DIR/stale.conf" ] && [ "$(cat "$MANAGED_DIR/stale.conf")" = "stale" ] \
+		|| fail "failed restore removed the stale managed file"
+	[ ! -e "$MANAGED_DIR/frombackup.conf" ] \
+		|| fail "restore_latest_backup copied files after rm failed"
+	chmod 700 "$MANAGED_DIR"
+	restore_latest_backup || fail "restore_latest_backup failed after permissions were restored"
+	[ -f "$MANAGED_DIR/frombackup.conf" ] || fail "restore_latest_backup did not restore after recovery"
+	[ ! -e "$MANAGED_DIR/stale.conf" ] || fail "restore_latest_backup left the stale file behind"
+	discard_managed_snapshot
+	ok "C: restore failures propagate and stale files remain untouched"
+) || exit 1
+
+# ===========================================================================
+# RPC behaviour
+# ===========================================================================
+(
+	# shellcheck disable=SC1090
+	. "$TMP/rpc.sh"
+	# shellcheck disable=SC1090
+	. "$TMP/stubs.sh"
+
+	declare -A J=()
+	json_init() { J=(); }
+	json_add_string() { J["$1"]="$2"; }
+	json_add_int() { J["$1"]="$2"; }
+	json_add_object() { :; }
+	json_close_object() { :; }
+	json_add_array() { :; }
+	json_close_array() { :; }
+	json_load() { :; }
+	json_dump() {
+		local key
+		for key in "${!J[@]}"; do
+			printf '%s=%s\n' "$key" "${J[$key]}"
+		done | sort
+	}
+	json_get_var() {
+		local var="$1" ref="IN_$2"
+		printf -v "$var" '%s' "${!ref:-}"
+	}
+	run_apply_or_error() { return 0; }
+
+	# The host tests run unprivileged against real /etc paths; stub the parts
+	# of restore_pre_restore_state that touch /etc/nginx, /etc/config and the
+	# init script. Managed-directory restore stays real.
+	restore_nginx_tree_from_backup() { return 0; }
+	restore_config_files_from_backup() { return 0; }
+	reload_nginx_service() { return 0; }
+
+	# set_site calls the generator directly; stub it for the RPC tests.
+	printf '#!/bin/sh\nexit 0\n' > "$TMP/fake-gen"
+	chmod +x "$TMP/fake-gen"
+	NGINX_MANAGER_GEN="$TMP/fake-gen"
+
+	reset_in() {
+		unset IN_id IN_name IN_mode IN_server_name IN_listen_addr IN_listen_port \
+			IN_proxy_pass IN_root IN_index IN_websocket IN_proxy_type IN_grpc_path \
+			IN_grpc_pass IN_custom_proxy_headers IN_redirect_https IN_redirect_http_port \
+			IN_proxy_host IN_proxy_xff IN_proxy_xfp IN_proxy_xri IN_ssl_cert \
+			IN_ssl_protocols IN_ssl_ciphers IN_hsts_max_age IN_access_log IN_error_log \
+			IN_custom_server_block IN_redirect_target IN_enabled IN_proxy_connect_timeout \
+			IN_proxy_read_timeout IN_proxy_send_timeout IN_create IN_path IN_target \
+			IN_dir IN_content IN_perms 2>/dev/null || true
+	}
+
+	uci_reset
+	set_global managed_dir "$TMP/managed"
+	set_global cert_dir "$TMP/certs"
+	set_global backup_dir "$TMP/backups"
+
+	UCI_TYPE[nginx_manager.web]="site"
+	UCI_STORE[nginx_manager.web.name]="my-site.example.com"
+	UCI_STORE[nginx_manager.web.mode]="reverse_proxy"
+	UCI_STORE[nginx_manager.web.server_name]="example.com"
+	UCI_STORE[nginx_manager.web.listen_port]="443"
+	UCI_STORE[nginx_manager.web.enabled]="1"
+
+	# --- B2: clone names are sanitised and unique --------------------------
+	IN_id="web"
+	handle_duplicate_site > "$TMP/dup1.out"
+	first="$(cat "$TMP/dup1.out")"
+	case "$first" in
+		*'new_id=web_copy'*) ;;
+		*) fail "duplicate_site did not return the new section id: $first" ;;
+	esac
+	clone_name="${UCI_STORE[nginx_manager.web_copy.name]:-}"
+	[ -n "$clone_name" ] || fail "clone has no name"
+	validate_name "$clone_name" || fail "clone name is invalid for nginx paths: $clone_name"
+	case "$clone_name" in
+		*' '*|*'('*|*')'*) fail "clone name still contains shell/stdlib-hostile characters: $clone_name" ;;
+	esac
+	case "$clone_name" in
+		my-site.example.com-copy) ;;
+		*) fail "unexpected sanitised clone name: $clone_name" ;;
+	esac
+
+	IN_id="web"
+	handle_duplicate_site > "$TMP/dup2.out"
+	second="$(cat "$TMP/dup2.out")"
+	case "$second" in
+		*'new_id=web_copy2'*) ;;
+		*) fail "second clone did not get a unique section id: $second" ;;
+	esac
+	[ "${UCI_STORE[nginx_manager.web_copy2.name]:-}" = "my-site.example.com-copy2" ] \
+		|| fail "second clone name is not de-duplicated: ${UCI_STORE[nginx_manager.web_copy2.name]:-}"
+	ok "B2: clone names are sanitised and unique"
+
+	# --- B3: RPC config_path and log paths match the generator -------------
+	uci_reset
+	set_global managed_dir "$TMP/managed"
+	UCI_TYPE[nginx_manager.my_site_example_com]="site"
+	UCI_STORE[nginx_manager.my_site_example_com.name]="my-site.example.com"
+	UCI_STORE[nginx_manager.my_site_example_com.mode]="static"
+	UCI_STORE[nginx_manager.my_site_example_com.server_name]="example.com"
+	UCI_STORE[nginx_manager.my_site_example_com.listen_port]="443"
+	UCI_STORE[nginx_manager.my_site_example_com.enabled]="1"
+
+	IN_id="my_site_example_com"
+	site_json="$(handle_get_site)"
+	case "$site_json" in
+		*"config_path=$TMP/managed/sites/my_site_example_com.conf"*) ;;
+		*) fail "get_site config_path does not match the generated file: $site_json" ;;
+	esac
+
+	log_path="$(resolve_log_paths error my_site_example_com)"
+	[ "$log_path" = "/var/log/nginx/my_site_example_com.error.log" ] \
+		|| fail "resolve_log_paths does not use the section id: $log_path"
+	ok "B3: RPC config_path/log paths match the generator naming"
+
+	# --- RPC site lifecycle: set/update/enable/disable/delete ------------
+	uci_reset
+	set_global managed_dir "$TMP/managed"
+	reset_in
+	IN_id="newsite"
+	IN_name="new.example.com"
+	IN_mode="static"
+	IN_server_name="new.example.com"
+	IN_root="/www/new"
+	IN_listen_port="8080"
+	IN_redirect_https="1"
+	IN_enabled="1"
+	IN_create="1"
+	handle_set_site > "$TMP/set-create.out" 2>&1
+	lifecycle="$(cat "$TMP/set-create.out")"
+	case "$lifecycle" in
+		*'result=ok'*) ;;
+		*) fail "set_site(create) failed: $lifecycle" ;;
+	esac
+	[ "${UCI_STORE[nginx_manager.newsite.name]:-}" = "new.example.com" ] \
+		|| fail "set_site did not persist the site name"
+	[ "${UCI_STORE[nginx_manager.newsite.redirect_https]:-}" = "1" ] \
+		|| fail "set_site did not persist redirect_https"
+
+	reset_in
+	IN_id="newsite"
+	IN_name="renamed.example.com"
+	IN_mode="static"
+	IN_server_name="renamed.example.com"
+	IN_root="/www/new"
+	IN_create="0"
+	IN_enabled="1"
+	handle_set_site > "$TMP/set-update.out"
+	[ "${UCI_STORE[nginx_manager.newsite.name]:-}" = "renamed.example.com" ] \
+		|| fail "set_site(update) did not rename the site"
+
+	reset_in
+	IN_id="newsite"
+	handle_enable_site > "$TMP/enable.out"
+	[ "${UCI_STORE[nginx_manager.newsite.enabled]:-}" = "1" ] || fail "enable_site did not set enabled=1"
+	handle_disable_site > "$TMP/disable.out"
+	[ "${UCI_STORE[nginx_manager.newsite.enabled]:-}" = "0" ] || fail "disable_site did not set enabled=0"
+
+	handle_delete_site > "$TMP/delete.out"
+	case "$(cat "$TMP/delete.out")" in
+		*'result=ok'*) ;;
+		*) fail "delete_site failed: $(cat "$TMP/delete.out")" ;;
+	esac
+	[ -z "${UCI_TYPE[nginx_manager.newsite]:-}" ] || fail "delete_site left the UCI section behind"
+	ok "RPC: set/update/enable/disable/delete site"
+
+	# --- B (issue #16): listen_addr round-trip, legacy migration ----------
+	idx=0
+	for addr in 100.1.1.1 127.0.0.1 ::1 '[::1]' localhost; do
+		idx=$((idx + 1))
+		uci_reset
+		set_global managed_dir "$TMP/managed"
+		reset_in
+		IN_id="listen_test_${idx}"
+		IN_name="listen.example.com"
+		IN_mode="static"
+		IN_server_name="listen.example.com"
+		IN_root="/www/listen"
+		IN_listen_addr="$addr"
+		IN_listen_port="8080"
+		IN_redirect_https="0"
+		IN_enabled="1"
+		IN_create="1"
+		handle_set_site > "$TMP/listen-set.out" 2>&1
+		set_listen="$(cat "$TMP/listen-set.out")"
+		case "$set_listen" in
+			*'result=ok'*) ;;
+			*) fail "set_site rejected valid listen_addr ${addr}: ${set_listen}" ;;
+		esac
+		listen_key="nginx_manager.listen_test_${idx}.listen_addr"
+		[ "${UCI_STORE[$listen_key]:-}" = "${addr}" ] \
+			|| fail "set_site did not persist listen_addr ${addr}"
+		reset_in
+		IN_id="listen_test_${idx}"
+		get_listen="$(handle_get_site)"
+		case "$get_listen" in
+			*"listen_addr=${addr}"*) ;;
+			*) fail "get_site did not return listen_addr ${addr}: ${get_listen}" ;;
+		esac
+	done
+	reset_in
+	IN_id="listen_invalid"
+	IN_name="listen.example.com"
+	IN_mode="static"
+	IN_server_name="listen.example.com"
+	IN_root="/www/listen"
+	IN_listen_addr="127.0.0.1;rm -rf /"
+	IN_listen_port="8080"
+	IN_redirect_https="0"
+	IN_enabled="1"
+	IN_create="1"
+	invalid_listen="$(handle_set_site)"
+	case "$invalid_listen" in
+		*'error=invalid listen_addr'*) ;;
+		*) fail "set_site accepted an invalid listen_addr: ${invalid_listen}" ;;
+	esac
+
+	uci_reset
+	set_global managed_dir "$TMP/managed"
+	UCI_TYPE[nginx_manager.legacy]="site"
+	UCI_STORE[nginx_manager.legacy.name]="legacy.example.com"
+	UCI_STORE[nginx_manager.legacy.mode]="static"
+	UCI_STORE[nginx_manager.legacy.server_name]="legacy.example.com"
+	UCI_STORE[nginx_manager.legacy.root]="/www/legacy"
+	UCI_STORE[nginx_manager.legacy.enabled]="1"
+	UCI_STORE[nginx_manager.legacy.listen]="127.0.0.1:8443"
+	reset_in
+	IN_id="legacy"
+	legacy_get="$(handle_get_site)"
+	case "$legacy_get" in
+		*'listen_addr=127.0.0.1'*) ;;
+		*) fail "get_site did not migrate the legacy listen list: ${legacy_get}" ;;
+	esac
+	case "$legacy_get" in
+		*'listen_port=8443'*) ;;
+		*) fail "get_site legacy listen port migration failed: ${legacy_get}" ;;
+	esac
+	reset_in
+	IN_id="legacy"
+	IN_name="legacy.example.com"
+	IN_mode="static"
+	IN_server_name="legacy.example.com"
+	IN_root="/www/legacy"
+	IN_listen_addr="127.0.0.1"
+	IN_listen_port="8443"
+	IN_redirect_https="0"
+	IN_enabled="1"
+	IN_create="0"
+	handle_set_site > "$TMP/listen-set.out" 2>&1
+	legacy_save="$(cat "$TMP/listen-set.out")"
+	case "$legacy_save" in
+		*'result=ok'*) ;;
+		*) fail "set_site failed after legacy listen migration: ${legacy_save}" ;;
+	esac
+	[ -z "${UCI_STORE[nginx_manager.legacy.listen]:-}" ] \
+		|| fail "set_site did not delete the legacy listen list"
+	[ "${UCI_STORE[nginx_manager.legacy.listen_addr]:-}" = "127.0.0.1" ] \
+		|| fail "set_site did not persist listen_addr after migration"
+	[ "${UCI_STORE[nginx_manager.legacy.listen_port]:-}" = "8443" ] \
+		|| fail "set_site did not persist listen_port after migration"
+	ok "B (issue #16): listen_addr IPv4/IPv6/bracketed/hostname and legacy migration"
+
+	# --- RPC file mutations validate the path ----------------------------
+	uci_reset
+	set_global managed_dir "$TMP/rpc-managed"
+	rm -rf "$TMP/rpc-managed"
+	mkdir -p "$TMP/rpc-managed"
+	reset_in
+	IN_path="$TMP/rpc-managed/newdir"
+	handle_mkdir_file > "$TMP/mkdir.out"
+	[ -d "$TMP/rpc-managed/newdir" ] || fail "mkdir_file did not create the directory"
+
+	reset_in
+	IN_path="$TMP/rpc-managed/newdir"
+	IN_target="$TMP/rpc-managed/renamed"
+	handle_rename_file > "$TMP/rename.out"
+	[ -d "$TMP/rpc-managed/renamed" ] || fail "rename_file did not move the directory"
+
+	reset_in
+	IN_path="$TMP/rpc-managed/renamed"
+	handle_delete_file > "$TMP/rm.out"
+	[ ! -e "$TMP/rpc-managed/renamed" ] || fail "delete_file did not remove the directory"
+
+	reset_in
+	IN_path="/etc/passwd"
+	delete_denied="$(handle_delete_file)"
+	case "$delete_denied" in
+		*'error=path not allowed'*) ;;
+		*) fail "delete_file accepted a path outside /etc/nginx: $delete_denied" ;;
+	esac
+	reset_in
+	IN_path="$TMP/rpc-managed"
+	delete_root="$(handle_delete_file)"
+	case "$delete_root" in
+		*'error=refusing to delete a managed root'*) ;;
+		*) fail "delete_file accepted the managed root: $delete_root" ;;
+	esac
+	ok "RPC: delete/mkdir/rename enforce the managed path allowlist"
+
+	# --- F1: file RPCs reject traversal and symlink escapes ---------------
+	uci_reset
+	set_global managed_dir "$TMP/f1-managed"
+	set_global cert_dir "$TMP/f1-certs"
+	set_global backup_dir "$TMP/f1-backups"
+	rm -rf "$TMP/f1-managed" "$TMP/f1-backups" "$TMP/f1-certs"
+	mkdir -p "$TMP/f1-managed" "$TMP/f1-backups" "$TMP/f1-certs"
+	printf 'top-secret\n' > "$TMP/secret.txt"
+	printf 'inside\n' > "$TMP/f1-managed/site.conf"
+	ln -sf "$TMP/secret.txt" "$TMP/f1-managed/escape.conf"
+	ln -sf "$TMP/f1-managed" "$TMP/f1-linkdir"
+
+	# get_file_readonly: $MANAGED_DIR/../secret.txt and in-tree symlink escape
+	reset_in
+	IN_path="$TMP/f1-managed/../secret.txt"
+	f1_read_dotdot="$(handle_get_file_readonly)"
+	case "$f1_read_dotdot" in
+		*'error=path not allowed'*) ;;
+		*) fail "get_file_readonly followed ..: $f1_read_dotdot" ;;
+	esac
+	case "$f1_read_dotdot" in
+		*'content='*) fail "get_file_readonly leaked content through ..: $f1_read_dotdot" ;;
+	esac
+	reset_in
+	IN_path="$TMP/f1-managed/escape.conf"
+	f1_read_symlink="$(handle_get_file_readonly)"
+	case "$f1_read_symlink" in
+		*'error=path not allowed'*) ;;
+		*) fail "get_file_readonly followed an escaping symlink: $f1_read_symlink" ;;
+	esac
+	case "$f1_read_symlink" in
+		*'content='*) fail "get_file_readonly leaked symlink target content: $f1_read_symlink" ;;
+	esac
+	# Allowed in-managed reads still work.
+	reset_in
+	IN_path="$TMP/f1-managed/site.conf"
+	f1_read_ok="$(handle_get_file_readonly)"
+	case "$f1_read_ok" in
+		*'content=inside'*) ;;
+		*) fail "get_file_readonly rejected an allowed managed file: $f1_read_ok" ;;
+	esac
+
+	# set_file_dangerous: traversal and symlink writes must be denied cleanly
+	UCI_STORE[nginx_manager.global.dangerous_core_edit]="1"
+	reset_in
+	IN_path="$TMP/f1-managed/../escape-write.txt"
+	IN_content="mutated"
+	f1_write_dotdot="$(handle_set_file_dangerous)"
+	case "$f1_write_dotdot" in
+		*'error=path not allowed'*) ;;
+		*) fail "set_file_dangerous accepted traversal: $f1_write_dotdot" ;;
+	esac
+	[ ! -e "$TMP/escape-write.txt" ] || fail "set_file_dangerous created a file outside the managed dir"
+	reset_in
+	IN_path="$TMP/f1-managed/escape.conf"
+	IN_content="mutated"
+	f1_write_symlink="$(handle_set_file_dangerous)"
+	case "$f1_write_symlink" in
+		*'error=path not allowed'*) ;;
+		*) fail "set_file_dangerous followed an escaping symlink: $f1_write_symlink" ;;
+	esac
+	[ "$(cat "$TMP/secret.txt")" = "top-secret" ] \
+		|| fail "set_file_dangerous modified an out-of-root file through a symlink"
+	[ -z "$(ls -A "$TMP/f1-backups")" ] \
+		|| fail "rejected set_file_dangerous left backup side effects"
+
+	# list_files: arbitrary directory enumeration must be rejected
+	reset_in
+	IN_dir="$TMP"
+	f1_list_outside="$(handle_list_files)"
+	case "$f1_list_outside" in
+		*'error=path not allowed'*) ;;
+		*) fail "list_files enumerated outside the allowed roots: $f1_list_outside" ;;
+	esac
+	case "$f1_list_outside" in
+		*'secret.txt'*) fail "list_files leaked directory entries" ;;
+	esac
+	reset_in
+	IN_dir="$TMP/f1-managed/.."
+	f1_list_dotdot="$(handle_list_files)"
+	case "$f1_list_dotdot" in
+		*'error=path not allowed'*) ;;
+		*) fail "list_files accepted a traversal path: $f1_list_dotdot" ;;
+	esac
+	reset_in
+	IN_dir="$TMP/f1-linkdir/.."
+	f1_list_symlink_dir="$(handle_list_files)"
+	case "$f1_list_symlink_dir" in
+		*'error=path not allowed'*) ;;
+		*) fail "list_files escaped through a symlinked directory: $f1_list_symlink_dir" ;;
+	esac
+	reset_in
+	IN_dir="$TMP/f1-managed"
+	f1_list_ok="$(handle_list_files)"
+	case "$f1_list_ok" in
+		*"path=$TMP/f1-managed"*) ;;
+		*) fail "list_files rejected the managed root: $f1_list_ok" ;;
+	esac
+	ok "F1: file RPCs canonicalize paths and reject traversal/symlink escapes"
+
+	# --- A: dangerous_core_edit=1 does not widen save_file/chmod_file ------
+	uci_reset
+	set_global managed_dir "$TMP/f1-managed"
+	set_global cert_dir "$TMP/f1-certs"
+	set_global backup_dir "$TMP/f1-backups"
+	UCI_STORE[nginx_manager.global.dangerous_core_edit]="1"
+	printf 'outside-original\n' > "$TMP/outside-save.txt"
+	printf 'chmod-original\n' > "$TMP/outside-chmod.txt"
+	chmod 644 "$TMP/outside-chmod.txt"
+	ln -sf "$TMP/outside-save.txt" "$TMP/f1-managed/escape-save.conf"
+	ln -sf "$TMP/outside-chmod.txt" "$TMP/f1-managed/escape-chmod.conf"
+
+	reset_in
+	IN_path="$TMP/outside-save.txt"
+	read_outside="$(handle_get_file_readonly)"
+	case "$read_outside" in
+		*'error=path not allowed'*) ;;
+		*) fail "get_file_readonly allowed an out-of-root path with dangerous=1: ${read_outside}" ;;
+	esac
+	reset_in
+	IN_path="$TMP/f1-managed/escape-save.conf"
+	read_symlink="$(handle_get_file_readonly)"
+	case "$read_symlink" in
+		*'error=path not allowed'*) ;;
+		*) fail "get_file_readonly followed an escaping symlink with dangerous=1: ${read_symlink}" ;;
+	esac
+	reset_in
+	IN_path="$TMP/outside-save.txt"
+	IN_content="mutated"
+	save_outside="$(handle_save_file)"
+	case "$save_outside" in
+		*'error=path not allowed'*) ;;
+		*) fail "save_file allowed an out-of-root path with dangerous=1: ${save_outside}" ;;
+	esac
+	[ "$(cat "$TMP/outside-save.txt")" = "outside-original" ] \
+		|| fail "save_file modified an out-of-root file with dangerous=1"
+	reset_in
+	IN_path="$TMP/f1-managed/escape-save.conf"
+	IN_content="mutated"
+	save_symlink="$(handle_save_file)"
+	case "$save_symlink" in
+		*'error=path not allowed'*) ;;
+		*) fail "save_file followed an escaping symlink with dangerous=1: ${save_symlink}" ;;
+	esac
+	[ "$(cat "$TMP/outside-save.txt")" = "outside-original" ] \
+		|| fail "save_file wrote through an escaping symlink with dangerous=1"
+	reset_in
+	IN_path="$TMP/f1-managed/site.conf"
+	IN_content="updated-via-save"
+	save_allowed="$(handle_save_file)"
+	case "$save_allowed" in
+		*'result=ok'*) ;;
+		*) fail "save_file rejected an allowed managed path: ${save_allowed}" ;;
+	esac
+	[ "$(cat "$TMP/f1-managed/site.conf")" = "updated-via-save" ] \
+		|| fail "save_file did not write the resolved managed path"
+
+	reset_in
+	IN_path="$TMP/outside-chmod.txt"
+	IN_perms="600"
+	chmod_outside="$(handle_chmod_file)"
+	case "$chmod_outside" in
+		*'error=path not allowed'*) ;;
+		*) fail "chmod_file allowed an out-of-root path with dangerous=1: ${chmod_outside}" ;;
+	esac
+	[ "$(stat -c '%a' "$TMP/outside-chmod.txt")" = "644" ] \
+		|| fail "chmod_file changed an out-of-root file with dangerous=1"
+	reset_in
+	IN_path="$TMP/f1-managed/escape-chmod.conf"
+	IN_perms="600"
+	chmod_symlink="$(handle_chmod_file)"
+	case "$chmod_symlink" in
+		*'error=path not allowed'*) ;;
+		*) fail "chmod_file followed an escaping symlink with dangerous=1: ${chmod_symlink}" ;;
+	esac
+	[ "$(stat -c '%a' "$TMP/outside-chmod.txt")" = "644" ] \
+		|| fail "chmod_file changed an out-of-root target through a symlink"
+	reset_in
+	IN_path="$TMP/f1-managed/site.conf"
+	IN_perms="640"
+	chmod_allowed="$(handle_chmod_file)"
+	case "$chmod_allowed" in
+		*'result=ok'*) ;;
+		*) fail "chmod_file rejected an allowed managed path: ${chmod_allowed}" ;;
+	esac
+	[ "$(stat -c '%a' "$TMP/f1-managed/site.conf")" = "640" ] \
+		|| fail "chmod_file did not change the resolved managed path"
+	ok "A: save_file/chmod_file reject out-of-root paths even with dangerous=1"
+
+	# --- RPC restore_backup: validation and rollback ---------------------
+	uci_reset
+	set_global managed_dir "$TMP/rpc-managed"
+	set_global backup_dir "$TMP/rpc-backups"
+	set_global cert_dir "$TMP/rpc-certs"
+	rm -rf "$TMP/rpc-managed" "$TMP/rpc-backups"
+	mkdir -p "$TMP/rpc-managed" "$TMP/rpc-backups"
+	printf 'current\n' > "$TMP/rpc-managed/keep.conf"
+
+	reset_in
+	restore_missing="$(handle_restore_backup)"
+	case "$restore_missing" in
+		*'error=missing id'*) ;;
+		*) fail "restore_backup accepted a missing id: $restore_missing" ;;
+	esac
+	reset_in
+	IN_id="../etc"
+	restore_invalid="$(handle_restore_backup)"
+	case "$restore_invalid" in
+		*'error=invalid id'*) ;;
+		*) fail "restore_backup accepted an invalid id: $restore_invalid" ;;
+	esac
+	reset_in
+	IN_id="2020-01-01-000000"
+	restore_notfound="$(handle_restore_backup)"
+	case "$restore_notfound" in
+		*'error=backup not found'*) ;;
+		*) fail "restore_backup did not reject a missing backup: $restore_notfound" ;;
+	esac
+
+	# A failed reload after a restore must roll the live managed tree back.
+	mkdir -p "$TMP/rpc-backups/2020-01-02-000000/managed"
+	printf 'from-backup\n' > "$TMP/rpc-backups/2020-01-02-000000/managed/keep.conf"
+	printf '#!/bin/sh\nexit 0\n' > "$TMP/fake-gen"
+	chmod +x "$TMP/fake-gen"
+	mkdir -p "$TMP/rpc-bin"
+	printf '#!/bin/sh\nexit 0\n' > "$TMP/rpc-bin/nginx"
+	chmod +x "$TMP/rpc-bin/nginx"
+	NGINX_MANAGER_GEN="$TMP/fake-gen"
+	reset_in
+	IN_id="2020-01-02-000000"
+	restore_reload="$(export PATH="$TMP/rpc-bin:$PATH"; handle_restore_backup 2>&1)"
+	case "$restore_reload" in
+		*'error=nginx reload failed after restore'*|*'error=nginx -t failed after restore'*|*'error=generate failed after restore'*) ;;
+		*) fail "restore_backup did not report the reload failure: $restore_reload" ;;
+	esac
+	case "$restore_reload" in
+		*'rolled_back=1'*) ;;
+		*) fail "restore_backup did not roll back after a failure: $restore_reload" ;;
+	esac
+	[ "$(cat "$TMP/rpc-managed/keep.conf")" = "current" ] \
+		|| fail "restore_backup did not restore the pre-restore managed tree"
+	ok "RPC: restore_backup validates ids and rolls back failed restores"
+
+	# --- restore failures are propagated and reported honestly ----------
+	# restore_managed_dir_from_backup must fail when clearing managed_dir fails.
+	chmod 500 "$TMP/rpc-managed"
+	f1_rm_propagated=0
+	if restore_managed_dir_from_backup "$TMP/rpc-backups/2020-01-02-000000"; then
+		f1_rm_propagated=1
+	fi
+	chmod 700 "$TMP/rpc-managed"
+	[ "$f1_rm_propagated" = "0" ] \
+		|| fail "restore_managed_dir_from_backup masked an rm failure with || true"
+
+	# A failed rollback must report rolled_back=0 instead of a hard-coded 1.
+	chmod 500 "$TMP/rpc-managed"
+	reset_in
+	IN_id="2020-01-02-000000"
+	restore_rollback_failed="$(handle_restore_backup 2>&1)"
+	chmod 700 "$TMP/rpc-managed"
+	chmod -R u+rwX "$TMP/rpc-backups" 2>/dev/null || true
+	case "$restore_rollback_failed" in
+		*'error=failed to restore managed directory'*) ;;
+		*) fail "restore_backup did not report the managed restore failure: $restore_rollback_failed" ;;
+	esac
+	case "$restore_rollback_failed" in
+		*'rolled_back=0'*) ;;
+		*) fail "restore_backup still claimed rolled_back=1 after a failed rollback: $restore_rollback_failed" ;;
+	esac
+	case "$restore_rollback_failed" in
+		*'rollback_error='*) ;;
+		*) fail "restore_backup omitted the rollback error detail: $restore_rollback_failed" ;;
+	esac
+	ok "RPC: restore failures propagate and rolled_back reflects the real outcome"
+
+	# --- ACL: no generic exec and no root-wide read ----------------------
+	acl="$ROOT/root/usr/share/rpcd/acl.d/luci-app-nginx-manager.json"
+	grep -q '"list_files"' "$acl" && fail "ACL read still exposes list_files"
+	mkfile="$ROOT/Makefile"
+	grep -q "^PKG_RELEASE:=3$" "$mkfile" || fail "PKG_RELEASE is not bumped to 3"
+	grep -q "max_backups='5'" "$mkfile" && fail "postinst still seeds max_backups=5"
+	grep -q "max_backups='20'" "$mkfile" && fail "postinst still backfills max_backups=20"
+	[ "$(grep -c "max_backups='10'" "$mkfile")" -ge 2 ] \
+		|| fail "postinst max_backups defaults are not unified at 10"
+	ok "ACL/Makefile: list_files removed from read ACL, max_backups and PKG_RELEASE aligned"
+	acl="$ROOT/root/usr/share/rpcd/acl.d/luci-app-nginx-manager.json"
+	grep -q '"exec"' "$acl" && fail "ACL still grants file exec"
+	grep -q '"/\*": \[ "list", "read" \]' "$acl" && fail "ACL still grants read on the whole filesystem"
+	grep -q '"/var/log/nginx/\*"' "$acl" || fail "ACL does not grant log read access"
+	grep -q '"delete_file"' "$acl" || fail "ACL is missing delete_file"
+	ok "ACL: exec removed and read narrowed"
+) || exit 1
+
+printf 'generator and rpc behaviour tests passed\n'

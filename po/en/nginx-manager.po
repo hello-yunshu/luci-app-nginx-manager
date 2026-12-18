@@ -444,8 +444,6 @@ msgstr "Leave empty to use default ciphers."
 msgid "Leave empty to use default: TLSv1.2 TLSv1.3"
 msgstr "Leave empty to use default: TLSv1.2 TLSv1.3"
 
-msgid "Leave empty to use same-port redirect."
-msgstr "Leave empty to use same-port redirect."
 
 msgid "Listen Address"
 msgstr "Listen Address"
@@ -1709,3 +1707,48 @@ msgstr "Nginx rejected the configuration. Fix the errors below before reloading.
 
 msgid "Raw output"
 msgstr "Raw output"
+
+msgid "A site with the same normalized ID already exists."
+msgstr "A site with the same normalized ID already exists."
+
+msgid "Permission"
+msgstr "Permission"
+
+msgid "Project"
+msgstr "Project"
+
+msgid "Retry the page; if it keeps failing, check the service log."
+msgstr "Retry the page; if it keeps failing, check the service log."
+
+msgid "Technical details"
+msgstr "Technical details"
+
+msgid "Unable to load backups"
+msgstr "Unable to load backups"
+
+msgid "Unable to load certificates"
+msgstr "Unable to load certificates"
+
+msgid "Unable to load core config"
+msgstr "Unable to load core config"
+
+msgid "Unable to load files"
+msgstr "Unable to load files"
+
+msgid "Unable to load logs"
+msgstr "Unable to load logs"
+
+msgid "Unable to load site"
+msgstr "Unable to load site"
+
+msgid "Unable to load sites"
+msgstr "Unable to load sites"
+
+msgid "Unable to load status"
+msgstr "Unable to load status"
+
+msgid "site id already exists"
+msgstr "site id already exists"
+
+msgid "Leave empty to redirect requests arriving on port 80. Requires an SSL certificate."
+msgstr "Leave empty to redirect requests arriving on port 80. Requires an SSL certificate."

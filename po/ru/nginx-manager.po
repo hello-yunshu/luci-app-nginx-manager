@@ -445,8 +445,6 @@ msgstr "Оставьте пустым, чтобы использовать ши�
 msgid "Leave empty to use default: TLSv1.2 TLSv1.3"
 msgstr "Оставьте пустым, чтобы использовать значение по умолчанию: TLSv1.2 TLSv1.3."
 
-msgid "Leave empty to use same-port redirect."
-msgstr "Оставьте пустым, чтобы использовать перенаправление на тот же порт."
 
 msgid "Listen Address"
 msgstr "Адрес прослушивания"
@@ -1677,3 +1675,81 @@ msgstr "Nginx отклонил конфигурацию. Исправьте ош
 
 msgid "Raw output"
 msgstr "Исходный вывод"
+
+msgid "ACME service"
+msgstr "Служба ACME"
+
+msgid "Config template"
+msgstr "Шаблон конфигурации"
+
+msgid "DNS plugins"
+msgstr "Плагины DNS"
+
+msgid "HTTP/3"
+msgstr "HTTP/3"
+
+msgid "HTTPS"
+msgstr "HTTPS"
+
+msgid "Nginx service"
+msgstr "Служба Nginx"
+
+msgid "OpenSSL"
+msgstr "OpenSSL"
+
+msgid "OpenWrt version"
+msgstr "Версия OpenWrt"
+
+msgid "Overview"
+msgstr "Обзор"
+
+msgid "Package manager"
+msgstr "Менеджер пакетов"
+
+msgid "Plugin version"
+msgstr "Версия плагина"
+
+msgid "A site with the same normalized ID already exists."
+msgstr "Сайт с таким нормализованным ID уже существует."
+
+msgid "Permission"
+msgstr "Разрешение"
+
+msgid "Project"
+msgstr "Проект"
+
+msgid "Retry the page; if it keeps failing, check the service log."
+msgstr "Перезагрузите страницу; если ошибка повторяется, проверьте журнал службы."
+
+msgid "Technical details"
+msgstr "Технические подробности"
+
+msgid "Unable to load backups"
+msgstr "Не удалось загрузить резервные копии"
+
+msgid "Unable to load certificates"
+msgstr "Не удалось загрузить сертификаты"
+
+msgid "Unable to load core config"
+msgstr "Не удалось загрузить основную конфигурацию"
+
+msgid "Unable to load files"
+msgstr "Не удалось загрузить файлы"
+
+msgid "Unable to load logs"
+msgstr "Не удалось загрузить журналы"
+
+msgid "Unable to load site"
+msgstr "Не удалось загрузить сайт"
+
+msgid "Unable to load sites"
+msgstr "Не удалось загрузить список сайтов"
+
+msgid "Unable to load status"
+msgstr "Не удалось загрузить состояние"
+
+msgid "site id already exists"
+msgstr "Сайт с таким ID уже существует."
+
+msgid "Leave empty to redirect requests arriving on port 80. Requires an SSL certificate."
+msgstr "Оставьте пустым для перенаправления запросов с порта 80. Требуется SSL-сертификат."

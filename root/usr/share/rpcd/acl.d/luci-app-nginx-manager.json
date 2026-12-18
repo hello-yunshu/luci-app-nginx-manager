@@ -1,10 +1,15 @@
 {
 	"luci-app-nginx-manager": {
-		"description": "Grant access to Nginx Manager, including full-system file manager operations",
+		"description": "Nginx Manager: nginx configuration tree access, no generic exec",
 		"read": {
 			"file": {
 				"/": [ "list" ],
-				"/*": [ "list", "read" ]
+				"/etc/nginx": [ "list", "read" ],
+				"/etc/nginx/*": [ "list", "read" ],
+				"/etc/nginx-manager": [ "list", "read" ],
+				"/etc/nginx-manager/*": [ "list", "read" ],
+				"/var/log/nginx": [ "list", "read" ],
+				"/var/log/nginx/*": [ "list", "read" ]
 			},
 			"uci": [ "nginx_manager" ],
 			"ubus": {
@@ -34,17 +39,25 @@
 		"write": {
 			"cgi-io": [ "upload", "download" ],
 			"file": {
-				"/*": [ "list", "read", "write", "exec" ]
+				"/etc/nginx": [ "list", "read", "write" ],
+				"/etc/nginx/*": [ "list", "read", "write" ],
+				"/etc/nginx-manager": [ "list", "read", "write" ],
+				"/etc/nginx-manager/*": [ "list", "read", "write" ]
 			},
 			"uci": [ "nginx_manager" ],
 			"ubus": {
-				"file": [ "list", "read", "write", "remove", "exec", "stat", "lstat" ],
+				"file": [ "list", "read", "write", "stat", "lstat" ],
 				"nginx_manager": [
 					"set_site",
 					"delete_site",
 					"enable_site",
 					"disable_site",
 					"duplicate_site",
+					"save_file",
+					"chmod_file",
+					"delete_file",
+					"mkdir_file",
+					"rename_file",
 					"reload_nginx",
 					"restart_nginx",
 					"start_nginx",
