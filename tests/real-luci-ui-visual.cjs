@@ -71,10 +71,12 @@ async function login(page) {
 	await page.goto(base + '/cgi-bin/luci/', { waitUntil: 'domcontentloaded' });
 	const username = page.locator('input[name="luci_username"]');
 	if (await username.count()) {
-		// Newer LuCI/bootstrap combinations render the login form hidden until
-		// their theme JS initialises (or keep it in a collapsed container), so a
-		// plain fill() times out even though the form is valid. Fill and submit
-		// the form directly in that case.
+		// The bootstrap theme keeps the sysauth form inside a hidden section and
+		// renders the real login UI from JS. Submitting the hidden form is fine,
+		// but the navigation has to finish before the session cookie exists;
+		// otherwise the first page.goto() aborts the login POST and every later
+		// request lands on the login page again.
+		const navigation = page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 30000 }).catch(function() {});
 		if (await username.isVisible().catch(() => false)) {
 			await username.fill('root');
 			await page.locator('input[name="luci_password"]').fill(password);
@@ -94,9 +96,14 @@ async function login(page) {
 				form.submit();
 			}, { user: 'root', password: password });
 		}
+		await navigation;
 	}
-	await page.waitForLoadState('domcontentloaded').catch(function() {});
-	await page.waitForTimeout(1000);
+	await page.waitForTimeout(500);
+
+	// Verify the session before running the matrix: with an unauthenticated
+	// session every route would otherwise burn 20 seconds and look like a
+	// rendering regression.
+	await page.goto(base + '/cgi-bin/luci/admin/services/nginx-manager/overview', { waitUntil: 'domcontentloaded', timeout: 30000 });
 	if (await page.locator('input[name="luci_password"]').count()) throw new Error('LuCI login failed');
 }
 
