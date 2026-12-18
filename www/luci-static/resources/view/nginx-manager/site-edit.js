@@ -561,9 +561,16 @@ return view.extend({
 			/* Load config file content */
 			if (configPath) {
 				callGetFileReadonly(configPath).then(function(result) {
+					if (result && result.error) {
+						configEditor.setContent(_('Unable to load config file: ') + result.error);
+						ui.addNotification(null, E('p', {}, _('Unable to load config file') + ': ' + result.error), 'error');
+						return;
+					}
 					configEditor.setContent((result && result.content) || '');
-				}).catch(function() {
-					configEditor.setContent(_('Config file not found. It will be created after saving the site.'));
+				}).catch(function(err) {
+					var message = (err && err.message) || String(err);
+					configEditor.setContent(_('Unable to load config file: ') + message);
+					ui.addNotification(null, E('p', {}, _('Unable to load config file') + ': ' + message), 'error');
 				});
 			}
 

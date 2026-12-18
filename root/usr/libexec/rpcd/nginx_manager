@@ -1328,26 +1328,120 @@ handle_get_log_size() {
 	json_dump
 }
 
+# Canonicalize a user-supplied absolute path and reject traversal. Prints the
+# canonical path on success and returns 1 on failure. BusyBox-compatible:
+# readlink -f is tried first, and a not-yet-existing final component is
+# resolved through its parent so creation operations stay inside the roots.
+canonicalize_user_path() {
+	local raw="$1" resolved parent base
+	[ -n "${raw}" ] || return 1
+	case "${raw}" in
+		/*) ;;
+		*) return 1 ;;
+	esac
+	# Reject any literal ".." component before resolving: the file manager
+	# never legitimately sends one, and normalising it would let a path that
+	# starts inside an allowed root escape through the prefix check.
+	case "/${raw}/" in
+		*/../*) return 1 ;;
+	esac
+	resolved="$(readlink -f "${raw}" 2>/dev/null || true)"
+	if [ -z "${resolved}" ]; then
+		# Existing broken symlinks must not be turned into write targets.
+		if [ -e "${raw}" ] || [ -L "${raw}" ]; then
+			return 1
+		fi
+		parent="$(dirname "${raw}")"
+		base="$(basename "${raw}")"
+		case "${base}" in
+			''|.|..) return 1 ;;
+		esac
+		resolved="$(readlink -f "${parent}" 2>/dev/null || realpath "${parent}" 2>/dev/null || true)"
+		[ -n "${resolved}" ] || return 1
+		resolved="${resolved%/}/${base}"
+	fi
+	resolved="${resolved%/}"
+	[ -n "${resolved}" ] || resolved="/"
+	printf '%s' "${resolved}"
+}
+
+# Canonicalize a configured root directory; fall back to the raw value when it
+# does not exist yet (e.g. before the first install/generate).
+canonicalize_root_path() {
+	local raw="$1" resolved
+	[ -n "${raw}" ] || return 1
+	resolved="$(readlink -f "${raw}" 2>/dev/null || realpath "${raw}" 2>/dev/null || true)"
+	[ -n "${resolved}" ] || resolved="${raw}"
+	resolved="${resolved%/}"
+	[ -n "${resolved}" ] || resolved="/"
+	printf '%s' "${resolved}"
+}
+
+# Return 0 when PATH is ROOT itself or lives below it.
+path_within_root() {
+	local path="$1" root="$2"
+	[ -n "${path}" ] && [ -n "${root}" ] || return 1
+	[ "${root}" = "/" ] && return 0
+	case "${path}" in
+		"${root}"|"${root}"/*) return 0 ;;
+	esac
+	return 1
+}
+
+# Resolve PATH and require it to stay inside /etc/nginx or MANAGED_DIR.
+# Callers must run load_global_config first.
+resolve_managed_path() {
+	local path="$1" resolved managed_root nginx_root
+	[ -n "${path}" ] || return 1
+	resolved="$(canonicalize_user_path "${path}")" || return 1
+	managed_root="$(canonicalize_root_path "${MANAGED_DIR}")" || return 1
+	nginx_root="$(canonicalize_root_path "/etc/nginx")" || return 1
+	if path_within_root "${resolved}" "${nginx_root}" \
+		|| path_within_root "${resolved}" "${managed_root}"; then
+		printf '%s' "${resolved}"
+		return 0
+	fi
+	return 1
+}
+
 handle_list_files() {
-	local dir
+	local dir resolved managed_root nginx_root manager_root log_root entry entry_resolved
 	json_get_var dir "dir"
 	[ -n "${dir}" ] || dir="/etc/nginx"
 
-	# Resolve and validate: block /proc /sys /dev for safety
-	local resolved
-	resolved=$(readlink -f "${dir}" 2>/dev/null || realpath "${dir}" 2>/dev/null)
-	case "${resolved}" in
-		/proc|/proc/*|/sys|/sys/*|/dev|/dev/*)
-			json_init; json_add_string "error" "access denied: system directory"; json_dump; return ;;
-	esac
+	load_global_config
+	resolved="$(canonicalize_user_path "${dir}")" || {
+		json_init; json_add_string "error" "path not allowed"; json_dump; return
+	}
+	managed_root="$(canonicalize_root_path "${MANAGED_DIR}")" || managed_root="/etc/nginx/conf.d/luci-manager"
+	nginx_root="$(canonicalize_root_path "/etc/nginx")" || nginx_root="/etc/nginx"
+	manager_root="$(canonicalize_root_path "/etc/nginx-manager")" || manager_root="/etc/nginx-manager"
+	log_root="$(canonicalize_root_path "/var/log/nginx")" || log_root="/var/log/nginx"
 
-	[ -d "${dir}" ] || { json_init; json_add_string "error" "not a directory"; json_dump; return; }
+	if ! path_within_root "${resolved}" "${nginx_root}" \
+		&& ! path_within_root "${resolved}" "${managed_root}" \
+		&& ! path_within_root "${resolved}" "${manager_root}" \
+		&& ! path_within_root "${resolved}" "${log_root}"; then
+		json_init; json_add_string "error" "path not allowed"; json_dump; return
+	fi
+
+	[ -d "${resolved}" ] || { json_init; json_add_string "error" "not a directory"; json_dump; return; }
 
 	json_init
 	json_add_string "path" "${resolved}"
 	json_add_array "entries"
-	for entry in "${dir}"/*; do
-		[ -e "${entry}" ] || continue
+	for entry in "${resolved}"/*; do
+		[ -e "${entry}" ] || [ -L "${entry}" ] || continue
+		if [ -L "${entry}" ]; then
+			# Do not expose entries whose symlink target escapes the allowed roots.
+			entry_resolved="$(canonicalize_user_path "${entry}")" || continue
+			if ! path_within_root "${entry_resolved}" "${nginx_root}" \
+				&& ! path_within_root "${entry_resolved}" "${managed_root}" \
+				&& ! path_within_root "${entry_resolved}" "${manager_root}" \
+				&& ! path_within_root "${entry_resolved}" "${log_root}"; then
+				continue
+			fi
+		fi
 		local basename="${entry##*/}"
 		local type="file"
 		[ -d "${entry}" ] && type="dir"
@@ -1376,17 +1470,11 @@ handle_save_file() {
 
 	[ -n "${path}" ] || { json_init; json_add_string "error" "path is required"; json_dump; return; }
 
-	# Block system directories
+	# Canonicalize and reject traversal / escaping symlinks.
 	local resolved
-	resolved=$(readlink -f "${path}" 2>/dev/null || realpath "${path}" 2>/dev/null)
-	if [ -z "${resolved}" ]; then
-		local parent_resolved
-		parent_resolved=$(readlink -f "$(dirname "${path}")" 2>/dev/null || realpath "$(dirname "${path}")" 2>/dev/null)
-		[ -z "${parent_resolved}" ] && {
-			json_init; json_add_string "error" "access denied: invalid path"; json_dump; return
-		}
-		resolved="${parent_resolved}/$(basename "${path}")"
-	fi
+	resolved="$(canonicalize_user_path "${path}")" || {
+		json_init; json_add_string "error" "access denied: invalid path"; json_dump; return
+	}
 	case "${resolved}" in
 		/proc|/proc/*|/sys|/sys/*|/dev|/dev/*)
 			json_init; json_add_string "error" "access denied: system directory"; json_dump; return ;;
@@ -1433,15 +1521,9 @@ handle_chmod_file() {
 	[ -n "${path}" ] || { json_init; json_add_string "error" "path is required"; json_dump; return; }
 
 	local resolved
-	resolved=$(readlink -f "${path}" 2>/dev/null || realpath "${path}" 2>/dev/null)
-	if [ -z "${resolved}" ]; then
-		local parent_resolved
-		parent_resolved=$(readlink -f "$(dirname "${path}")" 2>/dev/null || realpath "$(dirname "${path}")" 2>/dev/null)
-		[ -z "${parent_resolved}" ] && {
-			json_init; json_add_string "error" "access denied: invalid path"; json_dump; return
-		}
-		resolved="${parent_resolved}/$(basename "${path}")"
-	fi
+	resolved="$(canonicalize_user_path "${path}")" || {
+		json_init; json_add_string "error" "access denied: invalid path"; json_dump; return
+	}
 	case "${resolved}" in
 		/proc|/proc/*|/sys|/sys/*|/dev|/dev/*)
 			json_init; json_add_string "error" "access denied: system directory"; json_dump; return ;;
@@ -1483,24 +1565,7 @@ handle_chmod_file() {
 # Resolve a path for file-manager mutations and restrict it to the nginx tree.
 # Callers must run load_global_config first so MANAGED_DIR is populated.
 resolve_file_manager_path() {
-	local path="$1"
-	local resolved
-
-	[ -n "${path}" ] || return 1
-	resolved="$(readlink -f "${path}" 2>/dev/null || realpath "${path}" 2>/dev/null)"
-	if [ -z "${resolved}" ]; then
-		local parent_resolved
-		parent_resolved="$(readlink -f "$(dirname "${path}")" 2>/dev/null || realpath "$(dirname "${path}")" 2>/dev/null)"
-		[ -n "${parent_resolved}" ] || return 1
-		resolved="${parent_resolved}/$(basename "${path}")"
-	fi
-
-	case "${resolved}" in
-		/etc/nginx|/etc/nginx/*|"${MANAGED_DIR}"|"${MANAGED_DIR}"/*) ;;
-		*) return 1 ;;
-	esac
-
-	printf '%s' "${resolved}"
+	resolve_managed_path "$1"
 }
 
 handle_delete_file() {
@@ -1938,22 +2003,33 @@ handle_get_file_readonly() {
 
 	load_global_config
 
-	case "${file_path}" in
-		/etc/nginx/uci.conf.template|/etc/nginx/nginx.conf|/etc/nginx/uci.conf)
-			;;
-		"${MANAGED_DIR}"/*)
-			;;
-		/etc/config/nginx|/etc/config/nginx_manager)
-			;;
-		*)
-			json_init
-			json_add_string "error" "path not allowed"
-			json_dump
-			return
-			;;
-	esac
+	local resolved managed_root template_path nginx_conf uci_conf cfg_nginx cfg_manager
+	resolved="$(canonicalize_user_path "${file_path}")" || {
+		json_init
+		json_add_string "error" "path not allowed"
+		json_dump
+		return
+	}
+	managed_root="$(canonicalize_root_path "${MANAGED_DIR}")" || managed_root="${MANAGED_DIR}"
+	template_path="$(canonicalize_root_path "/etc/nginx/uci.conf.template")"
+	nginx_conf="$(canonicalize_root_path "/etc/nginx/nginx.conf")"
+	uci_conf="$(canonicalize_root_path "/etc/nginx/uci.conf")"
+	cfg_nginx="$(canonicalize_root_path "/etc/config/nginx")"
+	cfg_manager="$(canonicalize_root_path "/etc/config/nginx_manager")"
 
-	if [ ! -f "${file_path}" ]; then
+	if [ "${resolved}" != "${template_path}" ] \
+		&& [ "${resolved}" != "${nginx_conf}" ] \
+		&& [ "${resolved}" != "${uci_conf}" ] \
+		&& [ "${resolved}" != "${cfg_nginx}" ] \
+		&& [ "${resolved}" != "${cfg_manager}" ] \
+		&& ! path_within_root "${resolved}" "${managed_root}"; then
+		json_init
+		json_add_string "error" "path not allowed"
+		json_dump
+		return
+	fi
+
+	if [ ! -f "${resolved}" ]; then
 		json_init
 		json_add_string "error" "file not found"
 		json_dump
@@ -1961,11 +2037,11 @@ handle_get_file_readonly() {
 	fi
 
 	local content
-	content="$(cat "${file_path}" 2>/dev/null)"
+	content="$(cat "${resolved}" 2>/dev/null)"
 
 	json_init
 	json_add_string "content" "${content}"
-	json_add_string "path" "${file_path}"
+	json_add_string "path" "${resolved}"
 	json_dump
 }
 
@@ -1988,18 +2064,25 @@ handle_set_file_dangerous() {
 
 	load_global_config
 
-	case "${file_path}" in
-		/etc/nginx/uci.conf.template|/etc/nginx/nginx.conf)
-			;;
-		"${MANAGED_DIR}"/*)
-			;;
-		*)
-			json_init
-			json_add_string "error" "path not allowed"
-			json_dump
-			return
-			;;
-	esac
+	local resolved managed_root template_path nginx_conf
+	resolved="$(canonicalize_user_path "${file_path}")" || {
+		json_init
+		json_add_string "error" "path not allowed"
+		json_dump
+		return
+	}
+	managed_root="$(canonicalize_root_path "${MANAGED_DIR}")" || managed_root="${MANAGED_DIR}"
+	template_path="$(canonicalize_root_path "/etc/nginx/uci.conf.template")"
+	nginx_conf="$(canonicalize_root_path "/etc/nginx/nginx.conf")"
+
+	if [ "${resolved}" != "${template_path}" ] \
+		&& [ "${resolved}" != "${nginx_conf}" ] \
+		&& ! path_within_root "${resolved}" "${managed_root}"; then
+		json_init
+		json_add_string "error" "path not allowed"
+		json_dump
+		return
+	fi
 
 	detect_nginx_conf
 	local timestamp
@@ -2012,7 +2095,7 @@ handle_set_file_dangerous() {
 		return
 	}
 
-	if ! printf '%s' "${content}" > "${file_path}"; then
+	if ! printf '%s' "${content}" > "${resolved}"; then
 		json_init
 		json_add_string "error" "failed to write file"
 		json_dump
@@ -2023,12 +2106,15 @@ handle_set_file_dangerous() {
 	test_output="$(nginx -t -c "${NGINX_CONF_PATH}" 2>&1)"
 	if [ $? -ne 0 ]; then
 		local backup_file=""
-		case "${file_path}" in
-			/etc/nginx/*) backup_file="${backup_path}/nginx/${file_path#/etc/nginx/}" ;;
-			"${MANAGED_DIR}"/*) backup_file="${backup_path}/managed/${file_path#${MANAGED_DIR}/}" ;;
+		case "${resolved}" in
+			/etc/nginx/*) backup_file="${backup_path}/nginx/${resolved#/etc/nginx/}" ;;
 		esac
+		if [ -z "${backup_file}" ] && path_within_root "${resolved}" "${managed_root}" \
+			&& [ "${resolved}" != "${managed_root}" ]; then
+			backup_file="${backup_path}/managed/${resolved#${managed_root}/}"
+		fi
 		if [ -n "${backup_file}" ] && [ -f "${backup_file}" ]; then
-			cp "${backup_file}" "${file_path}"
+			cp "${backup_file}" "${resolved}"
 		fi
 		nginx -t -c "${NGINX_CONF_PATH}" >/dev/null 2>&1
 		/etc/init.d/nginx reload >/dev/null 2>&1
@@ -2178,7 +2264,7 @@ restore_managed_dir_from_backup() {
 	[ -n "${source_dir}" ] && [ -d "${source_dir}" ] || return 0
 
 	mkdir -p "${MANAGED_DIR}" || return 1
-	rm -rf "${MANAGED_DIR:?}"/* 2>/dev/null || true
+	rm -rf "${MANAGED_DIR:?}"/* || return 1
 	cp -a "${source_dir}/." "${MANAGED_DIR}/" || return 1
 	return 0
 }
@@ -2224,17 +2310,45 @@ backup_current_state() {
 	return 0
 }
 
+# Wrapper so tests can stub the service reload on hosts without OpenWrt's init.
+reload_nginx_service() {
+	/etc/init.d/nginx reload >/dev/null 2>&1
+}
+
 # Roll a failed restore back to the snapshot taken immediately before it.
+# Every step is checked; a partial rollback must be reported as failure.
 restore_pre_restore_state() {
 	local pre_restore_path="$1"
 
-	restore_nginx_tree_from_backup "${pre_restore_path}"
-	restore_managed_dir_from_backup "${pre_restore_path}"
-	restore_config_files_from_backup "${pre_restore_path}" "1"
+	restore_nginx_tree_from_backup "${pre_restore_path}" || return 1
+	restore_managed_dir_from_backup "${pre_restore_path}" || return 1
+	restore_config_files_from_backup "${pre_restore_path}" "1" || return 1
 	load_global_config
 	detect_nginx_conf
-	nginx -t -c "${NGINX_CONF_PATH}" >/dev/null 2>&1
-	/etc/init.d/nginx reload >/dev/null 2>&1
+	nginx -t -c "${NGINX_CONF_PATH}" >/dev/null 2>&1 || return 1
+	reload_nginx_service || return 1
+	return 0
+}
+
+# Emit a restore error and report the outcome of the rollback honestly.
+report_restore_failure() {
+	local pre_restore_path="$1"
+	local error_message="$2"
+	local detail="${3:-}"
+	local rolled_back="0"
+
+	if restore_pre_restore_state "${pre_restore_path}"; then
+		rolled_back="1"
+	fi
+
+	json_init
+	json_add_string "error" "${error_message}"
+	[ -n "${detail}" ] && json_add_string "detail" "${detail}"
+	json_add_string "rolled_back" "${rolled_back}"
+	if [ "${rolled_back}" != "1" ]; then
+		json_add_string "rollback_error" "failed to restore pre-restore snapshot"
+	fi
+	json_dump
 }
 
 handle_restore_backup() {
@@ -2265,27 +2379,15 @@ handle_restore_backup() {
 	}
 
 	restore_nginx_tree_from_backup "${backup_path}" || {
-		restore_pre_restore_state "${pre_restore_path}"
-		json_init
-		json_add_string "error" "failed to restore nginx files"
-		json_add_string "rolled_back" "1"
-		json_dump
+		report_restore_failure "${pre_restore_path}" "failed to restore nginx files"
 		return
 	}
 	restore_managed_dir_from_backup "${backup_path}" || {
-		restore_pre_restore_state "${pre_restore_path}"
-		json_init
-		json_add_string "error" "failed to restore managed directory"
-		json_add_string "rolled_back" "1"
-		json_dump
+		report_restore_failure "${pre_restore_path}" "failed to restore managed directory"
 		return
 	}
 	restore_config_files_from_backup "${backup_path}" "1" || {
-		restore_pre_restore_state "${pre_restore_path}"
-		json_init
-		json_add_string "error" "failed to restore configuration files"
-		json_add_string "rolled_back" "1"
-		json_dump
+		report_restore_failure "${pre_restore_path}" "failed to restore configuration files"
 		return
 	}
 	load_global_config
@@ -2294,35 +2396,19 @@ handle_restore_backup() {
 	local generate_output
 	generate_output="$("${NGINX_MANAGER_GEN}" generate 2>&1)"
 	if [ $? -ne 0 ]; then
-		restore_pre_restore_state "${pre_restore_path}"
-
-		json_init
-		json_add_string "error" "generate failed after restore"
-		json_add_string "detail" "${generate_output}"
-		json_add_string "rolled_back" "1"
-		json_dump
+		report_restore_failure "${pre_restore_path}" "generate failed after restore" "${generate_output}"
 		return
 	fi
 
 	local test_output
 	test_output="$(nginx -t -c "${NGINX_CONF_PATH}" 2>&1)"
 	if [ $? -ne 0 ]; then
-		restore_pre_restore_state "${pre_restore_path}"
-
-		json_init
-		json_add_string "error" "nginx -t failed after restore"
-		json_add_string "detail" "${test_output}"
-		json_add_string "rolled_back" "1"
-		json_dump
+		report_restore_failure "${pre_restore_path}" "nginx -t failed after restore" "${test_output}"
 		return
 	fi
 
 	if ! /etc/init.d/nginx reload >/dev/null 2>&1; then
-		restore_pre_restore_state "${pre_restore_path}"
-		json_init
-		json_add_string "error" "nginx reload failed after restore"
-		json_add_string "rolled_back" "1"
-		json_dump
+		report_restore_failure "${pre_restore_path}" "nginx reload failed after restore"
 		return
 	fi
 

@@ -82,8 +82,14 @@ docker exec "$CONTAINER" sh -c "
 	mkdir -p \"\$backup_dir/20261115T120000\"
 	printf '%s\\n' '{\"source\":\"visual-fixture\",\"timestamp\":\"20261115T120000\"}' > \"\$backup_dir/20261115T120000/manifest.json\"
 	rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache*
-	/etc/init.d/rpcd restart >/dev/null 2>&1
-	/etc/init.d/uhttpd restart >/dev/null 2>&1
+	/etc/init.d/rpcd restart 2>&1 || { echo \"environment drift: rpcd restart failed\" >&2; exit 1; }
+	/etc/init.d/uhttpd restart 2>&1 || { echo \"environment drift: uhttpd restart failed\" >&2; exit 1; }
+	attempt=0
+	while ! ubus call session list >/dev/null 2>&1; do
+		attempt=\$((attempt + 1))
+		[ "\$attempt" -le 10 ] || { echo \"environment drift: rpcd/ubus session object not ready\" >&2; exit 1; }
+		sleep 1
+	done
 "
 
 HASH="$(docker exec "$CONTAINER" openssl passwd -6 -salt nginx-ui-gate "${NGINX_UI_PASSWORD:-nginx-gate}")"

@@ -432,6 +432,37 @@ EOF
 	after="$(find "$MANAGED_DIR" -type f -exec sha256sum {} + | sort)"
 	[ "$before" = "$after" ] || fail "partial generation modified the managed tree"
 	ok "B: per-site generation failures abort before sync and roll back"
+
+	# --- low: template rewrite/restore keeps original bytes ----------------
+	template_sample="$TMP/uci.conf.template.sample"
+	printf '\tclient_max_body_size 8m;\n  server_tokens on;\n\n# keep me\n' > "$template_sample"
+	template_sha_before="$(sha256sum "$template_sample" | awk '{print $1}')"
+	max_body="1m"
+	keepalive=""
+	gzip=""
+	server_tokens="off"
+	sendfile=""
+	tcp_nopush=""
+	tcp_nodelay=""
+	access_log=""
+	error_log=""
+	ssl_session_timeout=""
+	ssl_session_cache=""
+	ssl_session_tickets=""
+	ssl_stapling_managed=""
+	ssl_buffer_size=""
+	http2=""
+	http3="0"
+	http3_stream_buffer_size=""
+	_strip_directives_from_file "$template_sample" || fail "template strip failed"
+	first_line="$(sed -n '1p' "$template_sample")"
+	[ "$first_line" = "$(printf '#managed-by-nginx-manager \tclient_max_body_size 8m;')" ] \
+		|| fail "stripped template lost original indentation: $(cat "$template_sample")"
+	_restore_directives_in_file "$template_sample" || fail "template restore failed"
+	template_sha_after="$(sha256sum "$template_sample" | awk '{print $1}')"
+	[ "$template_sha_before" = "$template_sha_after" ] \
+		|| fail "template restore is not byte-identical"
+	ok "low: template strip/restore preserves original bytes"
 ) || exit 1
 
 # ===========================================================================
@@ -464,6 +495,13 @@ EOF
 	}
 	run_apply_or_error() { return 0; }
 
+	# The host tests run unprivileged against real /etc paths; stub the parts
+	# of restore_pre_restore_state that touch /etc/nginx, /etc/config and the
+	# init script. Managed-directory restore stays real.
+	restore_nginx_tree_from_backup() { return 0; }
+	restore_config_files_from_backup() { return 0; }
+	reload_nginx_service() { return 0; }
+
 	# set_site calls the generator directly; stub it for the RPC tests.
 	printf '#!/bin/sh\nexit 0\n' > "$TMP/fake-gen"
 	chmod +x "$TMP/fake-gen"
@@ -476,7 +514,8 @@ EOF
 			IN_proxy_host IN_proxy_xff IN_proxy_xfp IN_proxy_xri IN_ssl_cert \
 			IN_ssl_protocols IN_ssl_ciphers IN_hsts_max_age IN_access_log IN_error_log \
 			IN_custom_server_block IN_redirect_target IN_enabled IN_proxy_connect_timeout \
-			IN_proxy_read_timeout IN_proxy_send_timeout IN_create IN_path IN_target 2>/dev/null || true
+			IN_proxy_read_timeout IN_proxy_send_timeout IN_create IN_path IN_target \
+			IN_dir IN_content 2>/dev/null || true
 	}
 
 	uci_reset
@@ -631,6 +670,106 @@ EOF
 	esac
 	ok "RPC: delete/mkdir/rename enforce the managed path allowlist"
 
+	# --- F1: file RPCs reject traversal and symlink escapes ---------------
+	uci_reset
+	set_global managed_dir "$TMP/f1-managed"
+	set_global cert_dir "$TMP/f1-certs"
+	set_global backup_dir "$TMP/f1-backups"
+	rm -rf "$TMP/f1-managed" "$TMP/f1-backups" "$TMP/f1-certs"
+	mkdir -p "$TMP/f1-managed" "$TMP/f1-backups" "$TMP/f1-certs"
+	printf 'top-secret\n' > "$TMP/secret.txt"
+	printf 'inside\n' > "$TMP/f1-managed/site.conf"
+	ln -sf "$TMP/secret.txt" "$TMP/f1-managed/escape.conf"
+	ln -sf "$TMP/f1-managed" "$TMP/f1-linkdir"
+
+	# get_file_readonly: $MANAGED_DIR/../secret.txt and in-tree symlink escape
+	reset_in
+	IN_path="$TMP/f1-managed/../secret.txt"
+	f1_read_dotdot="$(handle_get_file_readonly)"
+	case "$f1_read_dotdot" in
+		*'error=path not allowed'*) ;;
+		*) fail "get_file_readonly followed ..: $f1_read_dotdot" ;;
+	esac
+	case "$f1_read_dotdot" in
+		*'content='*) fail "get_file_readonly leaked content through ..: $f1_read_dotdot" ;;
+	esac
+	reset_in
+	IN_path="$TMP/f1-managed/escape.conf"
+	f1_read_symlink="$(handle_get_file_readonly)"
+	case "$f1_read_symlink" in
+		*'error=path not allowed'*) ;;
+		*) fail "get_file_readonly followed an escaping symlink: $f1_read_symlink" ;;
+	esac
+	case "$f1_read_symlink" in
+		*'content='*) fail "get_file_readonly leaked symlink target content: $f1_read_symlink" ;;
+	esac
+	# Allowed in-managed reads still work.
+	reset_in
+	IN_path="$TMP/f1-managed/site.conf"
+	f1_read_ok="$(handle_get_file_readonly)"
+	case "$f1_read_ok" in
+		*'content=inside'*) ;;
+		*) fail "get_file_readonly rejected an allowed managed file: $f1_read_ok" ;;
+	esac
+
+	# set_file_dangerous: traversal and symlink writes must be denied cleanly
+	UCI_STORE[nginx_manager.global.dangerous_core_edit]="1"
+	reset_in
+	IN_path="$TMP/f1-managed/../escape-write.txt"
+	IN_content="mutated"
+	f1_write_dotdot="$(handle_set_file_dangerous)"
+	case "$f1_write_dotdot" in
+		*'error=path not allowed'*) ;;
+		*) fail "set_file_dangerous accepted traversal: $f1_write_dotdot" ;;
+	esac
+	[ ! -e "$TMP/escape-write.txt" ] || fail "set_file_dangerous created a file outside the managed dir"
+	reset_in
+	IN_path="$TMP/f1-managed/escape.conf"
+	IN_content="mutated"
+	f1_write_symlink="$(handle_set_file_dangerous)"
+	case "$f1_write_symlink" in
+		*'error=path not allowed'*) ;;
+		*) fail "set_file_dangerous followed an escaping symlink: $f1_write_symlink" ;;
+	esac
+	[ "$(cat "$TMP/secret.txt")" = "top-secret" ] \
+		|| fail "set_file_dangerous modified an out-of-root file through a symlink"
+	[ -z "$(ls -A "$TMP/f1-backups")" ] \
+		|| fail "rejected set_file_dangerous left backup side effects"
+
+	# list_files: arbitrary directory enumeration must be rejected
+	reset_in
+	IN_dir="$TMP"
+	f1_list_outside="$(handle_list_files)"
+	case "$f1_list_outside" in
+		*'error=path not allowed'*) ;;
+		*) fail "list_files enumerated outside the allowed roots: $f1_list_outside" ;;
+	esac
+	case "$f1_list_outside" in
+		*'secret.txt'*) fail "list_files leaked directory entries" ;;
+	esac
+	reset_in
+	IN_dir="$TMP/f1-managed/.."
+	f1_list_dotdot="$(handle_list_files)"
+	case "$f1_list_dotdot" in
+		*'error=path not allowed'*) ;;
+		*) fail "list_files accepted a traversal path: $f1_list_dotdot" ;;
+	esac
+	reset_in
+	IN_dir="$TMP/f1-linkdir/.."
+	f1_list_symlink_dir="$(handle_list_files)"
+	case "$f1_list_symlink_dir" in
+		*'error=path not allowed'*) ;;
+		*) fail "list_files escaped through a symlinked directory: $f1_list_symlink_dir" ;;
+	esac
+	reset_in
+	IN_dir="$TMP/f1-managed"
+	f1_list_ok="$(handle_list_files)"
+	case "$f1_list_ok" in
+		*"path=$TMP/f1-managed"*) ;;
+		*) fail "list_files rejected the managed root: $f1_list_ok" ;;
+	esac
+	ok "F1: file RPCs canonicalize paths and reject traversal/symlink escapes"
+
 	# --- RPC restore_backup: validation and rollback ---------------------
 	uci_reset
 	set_global managed_dir "$TMP/rpc-managed"
@@ -685,7 +824,48 @@ EOF
 		|| fail "restore_backup did not restore the pre-restore managed tree"
 	ok "RPC: restore_backup validates ids and rolls back failed restores"
 
+	# --- restore failures are propagated and reported honestly ----------
+	# restore_managed_dir_from_backup must fail when clearing managed_dir fails.
+	chmod 500 "$TMP/rpc-managed"
+	f1_rm_propagated=0
+	if restore_managed_dir_from_backup "$TMP/rpc-backups/2020-01-02-000000"; then
+		f1_rm_propagated=1
+	fi
+	chmod 700 "$TMP/rpc-managed"
+	[ "$f1_rm_propagated" = "0" ] \
+		|| fail "restore_managed_dir_from_backup masked an rm failure with || true"
+
+	# A failed rollback must report rolled_back=0 instead of a hard-coded 1.
+	chmod 500 "$TMP/rpc-managed"
+	reset_in
+	IN_id="2020-01-02-000000"
+	restore_rollback_failed="$(handle_restore_backup 2>&1)"
+	chmod 700 "$TMP/rpc-managed"
+	chmod -R u+rwX "$TMP/rpc-backups" 2>/dev/null || true
+	case "$restore_rollback_failed" in
+		*'error=failed to restore managed directory'*) ;;
+		*) fail "restore_backup did not report the managed restore failure: $restore_rollback_failed" ;;
+	esac
+	case "$restore_rollback_failed" in
+		*'rolled_back=0'*) ;;
+		*) fail "restore_backup still claimed rolled_back=1 after a failed rollback: $restore_rollback_failed" ;;
+	esac
+	case "$restore_rollback_failed" in
+		*'rollback_error='*) ;;
+		*) fail "restore_backup omitted the rollback error detail: $restore_rollback_failed" ;;
+	esac
+	ok "RPC: restore failures propagate and rolled_back reflects the real outcome"
+
 	# --- ACL: no generic exec and no root-wide read ----------------------
+	acl="$ROOT/root/usr/share/rpcd/acl.d/luci-app-nginx-manager.json"
+	grep -q '"list_files"' "$acl" && fail "ACL read still exposes list_files"
+	mkfile="$ROOT/Makefile"
+	grep -q "^PKG_RELEASE:=2$" "$mkfile" || fail "PKG_RELEASE is not bumped to 2"
+	grep -q "max_backups='5'" "$mkfile" && fail "postinst still seeds max_backups=5"
+	grep -q "max_backups='20'" "$mkfile" && fail "postinst still backfills max_backups=20"
+	[ "$(grep -c "max_backups='10'" "$mkfile")" -ge 2 ] \
+		|| fail "postinst max_backups defaults are not unified at 10"
+	ok "ACL/Makefile: list_files removed from read ACL, max_backups and PKG_RELEASE aligned"
 	acl="$ROOT/root/usr/share/rpcd/acl.d/luci-app-nginx-manager.json"
 	grep -q '"exec"' "$acl" && fail "ACL still grants file exec"
 	grep -q '"/\*": \[ "list", "read" \]' "$acl" && fail "ACL still grants read on the whole filesystem"

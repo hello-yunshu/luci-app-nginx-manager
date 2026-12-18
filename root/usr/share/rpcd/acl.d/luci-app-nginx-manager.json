@@ -30,7 +30,6 @@
 					"sync_core_from_nginx",
 					"get_nginx_T",
 					"get_file_readonly",
-					"list_files",
 					"list_backups",
 					"get_backup_settings",
 					"diff_backup"

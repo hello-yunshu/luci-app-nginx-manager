@@ -1168,7 +1168,9 @@ _strip_directives_from_file() {
 	local sed_pass2=""
 	local d
 	for d in ${directives}; do
-		sed_pass2="${sed_pass2} /^[[:space:]]*${d}[[:space:]]/s|^[[:space:]]*|#managed-by-nginx-manager |;"
+		# Prepend the marker instead of replacing the leading whitespace so the
+		# restore path reproduces the template byte-for-byte.
+		sed_pass2="${sed_pass2} /^[[:space:]]*${d}[[:space:]]/s|^|#managed-by-nginx-manager |;"
 	done
 
 	sed "${sed_pass1}${sed_pass2}" "${conf_file}" > "${tmp}" || { rm -f "${tmp}"; return 1; }
