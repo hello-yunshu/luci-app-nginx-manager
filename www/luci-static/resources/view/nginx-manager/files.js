@@ -8,6 +8,39 @@
 'require nginx-manager/utils as utils';
 
 var DEFAULT_DIR = '/etc/nginx';
+
+var callDeleteFile = rpc.declare({
+	object: 'nginx_manager',
+	method: 'delete_file',
+	params: [ 'path' ],
+	expect: {}
+});
+var callMkdirFile = rpc.declare({
+	object: 'nginx_manager',
+	method: 'mkdir_file',
+	params: [ 'path' ],
+	expect: {}
+});
+var callRenameFile = rpc.declare({
+	object: 'nginx_manager',
+	method: 'rename_file',
+	params: [ 'path', 'target' ],
+	expect: {}
+});
+var callChmodFile = rpc.declare({
+	object: 'nginx_manager',
+	method: 'chmod_file',
+	params: [ 'path', 'perms' ],
+	expect: {}
+});
+
+function runMutation(promise, fallbackMessage) {
+	return promise.then(function(res) {
+		if (res && res.error) throw new Error(res.error || fallbackMessage);
+		return res;
+	});
+}
+
 var currentPath = DEFAULT_DIR;
 var currentEntries = [];
 var selectedPath = '';
@@ -395,8 +428,7 @@ function showChmodModal(path, currentPerms) {
 						return;
 					}
 
-					fs.exec('/bin/chmod', [newPerms, path]).then(function(res) {
-						if (res.code !== 0) throw new Error(res.stderr || res.stdout || res.code);
+					runMutation(callChmodFile(path, newPerms), _('Invalid permissions')).then(function() {
 						ui.hideModal();
 						ui.addNotification(null, E('p', {}, _('Permissions updated')), 'info');
 						loadDirectory(currentPath);
@@ -749,8 +781,7 @@ function showNewDirModal() {
 					var path = joinPath(currentPath, name);
 					if (blockIfUnsafe(path)) return;
 
-					fs.exec('/bin/mkdir', [path]).then(function(res) {
-						if (res.code !== 0) throw new Error(res.stderr || res.stdout || res.code);
+					runMutation(callMkdirFile(path)).then(function() {
 						ui.hideModal();
 						ui.addNotification(null, E('p', {}, _('Directory created')), 'info');
 						loadDirectory(currentPath);
@@ -789,8 +820,7 @@ function showRenameModal(path, oldName) {
 					var target = joinPath(parentPath(path), name);
 					if (blockIfUnsafe(path) || blockIfUnsafe(target)) return;
 
-					fs.exec('/bin/mv', [path, target]).then(function(res) {
-						if (res.code !== 0) throw new Error(res.stderr || res.stdout || res.code);
+					runMutation(callRenameFile(path, target)).then(function() {
 						ui.hideModal();
 						ui.addNotification(null, E('p', {}, _('Renamed successfully')), 'info');
 						loadDirectory(currentPath);
@@ -816,13 +846,7 @@ function showDeleteModal(path, entry) {
 		_('Delete'),
 		'cbi-button cbi-button-remove',
 		function() {
-			var task = entry && entry.type === 'directory'
-				? fs.exec('/bin/rm', ['-rf', path]).then(function(res) {
-					if (res.code !== 0) throw new Error(res.stderr || res.stdout || res.code);
-				})
-				: fs.remove(path);
-
-			task.then(function() {
+			runMutation(callDeleteFile(path)).then(function() {
 				ui.hideModal();
 				ui.addNotification(null, E('p', {}, _('Deleted successfully')), 'info');
 				loadDirectory(currentPath);

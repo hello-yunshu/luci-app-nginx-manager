@@ -376,7 +376,7 @@ return view.extend({
 								}
 								ui.hideModal();
 								ui.showModal(_('Creating site...'), [E('p', {}, _('Please wait...'))]);
-								callSetSite(siteId, name, mode, '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '1', '', '', '', '1').then(function(result) {
+								callSetSite(siteId, name, mode, '', '', '', '', '', '', '', '', '', '', '', '1', '', '', '', '', '', '', '', '', '', '', '', '', '', '1', '', '', '', '1').then(function(result) {
 									ui.hideModal();
 									if (result && result.error) {
 										ui.addNotification(null, E('p', {}, result.error), 'error');

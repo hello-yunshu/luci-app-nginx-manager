@@ -4,7 +4,6 @@
 'require view';
 'require ui';
 'require rpc';
-'require fs';
 'require nginx-manager/utils as utils';
 
 var callGetSite = rpc.declare({
@@ -42,6 +41,13 @@ var callSaveFile = rpc.declare({
 	object: 'nginx_manager',
 	method: 'save_file',
 	params: ['path', 'content'],
+	expect: {}
+});
+
+var callGetFileReadonly = rpc.declare({
+	object: 'nginx_manager',
+	method: 'get_file_readonly',
+	params: ['path'],
 	expect: {}
 });
 
@@ -554,8 +560,8 @@ return view.extend({
 
 			/* Load config file content */
 			if (configPath) {
-				fs.read(configPath).then(function(content) {
-					configEditor.setContent(content || '');
+				callGetFileReadonly(configPath).then(function(result) {
+					configEditor.setContent((result && result.content) || '');
 				}).catch(function() {
 					configEditor.setContent(_('Config file not found. It will be created after saving the site.'));
 				});

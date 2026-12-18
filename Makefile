@@ -188,13 +188,34 @@ case "$$1" in
 
 		managed_dir="$$(uci -q get nginx_manager.global.managed_dir 2>/dev/null)"
 		[ -n "$$managed_dir" ] || managed_dir="/etc/nginx/conf.d/luci-manager"
+
+		# Remove include stubs: the one matching managed_dir and the historical
+		# default stub, which can still exist when managed_dir was customised.
 		case "$$managed_dir" in
 			/etc/nginx/conf.d|/etc/nginx/conf.d/) ;;
 			/etc/nginx/conf.d/*)
 				rm -f "/etc/nginx/conf.d/$$(basename "$$managed_dir").conf"
-				rm -rf "$$managed_dir"
 				;;
 		esac
+		rm -f /etc/nginx/conf.d/luci-manager.conf
+
+		# Remove only files this package generated (marker in the header) and
+		# then the now-empty directories. This also covers managed_dir values
+		# outside conf.d but still below /etc/nginx; paths outside /etc/nginx
+		# are left untouched because ownership cannot be proven safely.
+		for dir in "$$managed_dir" /etc/nginx/conf.d/luci-manager; do
+			case "$$dir" in
+				/etc/nginx/*) ;;
+				*) continue ;;
+			esac
+			for file in "$$dir"/*.conf "$$dir"/sites/*.conf "$$dir"/disabled/*.conf.disabled; do
+				[ -f "$$file" ] || continue
+				head -3 "$$file" | grep -q 'luci-app-nginx-manager' || continue
+				rm -f "$$file"
+			done
+			rmdir "$$dir/sites" "$$dir/disabled" 2>/dev/null
+			rmdir "$$dir" 2>/dev/null
+		done
 
 		if [ "$$restore_template" = "1" ] && command -v nginx >/dev/null 2>&1; then
 			nginx -t >/dev/null 2>&1 && /etc/init.d/nginx reload >/dev/null 2>&1

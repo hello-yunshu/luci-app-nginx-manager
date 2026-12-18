@@ -750,7 +750,13 @@ handle_render_site() {
 	validate_uci_id "${site_id}" || { json_init; json_add_string "error" "invalid id"; json_dump; return; }
 
 	local rendered
-	rendered="$("${NGINX_MANAGER_GEN}" render "${site_id}" 2>&1)"
+	if ! rendered="$("${NGINX_MANAGER_GEN}" render "${site_id}" 2>&1)"; then
+		json_init
+		json_add_string "error" "render failed"
+		json_add_string "detail" "${rendered}"
+		json_dump
+		return
+	fi
 
 	load_global_config
 	local site_enabled
@@ -1474,6 +1480,118 @@ handle_chmod_file() {
 	json_dump
 }
 
+# Resolve a path for file-manager mutations and restrict it to the nginx tree.
+# Callers must run load_global_config first so MANAGED_DIR is populated.
+resolve_file_manager_path() {
+	local path="$1"
+	local resolved
+
+	[ -n "${path}" ] || return 1
+	resolved="$(readlink -f "${path}" 2>/dev/null || realpath "${path}" 2>/dev/null)"
+	if [ -z "${resolved}" ]; then
+		local parent_resolved
+		parent_resolved="$(readlink -f "$(dirname "${path}")" 2>/dev/null || realpath "$(dirname "${path}")" 2>/dev/null)"
+		[ -n "${parent_resolved}" ] || return 1
+		resolved="${parent_resolved}/$(basename "${path}")"
+	fi
+
+	case "${resolved}" in
+		/etc/nginx|/etc/nginx/*|"${MANAGED_DIR}"|"${MANAGED_DIR}"/*) ;;
+		*) return 1 ;;
+	esac
+
+	printf '%s' "${resolved}"
+}
+
+handle_delete_file() {
+	local path resolved
+	json_get_var path "path"
+
+	load_global_config
+	resolved="$(resolve_file_manager_path "${path}")" || {
+		json_init; json_add_string "error" "path not allowed"; json_dump; return
+	}
+
+	case "${resolved}" in
+		/etc/nginx|"${MANAGED_DIR}")
+			json_init; json_add_string "error" "refusing to delete a managed root"; json_dump; return ;;
+	esac
+
+	[ -e "${resolved}" ] || {
+		json_init; json_add_string "error" "file not found"; json_dump; return
+	}
+
+	rm -rf "${resolved}" || {
+		json_init; json_add_string "error" "failed to delete"; json_dump; return
+	}
+
+	json_init
+	json_add_string "result" "ok"
+	json_dump
+}
+
+handle_mkdir_file() {
+	local path resolved
+	json_get_var path "path"
+
+	load_global_config
+	resolved="$(resolve_file_manager_path "${path}")" || {
+		json_init; json_add_string "error" "path not allowed"; json_dump; return
+	}
+
+	case "${resolved}" in
+		/etc/nginx|"${MANAGED_DIR}")
+			json_init; json_add_string "error" "directory already exists"; json_dump; return ;;
+	esac
+	[ -e "${resolved}" ] && {
+		json_init; json_add_string "error" "directory already exists"; json_dump; return
+	}
+	[ -d "$(dirname "${resolved}")" ] || {
+		json_init; json_add_string "error" "parent directory not found"; json_dump; return
+	}
+
+	mkdir "${resolved}" || {
+		json_init; json_add_string "error" "failed to create directory"; json_dump; return
+	}
+
+	json_init
+	json_add_string "result" "ok"
+	json_dump
+}
+
+handle_rename_file() {
+	local path target source_resolved target_resolved
+	json_get_var path "path"
+	json_get_var target "target"
+
+	load_global_config
+	source_resolved="$(resolve_file_manager_path "${path}")" || {
+		json_init; json_add_string "error" "path not allowed"; json_dump; return
+	}
+	target_resolved="$(resolve_file_manager_path "${target}")" || {
+		json_init; json_add_string "error" "target not allowed"; json_dump; return
+	}
+
+	case "${source_resolved}" in
+		/etc/nginx|"${MANAGED_DIR}")
+			json_init; json_add_string "error" "refusing to move a managed root"; json_dump; return ;;
+	esac
+	[ -e "${source_resolved}" ] || {
+		json_init; json_add_string "error" "file not found"; json_dump; return
+	}
+	[ -e "${target_resolved}" ] && {
+		json_init; json_add_string "error" "target already exists"; json_dump; return
+	}
+
+	mv "${source_resolved}" "${target_resolved}" || {
+		json_init; json_add_string "error" "failed to rename"; json_dump; return
+	}
+
+	json_init
+	json_add_string "result" "ok"
+	json_dump
+}
+
 # Read a directive value from the effective nginx configuration (nginx -T)
 _NGINX_T_CACHE=""
 _read_nginx_directive() {
@@ -2106,6 +2224,19 @@ backup_current_state() {
 	return 0
 }
 
+# Roll a failed restore back to the snapshot taken immediately before it.
+restore_pre_restore_state() {
+	local pre_restore_path="$1"
+
+	restore_nginx_tree_from_backup "${pre_restore_path}"
+	restore_managed_dir_from_backup "${pre_restore_path}"
+	restore_config_files_from_backup "${pre_restore_path}" "1"
+	load_global_config
+	detect_nginx_conf
+	nginx -t -c "${NGINX_CONF_PATH}" >/dev/null 2>&1
+	/etc/init.d/nginx reload >/dev/null 2>&1
+}
+
 handle_restore_backup() {
 	local backup_id
 	json_get_var backup_id "id"
@@ -2134,14 +2265,15 @@ handle_restore_backup() {
 	}
 
 	restore_nginx_tree_from_backup "${backup_path}" || {
+		restore_pre_restore_state "${pre_restore_path}"
 		json_init
 		json_add_string "error" "failed to restore nginx files"
+		json_add_string "rolled_back" "1"
 		json_dump
 		return
 	}
 	restore_managed_dir_from_backup "${backup_path}" || {
-		restore_nginx_tree_from_backup "${pre_restore_path}"
-		restore_managed_dir_from_backup "${pre_restore_path}"
+		restore_pre_restore_state "${pre_restore_path}"
 		json_init
 		json_add_string "error" "failed to restore managed directory"
 		json_add_string "rolled_back" "1"
@@ -2149,8 +2281,10 @@ handle_restore_backup() {
 		return
 	}
 	restore_config_files_from_backup "${backup_path}" "1" || {
+		restore_pre_restore_state "${pre_restore_path}"
 		json_init
 		json_add_string "error" "failed to restore configuration files"
+		json_add_string "rolled_back" "1"
 		json_dump
 		return
 	}
@@ -2160,13 +2294,7 @@ handle_restore_backup() {
 	local generate_output
 	generate_output="$("${NGINX_MANAGER_GEN}" generate 2>&1)"
 	if [ $? -ne 0 ]; then
-		restore_nginx_tree_from_backup "${pre_restore_path}"
-		restore_managed_dir_from_backup "${pre_restore_path}"
-		restore_config_files_from_backup "${pre_restore_path}" "1"
-		load_global_config
-		detect_nginx_conf
-		nginx -t -c "${NGINX_CONF_PATH}" >/dev/null 2>&1
-		/etc/init.d/nginx reload >/dev/null 2>&1
+		restore_pre_restore_state "${pre_restore_path}"
 
 		json_init
 		json_add_string "error" "generate failed after restore"
@@ -2179,13 +2307,7 @@ handle_restore_backup() {
 	local test_output
 	test_output="$(nginx -t -c "${NGINX_CONF_PATH}" 2>&1)"
 	if [ $? -ne 0 ]; then
-		restore_nginx_tree_from_backup "${pre_restore_path}"
-		restore_managed_dir_from_backup "${pre_restore_path}"
-		restore_config_files_from_backup "${pre_restore_path}" "1"
-		load_global_config
-		detect_nginx_conf
-		nginx -t -c "${NGINX_CONF_PATH}" >/dev/null 2>&1
-		/etc/init.d/nginx reload >/dev/null 2>&1
+		restore_pre_restore_state "${pre_restore_path}"
 
 		json_init
 		json_add_string "error" "nginx -t failed after restore"
@@ -2195,7 +2317,14 @@ handle_restore_backup() {
 		return
 	fi
 
-	/etc/init.d/nginx reload >/dev/null 2>&1
+	if ! /etc/init.d/nginx reload >/dev/null 2>&1; then
+		restore_pre_restore_state "${pre_restore_path}"
+		json_init
+		json_add_string "error" "nginx reload failed after restore"
+		json_add_string "rolled_back" "1"
+		json_dump
+		return
+	fi
 
 	json_init
 	json_add_string "result" "ok"
@@ -3213,6 +3342,9 @@ case "$1" in
 			list_files)        handle_list_files ;;
 			save_file)         handle_save_file ;;
 			chmod_file)        handle_chmod_file ;;
+			delete_file)       handle_delete_file ;;
+			mkdir_file)        handle_mkdir_file ;;
+			rename_file)       handle_rename_file ;;
 			check_cert_expiry)  handle_check_cert_expiry ;;
 			get_logs)           handle_get_logs ;;
 			clear_logs)         handle_clear_logs ;;

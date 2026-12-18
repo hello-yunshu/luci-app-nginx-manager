@@ -363,18 +363,39 @@ restore_latest_backup() {
 PRE_APPLY_SNAPSHOT=""
 
 snapshot_managed_dir() {
+	# Refuse to snapshot an unresolved target: an empty MANAGED_DIR used to
+	# produce an empty snapshot, and rolling that back wiped the live tree.
+	[ -n "${MANAGED_DIR}" ] || return 1
+
 	PRE_APPLY_SNAPSHOT="/tmp/nginx-manager-preapply.$$"
-	rm -rf "${PRE_APPLY_SNAPSHOT}"
-	mkdir -p "${PRE_APPLY_SNAPSHOT}" || return 1
+	rm -rf "${PRE_APPLY_SNAPSHOT}" || return 1
+	mkdir -p "${PRE_APPLY_SNAPSHOT}/managed" "${PRE_APPLY_SNAPSHOT}/template" || {
+		rm -rf "${PRE_APPLY_SNAPSHOT}"
+		PRE_APPLY_SNAPSHOT=""
+		return 1
+	}
 
 	if [ -d "${MANAGED_DIR}" ]; then
-		cp -a "${MANAGED_DIR}/." "${PRE_APPLY_SNAPSHOT}/" || {
+		cp -a "${MANAGED_DIR}/." "${PRE_APPLY_SNAPSHOT}/managed/" || {
 			log_err "Failed to snapshot ${MANAGED_DIR}"
 			rm -rf "${PRE_APPLY_SNAPSHOT}"
 			PRE_APPLY_SNAPSHOT=""
 			return 1
 		}
 	fi
+
+	# Generation rewrites upstream template files in place (managed directive
+	# markers); restore them together with the managed tree on failure.
+	local template_file
+	for template_file in /etc/nginx/uci.conf.template /etc/nginx/uci.conf; do
+		[ -f "${template_file}" ] || continue
+		cp -a "${template_file}" "${PRE_APPLY_SNAPSHOT}/template/$(basename "${template_file}")" || {
+			log_err "Failed to snapshot ${template_file}"
+			rm -rf "${PRE_APPLY_SNAPSHOT}"
+			PRE_APPLY_SNAPSHOT=""
+			return 1
+		}
+	done
 
 	return 0
 }
@@ -385,14 +406,27 @@ discard_managed_snapshot() {
 }
 
 restore_managed_snapshot() {
-	[ -n "${PRE_APPLY_SNAPSHOT}" ] && [ -d "${PRE_APPLY_SNAPSHOT}" ] || return 1
+	[ -n "${MANAGED_DIR}" ] || return 1
+	[ -n "${PRE_APPLY_SNAPSHOT}" ] && [ -d "${PRE_APPLY_SNAPSHOT}/managed" ] || return 1
 
 	mkdir -p "${MANAGED_DIR}" || return 1
 	rm -rf "${MANAGED_DIR:?}"/* 2>/dev/null || true
-	cp -a "${PRE_APPLY_SNAPSHOT}/." "${MANAGED_DIR}/" || {
+	cp -a "${PRE_APPLY_SNAPSHOT}/managed/." "${MANAGED_DIR}/" || {
 		log_err "Failed to restore ${MANAGED_DIR} from pre-apply snapshot"
 		return 1
 	}
+
+	# Put the upstream template back exactly as it was before generation
+	# commented out its managed directives.
+	local template_file template_name
+	for template_name in uci.conf.template uci.conf; do
+		template_file="${PRE_APPLY_SNAPSHOT}/template/${template_name}"
+		[ -f "${template_file}" ] || continue
+		cp -a "${template_file}" "/etc/nginx/${template_name}" || {
+			log_err "Failed to restore /etc/nginx/${template_name} from pre-apply snapshot"
+			return 1
+		}
+	done
 
 	return 0
 }
@@ -453,6 +487,15 @@ generate_header() {
 EOF
 }
 
+# nginx needs IPv6 literals wrapped in brackets: [::1]:8443, not ::1:8443.
+format_listen_addr() {
+	case "$1" in
+		\[*\]) printf '%s' "$1" ;;
+		*:*) printf '[%s]' "$1" ;;
+		*) printf '%s' "$1" ;;
+	esac
+}
+
 generate_redirect_block() {
 	local server_name="$1"
 	local listen_addr="$2"
@@ -474,9 +517,11 @@ generate_redirect_block() {
 	redirect_target="${redirect_target}\$request_uri"
 
 	if [ -n "${listen_addr}" ]; then
+		local formatted_addr
+		formatted_addr="$(format_listen_addr "${listen_addr}")"
 		cat <<EOF
 server {
-    listen ${listen_addr}:${redirect_http_port};
+    listen ${formatted_addr}:${redirect_http_port};
     server_name ${server_name};
 EOF
 	else
@@ -649,6 +694,24 @@ generate_custom_location_directives() {
 	printf '%s\n' "${custom_directives}" | sed 's/^/        /'
 }
 
+# A site generator reports success by producing exactly one build artifact
+# (sites/<id>.conf or disabled/<id>.conf.disabled). Moving it must not fail
+# silently, otherwise the site disappears from the managed tree.
+finish_site_output() {
+	local output_file="$1"
+	local section="$2"
+	local enabled="$3"
+
+	if [ "${enabled}" = "0" ]; then
+		mv "${output_file}" "${BUILD_DIR}/disabled/${section}.conf.disabled" || {
+			log_err "Failed to move ${section}.conf into ${BUILD_DIR}/disabled"
+			return 1
+		}
+	fi
+
+	return 0
+}
+
 generate_reverse_proxy_site() {
 	local section="$1"
 	local server_name proxy_pass websocket redirect_https
@@ -757,11 +820,12 @@ generate_reverse_proxy_site() {
 		fi
 
 		echo "}"
-	} > "${output_file}"
+	} > "${output_file}" || {
+		log_err "Failed to write generated configuration"
+		return 1
+	}
 
-	if [ "${enabled}" = "0" ]; then
-		mv "${output_file}" "${BUILD_DIR}/disabled/${section}.conf.disabled"
-	fi
+	finish_site_output "${output_file}" "${section}" "${enabled}" || return 1
 }
 
 _CURRENT_SSL_CERT=""
@@ -830,8 +894,10 @@ generate_listen_directives() {
 
 	# Generate listen directives (http2 parameter removed — deprecated since nginx 1.25.1)
 	if [ -n "${listen_addr}" ]; then
-		printf '    listen %s:%s%s;\n' "${listen_addr}" "${listen_port}" "${ssl_flag}"
-		[ -n "${quic_flag}" ] && printf '    listen %s:%s%s;\n' "${listen_addr}" "${listen_port}" "${quic_flag}"
+		local formatted_addr
+		formatted_addr="$(format_listen_addr "${listen_addr}")"
+		printf '    listen %s:%s%s;\n' "${formatted_addr}" "${listen_port}" "${ssl_flag}"
+		[ -n "${quic_flag}" ] && printf '    listen %s:%s%s;\n' "${formatted_addr}" "${listen_port}" "${quic_flag}"
 	else
 		printf '    listen %s%s;\n' "${listen_port}" "${ssl_flag}"
 		printf '    listen [::]:%s%s;\n' "${listen_port}" "${ssl_flag}"
@@ -898,11 +964,12 @@ generate_static_site() {
 		echo "        try_files \$uri \$uri/ =404;"
 		echo "    }"
 		echo "}"
-	} > "${output_file}"
+	} > "${output_file}" || {
+		log_err "Failed to write generated configuration"
+		return 1
+	}
 
-	if [ "${enabled}" = "0" ]; then
-		mv "${output_file}" "${BUILD_DIR}/disabled/${section}.conf.disabled"
-	fi
+	finish_site_output "${output_file}" "${section}" "${enabled}" || return 1
 }
 
 generate_custom_site() {
@@ -916,11 +983,12 @@ generate_custom_site() {
 	{
 		generate_header
 		echo "${custom_block}"
-	} > "${output_file}"
+	} > "${output_file}" || {
+		log_err "Failed to write generated configuration"
+		return 1
+	}
 
-	if [ "${enabled}" = "0" ]; then
-		mv "${output_file}" "${BUILD_DIR}/disabled/${section}.conf.disabled"
-	fi
+	finish_site_output "${output_file}" "${section}" "${enabled}" || return 1
 }
 
 generate_redirect_site() {
@@ -976,33 +1044,43 @@ generate_redirect_site() {
 			echo "    return 301 ${redirect_target};"
 		fi
 		echo "}"
-	} > "${output_file}"
+	} > "${output_file}" || {
+		log_err "Failed to write generated configuration"
+		return 1
+	}
 
-	if [ "${enabled}" = "0" ]; then
-		mv "${output_file}" "${BUILD_DIR}/disabled/${section}.conf.disabled"
-	fi
+	finish_site_output "${output_file}" "${section}" "${enabled}" || return 1
 }
 
 generate_site() {
 	local section="$1"
-	local mode
+	local mode rc=0
 
 	mode="$(uci -q get "nginx_manager.${section}.mode")" || mode="reverse_proxy"
 
 	case "${mode}" in
 		reverse_proxy)
-			generate_reverse_proxy_site "${section}"
+			generate_reverse_proxy_site "${section}" || rc=1
 			;;
 		static)
-			generate_static_site "${section}"
+			generate_static_site "${section}" || rc=1
 			;;
 		custom)
-			generate_custom_site "${section}"
+			generate_custom_site "${section}" || rc=1
 			;;
 		redirect)
-			generate_redirect_site "${section}"
+			generate_redirect_site "${section}" || rc=1
+			;;
+		*)
+			log_err "Unsupported mode '${mode}' for site ${section}"
+			rc=1
 			;;
 	esac
+
+	# config_foreach only exposes the status of the last callback, so remember
+	# any per-site failure in a flag that generate_all() checks afterwards.
+	[ "${rc}" -ne 0 ] && GENERATE_ERROR="${GENERATE_ERROR:-${section}}"
+	return "${rc}"
 }
 
 generate_upstreams_conf() {
@@ -1012,7 +1090,10 @@ generate_upstreams_conf() {
 		generate_header
 
 		config_foreach _generate_single_upstream upstream
-	} > "${output_file}"
+	} > "${output_file}" || {
+		log_err "Failed to write generated configuration"
+		return 1
+	}
 }
 
 _generate_single_upstream() {
@@ -1094,7 +1175,7 @@ _strip_directives_from_file() {
 
 	# Only overwrite if something actually changed
 	if ! cmp -s "${conf_file}" "${tmp}"; then
-		mv "${tmp}" "${conf_file}"
+		mv "${tmp}" "${conf_file}" || { rm -f "${tmp}"; return 1; }
 	else
 		rm -f "${tmp}"
 	fi
@@ -1120,7 +1201,7 @@ _restore_directives_in_file() {
 	sed 's/#managed-by-nginx-manager //g' "${conf_file}" > "${tmp}" || { rm -f "${tmp}"; return 1; }
 
 	if ! cmp -s "${conf_file}" "${tmp}"; then
-		mv "${tmp}" "${conf_file}"
+		mv "${tmp}" "${conf_file}" || { rm -f "${tmp}"; return 1; }
 	else
 		rm -f "${tmp}"
 	fi
@@ -1179,7 +1260,7 @@ generate_global_conf() {
 	[ -z "${_http3_stream_buffer_size_set}" ] && [ "${http3}" != "1" ] && \
 	{
 		# No directives to generate, restore any previously commented lines
-		_restore_template_directives
+		_restore_template_directives || return 1
 		return 0
 	}
 
@@ -1247,11 +1328,14 @@ generate_global_conf() {
 		if [ "${http3}" = "1" ] && _nginx_has_v3; then
 			echo "http3_stream_buffer_size ${http3_stream_buffer_size};"
 		fi
-	} > "${output_file}"
+	} > "${output_file}" || {
+		log_err "Failed to write generated configuration"
+		return 1
+	}
 
 	# Comment out directives from uci.conf.template that are now managed by 00-global.conf
 	# to prevent duplicate directive errors (e.g. client_max_body_size in both files).
-	_strip_template_directives
+	_strip_template_directives || return 1
 }
 
 ensure_include_stub() {
@@ -1288,10 +1372,28 @@ sync_to_managed_dir() {
 		return 1
 	}
 
-	rm -f "${MANAGED_DIR}"/sites/*.conf 2>/dev/null || true
-	rm -f "${MANAGED_DIR}"/disabled/*.conf.disabled 2>/dev/null || true
-	rm -f "${MANAGED_DIR}"/00-global.conf 2>/dev/null || true
-	rm -f "${MANAGED_DIR}"/upstreams.conf 2>/dev/null || true
+	# Remove every previously generated file before copying the new tree. Fatal
+	# on failure: silently keeping stale files re-introduces deleted sites or
+	# old display-name based configs (duplicate server names).
+	local stale
+	for stale in "${MANAGED_DIR}"/*.conf "${MANAGED_DIR}"/sites/*.conf \
+		"${MANAGED_DIR}"/disabled/*.conf.disabled; do
+		[ -f "${stale}" ] || continue
+		case "${stale}" in
+			*/00-global.conf|*/upstreams.conf) continue ;;
+		esac
+		rm -f "${stale}" || {
+			log_err "Failed to remove stale configuration ${stale}"
+			return 1
+		}
+	done
+	for stale in "${MANAGED_DIR}"/00-global.conf "${MANAGED_DIR}"/upstreams.conf; do
+		[ -f "${stale}" ] || continue
+		rm -f "${stale}" || {
+			log_err "Failed to remove stale configuration ${stale}"
+			return 1
+		}
+	done
 
 	if [ -f "${BUILD_DIR}/00-global.conf" ]; then
 		cp "${BUILD_DIR}/00-global.conf" "${MANAGED_DIR}/" || {
@@ -1329,22 +1431,73 @@ sync_to_managed_dir() {
 	ensure_include_stub
 }
 
+# Count build artifacts that correspond to configured sites, so a generator
+# that silently returns 0 without writing its file cannot drop a site.
+count_build_site_outputs() {
+	local n=0 f
+	for f in "${BUILD_DIR}"/*.conf; do
+		[ -f "$f" ] || continue
+		case "$f" in
+			*/00-global.conf|*/upstreams.conf) continue ;;
+		esac
+		n=$((n + 1))
+	done
+	for f in "${BUILD_DIR}/disabled/"*.conf.disabled; do
+		[ -f "$f" ] || continue
+		n=$((n + 1))
+	done
+	printf '%s' "${n}"
+}
+
 generate_all() {
 	load_global_config
 
-	rm -rf "${BUILD_DIR}"
-	mkdir -p "${BUILD_DIR}/sites"
-	mkdir -p "${BUILD_DIR}/disabled"
+	# Every step must succeed before the managed tree is touched. A partial
+	# build synced as-is used to make sites disappear while apply still
+	# reported success and nginx -t passed.
+	rm -rf "${BUILD_DIR}" || {
+		log_err "Failed to clear build directory ${BUILD_DIR}"
+		return 1
+	}
+	mkdir -p "${BUILD_DIR}/sites" "${BUILD_DIR}/disabled" || {
+		log_err "Failed to create build directory ${BUILD_DIR}"
+		return 1
+	}
 
 	. /lib/functions.sh
 	config_load nginx_manager
 
 	# Track reuseport per port (only one reuseport allowed per port)
 	_QUIC_REUSEPORT_PORTS=""
+	GENERATE_ERROR=""
 
-	generate_global_conf
-	generate_upstreams_conf
+	if ! generate_global_conf; then
+		log_err "Failed to generate global configuration"
+		rm -rf "${BUILD_DIR}"
+		return 1
+	fi
+	if ! generate_upstreams_conf; then
+		log_err "Failed to generate upstream configuration"
+		rm -rf "${BUILD_DIR}"
+		return 1
+	fi
+
 	config_foreach generate_site site
+
+	if [ -n "${GENERATE_ERROR}" ]; then
+		log_err "Failed to generate site ${GENERATE_ERROR}"
+		rm -rf "${BUILD_DIR}"
+		return 1
+	fi
+
+	local expected_sites built_sites
+	expected_sites="$(count_managed_sites)"
+	built_sites="$(count_build_site_outputs)"
+	if [ "${built_sites}" != "${expected_sites}" ]; then
+		log_err "Generated ${built_sites} site files for ${expected_sites} configured sites"
+		rm -rf "${BUILD_DIR}"
+		return 1
+	fi
 
 	if ! sync_to_managed_dir; then
 		rm -rf "${BUILD_DIR}"
@@ -1360,9 +1513,14 @@ generate_all() {
 # managed directory at its previous state when a copy fails instead of leaving
 # a half-written tree behind for the next nginx start.
 generate_with_rollback() {
+	# Resolve MANAGED_DIR before snapshotting: this runs in a fresh process for
+	# init.d/ACME, where the global is still empty and an empty snapshot would
+	# otherwise be copied back over the live directory on failure.
+	load_global_config
+
 	if ! snapshot_managed_dir; then
-		generate_all
-		return $?
+		log_err "Failed to snapshot ${MANAGED_DIR}; refusing to generate"
+		return 1
 	fi
 
 	if generate_all; then
@@ -1446,6 +1604,11 @@ apply_config() {
 		if [ "${TEST_BEFORE_RELOAD}" != "1" ] && is_nginx_running; then
 			record_test_result "fail"
 		fi
+		# A failed reload leaves the previous workers running but the new,
+		# rejected tree on disk. Roll it back so the next restart is safe,
+		# then reload the restored configuration.
+		rollback_managed_config || log_err "Rollback after failed reload did not complete"
+		reload_nginx >/dev/null 2>&1
 		discard_managed_snapshot
 		log_command_failure nginx_reload "Nginx reload failed" "${reload_output}" "${reload_exit}"
 		printf '{"success":false,"error":"reload_failed","detail":"%s"}\n' "$(json_escape "${reload_output}")"
@@ -1470,14 +1633,19 @@ render_single_site() {
 
 	load_global_config
 
-	rm -rf "${BUILD_DIR}"
-	mkdir -p "${BUILD_DIR}/sites"
-	mkdir -p "${BUILD_DIR}/disabled"
+	rm -rf "${BUILD_DIR}" || return 1
+	mkdir -p "${BUILD_DIR}/sites" || return 1
+	mkdir -p "${BUILD_DIR}/disabled" || return 1
 
 	. /lib/functions.sh
 	config_load nginx_manager
 
-	generate_site "${section}"
+	GENERATE_ERROR=""
+	if ! generate_site "${section}"; then
+		log_err "Failed to render site ${section}"
+		rm -rf "${BUILD_DIR}"
+		return 1
+	fi
 
 	if [ -f "${BUILD_DIR}/${section}.conf" ]; then
 		cat "${BUILD_DIR}/${section}.conf"

@@ -56,7 +56,7 @@ return view.extend({
 
 	render: function(data) {
 		var backups = (data && data.backups) || [];
-		var maxBackups = (data && data.max_backups) || '5';
+		var maxBackups = (data && data.max_backups) || '10';
 
 		var page = E('div', { 'class': 'cbi-map' });
 

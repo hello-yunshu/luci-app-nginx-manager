@@ -238,11 +238,11 @@ www/luci-static/resources/
 | `tcp_nodelay` | boolean | — | TCP_NODELAY toggle |
 | `access_log` | string | — | Access log path |
 | `error_log` | string | — | Error log path |
-| `ssl_session_cache` | string | — | SSL session cache |
+| `ssl_session_cache` | string | shared:SSL:10m | SSL session cache |
 | `ssl_session_tickets` | string | 1 | SSL session tickets |
-| `ssl_session_timeout` | string | — | SSL session timeout |
+| `ssl_session_timeout` | string | 1d | SSL session timeout |
 | `ssl_stapling` | string | 1 | OCSP Stapling (custom certs only) |
-| `ssl_buffer_size` | string | — | SSL buffer size |
+| `ssl_buffer_size` | string | 16k | SSL buffer size |
 | `custom_ssl_directives` | string | — | Custom SSL directives |
 | `http2` | boolean | 1 | HTTP/2 toggle (requires nginx 1.25.1+) |
 | `http3` | boolean | 0 | HTTP/3 (QUIC) toggle |

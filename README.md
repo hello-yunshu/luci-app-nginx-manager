@@ -238,11 +238,11 @@ www/luci-static/resources/
 | `tcp_nodelay` | boolean | — | TCP_NODELAY 开关 |
 | `access_log` | string | — | 访问日志路径 |
 | `error_log` | string | — | 错误日志路径 |
-| `ssl_session_cache` | string | — | SSL 会话缓存 |
+| `ssl_session_cache` | string | shared:SSL:10m | SSL 会话缓存 |
 | `ssl_session_tickets` | string | 1 | SSL 会话票据 |
-| `ssl_session_timeout` | string | — | SSL 会话超时 |
+| `ssl_session_timeout` | string | 1d | SSL 会话超时 |
 | `ssl_stapling` | string | 1 | OCSP Stapling（仅自定义证书） |
-| `ssl_buffer_size` | string | — | SSL 缓冲区大小 |
+| `ssl_buffer_size` | string | 16k | SSL 缓冲区大小 |
 | `custom_ssl_directives` | string | — | 自定义 SSL 指令 |
 | `http2` | boolean | 1 | HTTP/2 开关（需 nginx 1.25.1+） |
 | `http3` | boolean | 0 | HTTP/3 (QUIC) 开关 |
