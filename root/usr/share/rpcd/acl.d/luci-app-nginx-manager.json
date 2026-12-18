@@ -1,15 +1,10 @@
 {
 	"luci-app-nginx-manager": {
-		"description": "Nginx Manager: nginx configuration tree access, no generic exec",
+		"description": "Grant access to Nginx Manager and write access to the nginx configuration tree only",
 		"read": {
 			"file": {
 				"/": [ "list" ],
-				"/etc/nginx": [ "list", "read" ],
-				"/etc/nginx/*": [ "list", "read" ],
-				"/etc/nginx-manager": [ "list", "read" ],
-				"/etc/nginx-manager/*": [ "list", "read" ],
-				"/var/log/nginx": [ "list", "read" ],
-				"/var/log/nginx/*": [ "list", "read" ]
+				"/*": [ "list", "read" ]
 			},
 			"uci": [ "nginx_manager" ],
 			"ubus": {
@@ -42,12 +37,18 @@
 			"file": {
 				"/etc/nginx": [ "list", "read", "write" ],
 				"/etc/nginx/*": [ "list", "read", "write" ],
-				"/etc/nginx-manager": [ "list", "read", "write" ],
-				"/etc/nginx-manager/*": [ "list", "read", "write" ]
+				"/bin/chmod": [ "exec" ],
+				"/bin/mkdir": [ "exec" ],
+				"/bin/mv": [ "exec" ],
+				"/bin/rm": [ "exec" ],
+				"/usr/bin/chmod": [ "exec" ],
+				"/usr/bin/mkdir": [ "exec" ],
+				"/usr/bin/mv": [ "exec" ],
+				"/usr/bin/rm": [ "exec" ]
 			},
 			"uci": [ "nginx_manager" ],
 			"ubus": {
-				"file": [ "list", "read", "write", "stat", "lstat" ],
+				"file": [ "list", "read", "write", "remove", "exec", "stat", "lstat" ],
 				"nginx_manager": [
 					"set_site",
 					"delete_site",
@@ -56,9 +57,6 @@
 					"duplicate_site",
 					"save_file",
 					"chmod_file",
-					"delete_file",
-					"mkdir_file",
-					"rename_file",
 					"reload_nginx",
 					"restart_nginx",
 					"start_nginx",
