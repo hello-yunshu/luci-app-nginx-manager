@@ -3,6 +3,22 @@
 Release bodies are maintained in `.github/workflows/release.yml`; this file
 keeps the reviewable change summary for each `PKG_VERSION` / `PKG_RELEASE`.
 
+## 1.8.14-r3
+
+- Security: `save_file` and `chmod_file` unconditionally restrict resolved
+  paths to `/etc/nginx` or `managed_dir` via `resolve_managed_path`, even when
+  `dangerous_core_edit=1`, and operate on the resolved path only. Core file
+  editing stays on the narrowed `set_file_dangerous` RPC.
+- Fix issue #16: `listen_addr` validation uses the POSIX-valid
+  `^[][0-9A-Za-z_.:-]+$` pattern, accepting IPv4, IPv6, bracketed IPv6 and
+  hostnames; legacy `listen` list migration can be edited and saved again.
+- Reliability: `restore_latest_backup` and `restore_managed_snapshot` propagate
+  `rm -rf` failures and keep stale files untouched when restore cannot clear
+  the managed directory.
+- Tests: regression coverage for `dangerous=1` out-of-root save/chmod,
+  `listen_addr` round-trips and migration, failed restore preservation, plus a
+  real UI edit-existing-site save scenario.
+
 ## 1.8.14-r2
 
 - Security: `get_file_readonly`, `set_file_dangerous` and the file-manager RPCs

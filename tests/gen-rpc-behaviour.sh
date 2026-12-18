@@ -117,7 +117,20 @@ config_foreach() {
 	return 0
 }
 
-config_list_foreach() { :; }
+config_list_foreach() {
+	local section="$1" opt="$2" fn="$3"
+	local key="nginx_manager.${section}.${opt}" value item old_ifs
+	value="$(uci -q get "$key")" || return 0
+	[ -n "$value" ] || return 0
+	old_ifs="$IFS"
+	IFS=','
+	for item in $value; do
+		IFS="$old_ifs"
+		"$fn" "$item"
+		IFS=','
+	done
+	IFS="$old_ifs"
+}
 
 set_global() {
 	UCI_TYPE[nginx_manager.global]="global"
@@ -463,6 +476,39 @@ EOF
 	[ "$template_sha_before" = "$template_sha_after" ] \
 		|| fail "template restore is not byte-identical"
 	ok "low: template strip/restore preserves original bytes"
+
+	# --- C: failed restore keeps stale managed files and reports failure ----
+	reset_world
+	BACKUP_DIR="$TMP/c-backups"
+	rm -rf "$BACKUP_DIR"
+	mkdir -p "$BACKUP_DIR/2020-01-01-000000/managed"
+	printf 'from-backup\n' > "$BACKUP_DIR/2020-01-01-000000/managed/frombackup.conf"
+	printf 'stale\n' > "$MANAGED_DIR/stale.conf"
+	PRE_APPLY_SNAPSHOT=""
+	snapshot_managed_dir || fail "snapshot failed for restore failure test"
+	chmod 500 "$MANAGED_DIR"
+	if restore_managed_snapshot 2>/dev/null; then
+		chmod 700 "$MANAGED_DIR"
+		fail "restore_managed_snapshot ignored an rm failure"
+	fi
+	if restore_latest_backup 2>/dev/null; then
+		chmod 700 "$MANAGED_DIR"
+		fail "restore_latest_backup ignored an rm failure"
+	fi
+	if rollback_managed_config 2>/dev/null; then
+		chmod 700 "$MANAGED_DIR"
+		fail "rollback_managed_config ignored restore failures"
+	fi
+	[ -f "$MANAGED_DIR/stale.conf" ] && [ "$(cat "$MANAGED_DIR/stale.conf")" = "stale" ] \
+		|| fail "failed restore removed the stale managed file"
+	[ ! -e "$MANAGED_DIR/frombackup.conf" ] \
+		|| fail "restore_latest_backup copied files after rm failed"
+	chmod 700 "$MANAGED_DIR"
+	restore_latest_backup || fail "restore_latest_backup failed after permissions were restored"
+	[ -f "$MANAGED_DIR/frombackup.conf" ] || fail "restore_latest_backup did not restore after recovery"
+	[ ! -e "$MANAGED_DIR/stale.conf" ] || fail "restore_latest_backup left the stale file behind"
+	discard_managed_snapshot
+	ok "C: restore failures propagate and stale files remain untouched"
 ) || exit 1
 
 # ===========================================================================
@@ -515,7 +561,7 @@ EOF
 			IN_ssl_protocols IN_ssl_ciphers IN_hsts_max_age IN_access_log IN_error_log \
 			IN_custom_server_block IN_redirect_target IN_enabled IN_proxy_connect_timeout \
 			IN_proxy_read_timeout IN_proxy_send_timeout IN_create IN_path IN_target \
-			IN_dir IN_content 2>/dev/null || true
+			IN_dir IN_content IN_perms 2>/dev/null || true
 	}
 
 	uci_reset
@@ -632,6 +678,102 @@ EOF
 	esac
 	[ -z "${UCI_TYPE[nginx_manager.newsite]:-}" ] || fail "delete_site left the UCI section behind"
 	ok "RPC: set/update/enable/disable/delete site"
+
+	# --- B (issue #16): listen_addr round-trip, legacy migration ----------
+	idx=0
+	for addr in 100.1.1.1 127.0.0.1 ::1 '[::1]' localhost; do
+		idx=$((idx + 1))
+		uci_reset
+		set_global managed_dir "$TMP/managed"
+		reset_in
+		IN_id="listen_test_${idx}"
+		IN_name="listen.example.com"
+		IN_mode="static"
+		IN_server_name="listen.example.com"
+		IN_root="/www/listen"
+		IN_listen_addr="$addr"
+		IN_listen_port="8080"
+		IN_redirect_https="0"
+		IN_enabled="1"
+		IN_create="1"
+		handle_set_site > "$TMP/listen-set.out" 2>&1
+		set_listen="$(cat "$TMP/listen-set.out")"
+		case "$set_listen" in
+			*'result=ok'*) ;;
+			*) fail "set_site rejected valid listen_addr ${addr}: ${set_listen}" ;;
+		esac
+		listen_key="nginx_manager.listen_test_${idx}.listen_addr"
+		[ "${UCI_STORE[$listen_key]:-}" = "${addr}" ] \
+			|| fail "set_site did not persist listen_addr ${addr}"
+		reset_in
+		IN_id="listen_test_${idx}"
+		get_listen="$(handle_get_site)"
+		case "$get_listen" in
+			*"listen_addr=${addr}"*) ;;
+			*) fail "get_site did not return listen_addr ${addr}: ${get_listen}" ;;
+		esac
+	done
+	reset_in
+	IN_id="listen_invalid"
+	IN_name="listen.example.com"
+	IN_mode="static"
+	IN_server_name="listen.example.com"
+	IN_root="/www/listen"
+	IN_listen_addr="127.0.0.1;rm -rf /"
+	IN_listen_port="8080"
+	IN_redirect_https="0"
+	IN_enabled="1"
+	IN_create="1"
+	invalid_listen="$(handle_set_site)"
+	case "$invalid_listen" in
+		*'error=invalid listen_addr'*) ;;
+		*) fail "set_site accepted an invalid listen_addr: ${invalid_listen}" ;;
+	esac
+
+	uci_reset
+	set_global managed_dir "$TMP/managed"
+	UCI_TYPE[nginx_manager.legacy]="site"
+	UCI_STORE[nginx_manager.legacy.name]="legacy.example.com"
+	UCI_STORE[nginx_manager.legacy.mode]="static"
+	UCI_STORE[nginx_manager.legacy.server_name]="legacy.example.com"
+	UCI_STORE[nginx_manager.legacy.root]="/www/legacy"
+	UCI_STORE[nginx_manager.legacy.enabled]="1"
+	UCI_STORE[nginx_manager.legacy.listen]="127.0.0.1:8443"
+	reset_in
+	IN_id="legacy"
+	legacy_get="$(handle_get_site)"
+	case "$legacy_get" in
+		*'listen_addr=127.0.0.1'*) ;;
+		*) fail "get_site did not migrate the legacy listen list: ${legacy_get}" ;;
+	esac
+	case "$legacy_get" in
+		*'listen_port=8443'*) ;;
+		*) fail "get_site legacy listen port migration failed: ${legacy_get}" ;;
+	esac
+	reset_in
+	IN_id="legacy"
+	IN_name="legacy.example.com"
+	IN_mode="static"
+	IN_server_name="legacy.example.com"
+	IN_root="/www/legacy"
+	IN_listen_addr="127.0.0.1"
+	IN_listen_port="8443"
+	IN_redirect_https="0"
+	IN_enabled="1"
+	IN_create="0"
+	handle_set_site > "$TMP/listen-set.out" 2>&1
+	legacy_save="$(cat "$TMP/listen-set.out")"
+	case "$legacy_save" in
+		*'result=ok'*) ;;
+		*) fail "set_site failed after legacy listen migration: ${legacy_save}" ;;
+	esac
+	[ -z "${UCI_STORE[nginx_manager.legacy.listen]:-}" ] \
+		|| fail "set_site did not delete the legacy listen list"
+	[ "${UCI_STORE[nginx_manager.legacy.listen_addr]:-}" = "127.0.0.1" ] \
+		|| fail "set_site did not persist listen_addr after migration"
+	[ "${UCI_STORE[nginx_manager.legacy.listen_port]:-}" = "8443" ] \
+		|| fail "set_site did not persist listen_port after migration"
+	ok "B (issue #16): listen_addr IPv4/IPv6/bracketed/hostname and legacy migration"
 
 	# --- RPC file mutations validate the path ----------------------------
 	uci_reset
@@ -770,6 +912,95 @@ EOF
 	esac
 	ok "F1: file RPCs canonicalize paths and reject traversal/symlink escapes"
 
+	# --- A: dangerous_core_edit=1 does not widen save_file/chmod_file ------
+	uci_reset
+	set_global managed_dir "$TMP/f1-managed"
+	set_global cert_dir "$TMP/f1-certs"
+	set_global backup_dir "$TMP/f1-backups"
+	UCI_STORE[nginx_manager.global.dangerous_core_edit]="1"
+	printf 'outside-original\n' > "$TMP/outside-save.txt"
+	printf 'chmod-original\n' > "$TMP/outside-chmod.txt"
+	chmod 644 "$TMP/outside-chmod.txt"
+	ln -sf "$TMP/outside-save.txt" "$TMP/f1-managed/escape-save.conf"
+	ln -sf "$TMP/outside-chmod.txt" "$TMP/f1-managed/escape-chmod.conf"
+
+	reset_in
+	IN_path="$TMP/outside-save.txt"
+	read_outside="$(handle_get_file_readonly)"
+	case "$read_outside" in
+		*'error=path not allowed'*) ;;
+		*) fail "get_file_readonly allowed an out-of-root path with dangerous=1: ${read_outside}" ;;
+	esac
+	reset_in
+	IN_path="$TMP/f1-managed/escape-save.conf"
+	read_symlink="$(handle_get_file_readonly)"
+	case "$read_symlink" in
+		*'error=path not allowed'*) ;;
+		*) fail "get_file_readonly followed an escaping symlink with dangerous=1: ${read_symlink}" ;;
+	esac
+	reset_in
+	IN_path="$TMP/outside-save.txt"
+	IN_content="mutated"
+	save_outside="$(handle_save_file)"
+	case "$save_outside" in
+		*'error=path not allowed'*) ;;
+		*) fail "save_file allowed an out-of-root path with dangerous=1: ${save_outside}" ;;
+	esac
+	[ "$(cat "$TMP/outside-save.txt")" = "outside-original" ] \
+		|| fail "save_file modified an out-of-root file with dangerous=1"
+	reset_in
+	IN_path="$TMP/f1-managed/escape-save.conf"
+	IN_content="mutated"
+	save_symlink="$(handle_save_file)"
+	case "$save_symlink" in
+		*'error=path not allowed'*) ;;
+		*) fail "save_file followed an escaping symlink with dangerous=1: ${save_symlink}" ;;
+	esac
+	[ "$(cat "$TMP/outside-save.txt")" = "outside-original" ] \
+		|| fail "save_file wrote through an escaping symlink with dangerous=1"
+	reset_in
+	IN_path="$TMP/f1-managed/site.conf"
+	IN_content="updated-via-save"
+	save_allowed="$(handle_save_file)"
+	case "$save_allowed" in
+		*'result=ok'*) ;;
+		*) fail "save_file rejected an allowed managed path: ${save_allowed}" ;;
+	esac
+	[ "$(cat "$TMP/f1-managed/site.conf")" = "updated-via-save" ] \
+		|| fail "save_file did not write the resolved managed path"
+
+	reset_in
+	IN_path="$TMP/outside-chmod.txt"
+	IN_perms="600"
+	chmod_outside="$(handle_chmod_file)"
+	case "$chmod_outside" in
+		*'error=path not allowed'*) ;;
+		*) fail "chmod_file allowed an out-of-root path with dangerous=1: ${chmod_outside}" ;;
+	esac
+	[ "$(stat -c '%a' "$TMP/outside-chmod.txt")" = "644" ] \
+		|| fail "chmod_file changed an out-of-root file with dangerous=1"
+	reset_in
+	IN_path="$TMP/f1-managed/escape-chmod.conf"
+	IN_perms="600"
+	chmod_symlink="$(handle_chmod_file)"
+	case "$chmod_symlink" in
+		*'error=path not allowed'*) ;;
+		*) fail "chmod_file followed an escaping symlink with dangerous=1: ${chmod_symlink}" ;;
+	esac
+	[ "$(stat -c '%a' "$TMP/outside-chmod.txt")" = "644" ] \
+		|| fail "chmod_file changed an out-of-root target through a symlink"
+	reset_in
+	IN_path="$TMP/f1-managed/site.conf"
+	IN_perms="640"
+	chmod_allowed="$(handle_chmod_file)"
+	case "$chmod_allowed" in
+		*'result=ok'*) ;;
+		*) fail "chmod_file rejected an allowed managed path: ${chmod_allowed}" ;;
+	esac
+	[ "$(stat -c '%a' "$TMP/f1-managed/site.conf")" = "640" ] \
+		|| fail "chmod_file did not change the resolved managed path"
+	ok "A: save_file/chmod_file reject out-of-root paths even with dangerous=1"
+
 	# --- RPC restore_backup: validation and rollback ---------------------
 	uci_reset
 	set_global managed_dir "$TMP/rpc-managed"
@@ -860,7 +1091,7 @@ EOF
 	acl="$ROOT/root/usr/share/rpcd/acl.d/luci-app-nginx-manager.json"
 	grep -q '"list_files"' "$acl" && fail "ACL read still exposes list_files"
 	mkfile="$ROOT/Makefile"
-	grep -q "^PKG_RELEASE:=2$" "$mkfile" || fail "PKG_RELEASE is not bumped to 2"
+	grep -q "^PKG_RELEASE:=3$" "$mkfile" || fail "PKG_RELEASE is not bumped to 3"
 	grep -q "max_backups='5'" "$mkfile" && fail "postinst still seeds max_backups=5"
 	grep -q "max_backups='20'" "$mkfile" && fail "postinst still backfills max_backups=20"
 	[ "$(grep -c "max_backups='10'" "$mkfile")" -ge 2 ] \

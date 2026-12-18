@@ -538,7 +538,7 @@ handle_set_site() {
 	fi
 
 	if [ -n "${listen_addr}" ]; then
-		echo "${listen_addr}" | grep -qE '^[0-9A-Za-z_.:\[\]-]+$' || { json_init; json_add_string "error" "invalid listen_addr"; json_dump; return; }
+		echo "${listen_addr}" | grep -qE '^[][0-9A-Za-z_.:-]+$' || { json_init; json_add_string "error" "invalid listen_addr"; json_dump; return; }
 	fi
 
 	if [ -n "${listen_port}" ]; then
@@ -1464,35 +1464,22 @@ handle_list_files() {
 }
 
 handle_save_file() {
-	local path content
+	local path content resolved
 	json_get_var path "path"
 	json_get_var content "content"
 
 	[ -n "${path}" ] || { json_init; json_add_string "error" "path is required"; json_dump; return; }
 
-	# Canonicalize and reject traversal / escaping symlinks.
-	local resolved
-	resolved="$(canonicalize_user_path "${path}")" || {
-		json_init; json_add_string "error" "access denied: invalid path"; json_dump; return
+	# The file-manager write API is always restricted to the nginx/managed
+	# tree, even when dangerous_core_edit is enabled. Core file edits use
+	# set_file_dangerous instead, so the ACL switch cannot widen this method.
+	load_global_config
+	resolved="$(resolve_managed_path "${path}")" || {
+		json_init; json_add_string "error" "path not allowed"; json_dump; return
 	}
 	case "${resolved}" in
 		/proc|/proc/*|/sys|/sys/*|/dev|/dev/*)
 			json_init; json_add_string "error" "access denied: system directory"; json_dump; return ;;
-	esac
-
-	# For paths outside /etc/nginx and the configured managed_dir, require
-	# dangerous_core_edit. managed_dir is configurable, so the allowed write
-	# set must follow it instead of assuming the default path.
-	load_global_config
-	case "${resolved}" in
-		/etc/nginx|/etc/nginx/*|"${MANAGED_DIR}"|"${MANAGED_DIR}"/*) ;;
-		*)
-			local dangerous
-			dangerous="$(uci -q get nginx_manager.global.dangerous_core_edit)" || dangerous="0"
-			[ "${dangerous}" = "1" ] || {
-				json_init; json_add_string "error" "Dangerous core edit is disabled"; json_dump; return
-			}
-			;;
 	esac
 
 	local backup_output
@@ -1504,7 +1491,7 @@ handle_save_file() {
 		return
 	}
 
-	printf '%s\n' "${content}" > "${path}" || {
+	printf '%s\n' "${content}" > "${resolved}" || {
 		json_init; json_add_string "error" "failed to write file"; json_dump; return
 	}
 
@@ -1514,33 +1501,21 @@ handle_save_file() {
 }
 
 handle_chmod_file() {
-	local path perms
+	local path perms resolved
 	json_get_var path "path"
 	json_get_var perms "perms"
 
 	[ -n "${path}" ] || { json_init; json_add_string "error" "path is required"; json_dump; return; }
 
-	local resolved
-	resolved="$(canonicalize_user_path "${path}")" || {
-		json_init; json_add_string "error" "access denied: invalid path"; json_dump; return
+	# Same unconditional allowlist as handle_save_file; dangerous_core_edit
+	# does not widen chmod to arbitrary paths.
+	load_global_config
+	resolved="$(resolve_managed_path "${path}")" || {
+		json_init; json_add_string "error" "path not allowed"; json_dump; return
 	}
 	case "${resolved}" in
 		/proc|/proc/*|/sys|/sys/*|/dev|/dev/*)
 			json_init; json_add_string "error" "access denied: system directory"; json_dump; return ;;
-	esac
-
-	# For paths outside /etc/nginx and the configured managed_dir, require
-	# dangerous_core_edit.
-	load_global_config
-	case "${resolved}" in
-		/etc/nginx|/etc/nginx/*|"${MANAGED_DIR}"|"${MANAGED_DIR}"/*) ;;
-		*)
-			local dangerous
-			dangerous="$(uci -q get nginx_manager.global.dangerous_core_edit)" || dangerous="0"
-			[ "${dangerous}" = "1" ] || {
-				json_init; json_add_string "error" "Dangerous core edit is disabled"; json_dump; return
-			}
-			;;
 	esac
 
 	# Validate perms is a 3-4 digit octal
@@ -1549,11 +1524,11 @@ handle_chmod_file() {
 		*) json_init; json_add_string "error" "invalid permissions"; json_dump; return ;;
 	esac
 
-	[ -e "${path}" ] || {
+	[ -e "${resolved}" ] || {
 		json_init; json_add_string "error" "file not found"; json_dump; return
 	}
 
-	chmod "${perms}" "${path}" || {
+	chmod "${perms}" "${resolved}" || {
 		json_init; json_add_string "error" "failed to change permissions"; json_dump; return
 	}
 

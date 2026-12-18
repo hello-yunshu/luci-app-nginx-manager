@@ -59,6 +59,7 @@ docker exec "$CONTAINER" sh -c "
 	uci set nginx_manager.ui_gate_site_enabled.mode=reverse_proxy
 	uci set nginx_manager.ui_gate_site_enabled.server_name='demo.ui-gate.example.test'
 	uci set nginx_manager.ui_gate_site_enabled.listen_port=8080
+	uci -q delete nginx_manager.ui_gate_site_enabled.listen_addr || true
 	uci set nginx_manager.ui_gate_site_enabled.proxy_pass='http://127.0.0.1:3000/api/v1/deep-path'
 	uci set nginx_manager.ui_gate_site_enabled.enabled=1
 	uci -q delete nginx_manager.ui_gate_site_disabled || true

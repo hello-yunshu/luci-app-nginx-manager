@@ -54,7 +54,7 @@ const report = {
 	playwrightVersion: JSON.parse(fs.readFileSync(path.join(path.dirname(require.resolve('playwright')), 'package.json'), 'utf8')).version,
 	method: `Initial route state; all registered views; breakpoint-adjacent and common CSS widths; short portrait and landscape; selected theme set: ${themeSet}.`,
 	dataScenario: 'Two disposable managed sites (enabled and disabled), one missing certificate, one backup fixture, plus files/core configuration/log states.',
-	notCovered: ['manual visual review', 'business interactions and confirmed mutation flows', 'valid certificate/ACME success and full backup-restore lifecycle', 'installed router behavior'], matrixStatus: 'PENDING', rows: [], errors: []
+	notCovered: ['manual visual review', 'business interactions and confirmed mutation flows', 'valid certificate/ACME success and full backup-restore lifecycle', 'installed router behavior'], matrixStatus: 'PENDING', rows: [], scenarios: [], errors: []
 };
 fs.mkdirSync(output, { recursive: true });
 const expectedRows = selectedThemes.length * ((selectedWidths.length + selectedShortViewports.length) * routes.length + 1);
@@ -486,6 +486,72 @@ async function capture(page, theme, route, width, height, label, checkTitle = tr
 	console.log(`${row.result} ${theme.id} ${row.viewport} ${label}${failures.length ? ' -- ' + failures.join(', ') : ''}`);
 }
 
+async function editExistingSiteListenAddrScenario(browser) {
+	const scenario = { name: 'edit-existing-site-listen-addr', result: 'FAIL', details: {} };
+	const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+	const page = await context.newPage();
+	async function notifications() {
+		return page.evaluate(function() {
+			return Array.from(document.querySelectorAll('.alert-message, .notification'))
+				.map(function(el) { return (el.innerText || '').trim(); })
+				.filter(Boolean).slice(-8);
+		}).catch(function() { return []; });
+	}
+	try {
+		await login(page);
+		const editUrl = base + '/cgi-bin/luci/admin/services/nginx-manager/sites/edit/ui_gate_site_enabled';
+		await page.goto(editUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+		await page.waitForSelector('#opt-listen_addr', { timeout: 15000 });
+		await page.waitForFunction(function() {
+			var input = document.getElementById('opt-name');
+			return input && input.value === 'demo_reverse_proxy';
+		}, null, { timeout: 15000 });
+		scenario.details.heading = await page.evaluate(function() {
+			var heading = document.querySelector('#maincontent h2');
+			return heading ? heading.innerText.trim() : '';
+		});
+		await page.locator('#opt-listen_addr').fill('127.0.0.1');
+		const saveButton = page.locator('button.cbi-button-apply').filter({ hasText: /^\s*(Save|保存)\s*$/ }).first();
+		if (!(await saveButton.count())) throw new Error('Save button not found');
+		await saveButton.click();
+		let persisted = '';
+		for (let i = 0; i < 30; i++) {
+			persisted = shell('uci -q get nginx_manager.ui_gate_site_enabled.listen_addr || true');
+			if (persisted === '127.0.0.1') break;
+			await page.waitForTimeout(500);
+		}
+		let generated = '';
+		for (let i = 0; i < 20; i++) {
+			generated = shell("grep -q 'listen 127.0.0.1:8080;' /etc/nginx/conf.d/luci-manager/sites/ui_gate_site_enabled.conf 2>/dev/null && echo ok || echo missing");
+			if (generated === 'ok') break;
+			await page.waitForTimeout(500);
+		}
+		await page.goto(editUrl, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(function() {});
+		await page.waitForSelector('#opt-listen_addr', { timeout: 15000 });
+		const rendered = await page.locator('#opt-listen_addr').inputValue();
+		scenario.details = Object.assign(scenario.details, {
+			persistedListenAddr: persisted,
+			generatedConfig: generated,
+			renderedListenAddr: rendered,
+			notifications: await notifications()
+		});
+		if (persisted !== '127.0.0.1') throw new Error('listen_addr was not persisted: ' + persisted);
+		if (generated !== 'ok') throw new Error('generated site config is missing listen 127.0.0.1:8080');
+		if (rendered !== '127.0.0.1') throw new Error('reopened edit page did not render saved listen_addr: ' + rendered);
+		scenario.result = 'PASS';
+	} catch (error) {
+		scenario.details.error = error.message;
+		scenario.details.notifications = await notifications();
+		report.errors.push({ scenario: scenario.name, error: error.message, details: scenario.details });
+		console.log('SCENARIO_FAIL ' + JSON.stringify(scenario));
+	} finally {
+		await context.close();
+	}
+	report.scenarios.push(scenario);
+	if (scenario.result === 'PASS') console.log('SCENARIO_PASS ' + JSON.stringify(scenario));
+	return scenario;
+}
+
 (async () => {
 	const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_EXECUTABLE || undefined });
 	report.browserVersion = browser.version();
@@ -510,12 +576,13 @@ async function capture(page, theme, route, width, height, label, checkTitle = tr
 			} finally { await context.close(); }
 			if (environmentDrift) break;
 		}
+		if (!environmentDrift) await editExistingSiteListenAddrScenario(browser);
 	} finally { await browser.close(); }
 	if (!environmentDrift) {
 		report.matrixStatus = report.rows.length === expectedRows && !report.errors.length ? 'COMPLETE' : 'COMPLETE_WITH_FAILURES';
 	}
 	fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
-	console.log('VISUAL_MATRIX ' + JSON.stringify({ total: report.rows.length, expectedRows, pass: report.rows.filter(r => r.result === 'PASS').length, fail: report.errors.length, matrixStatus: report.matrixStatus }));
+	console.log('VISUAL_MATRIX ' + JSON.stringify({ total: report.rows.length, expectedRows, pass: report.rows.filter(r => r.result === 'PASS').length, fail: report.errors.length, matrixStatus: report.matrixStatus, scenarios: report.scenarios.map(s => ({ name: s.name, result: s.result })) }));
 	if (environmentDrift || report.rows.length !== expectedRows || report.errors.length) process.exitCode = 1;
 })().catch(error => {
 	report.errors.push({ fatal: error.stack || error.message });

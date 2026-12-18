@@ -347,7 +347,10 @@ restore_latest_backup() {
 	[ -n "${source_dir}" ] && [ -d "${source_dir}" ] || return 1
 
 	mkdir -p "${MANAGED_DIR}" || return 1
-	rm -rf "${MANAGED_DIR:?}"/* 2>/dev/null || true
+	if ! rm -rf "${MANAGED_DIR:?}"/*; then
+		log_err "Failed to clear ${MANAGED_DIR} before restoring ${source_dir}"
+		return 1
+	fi
 	cp -a "${source_dir}/." "${MANAGED_DIR}/" || {
 		log_err "Failed to restore ${MANAGED_DIR} from ${source_dir}"
 		return 1
@@ -410,7 +413,10 @@ restore_managed_snapshot() {
 	[ -n "${PRE_APPLY_SNAPSHOT}" ] && [ -d "${PRE_APPLY_SNAPSHOT}/managed" ] || return 1
 
 	mkdir -p "${MANAGED_DIR}" || return 1
-	rm -rf "${MANAGED_DIR:?}"/* 2>/dev/null || true
+	if ! rm -rf "${MANAGED_DIR:?}"/*; then
+		log_err "Failed to clear ${MANAGED_DIR} before restoring pre-apply snapshot"
+		return 1
+	fi
 	cp -a "${PRE_APPLY_SNAPSHOT}/managed/." "${MANAGED_DIR}/" || {
 		log_err "Failed to restore ${MANAGED_DIR} from pre-apply snapshot"
 		return 1
