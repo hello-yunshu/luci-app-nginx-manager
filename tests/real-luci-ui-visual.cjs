@@ -88,6 +88,18 @@ async function smoke(page) {
 		console.log('SMOKE ' + route.path + ' ' + JSON.stringify(info));
 		if (smokeErrors.length) console.log('SMOKE_ERRORS ' + route.path + ' ' + JSON.stringify(smokeErrors.slice(-10)));
 		if (!info.hasMain || info.loginForm || /Loading view|加载视图/.test(info.text)) {
+			const diag = await page.evaluate(async function() {
+				var result = { html: '', viewStatus: '', viewLength: 0, hasL: typeof window.L };
+				var main = document.querySelector('#maincontent');
+				if (main) result.html = main.innerHTML.slice(0, 500);
+				try {
+					var response = await fetch('/luci-static/resources/view/nginx-manager/overview.js');
+					result.viewStatus = response.status;
+					result.viewLength = (await response.text()).length;
+				} catch (e) { result.viewStatus = String(e); }
+				return result;
+			});
+			console.log('SMOKE_DIAG ' + route.path + ' ' + JSON.stringify(diag));
 			fs.mkdirSync(output, { recursive: true });
 			await page.screenshot({ path: path.join(output, 'smoke-failure-' + route.label + '.png'), fullPage: true }).catch(function() {});
 			fs.writeFileSync(path.join(output, 'smoke-failure-' + route.label + '.html'), await page.content());
