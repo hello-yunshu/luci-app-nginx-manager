@@ -90,6 +90,12 @@ async function smoke(page) {
 		if (!info.hasMain || info.loginForm || /Loading view|加载视图/.test(info.text)) {
 			const diag = await page.evaluate(async function() {
 				var result = { html: '', viewStatus: '', viewLength: 0, hasL: typeof window.L };
+				if (window.L) {
+					result.loaded = window.L.loaded;
+					result.preload = (window.L.env && window.L.env.preload) || null;
+					result.requestpath = (window.L.env && window.L.env.requestpath) || null;
+				}
+				result.resources = performance.getEntriesByType('resource').map(function(e) { return e.name; }).filter(function(n) { return n.indexOf('/luci-static/') >= 0; }).slice(-20);
 				var main = document.querySelector('#maincontent');
 				if (main) result.html = main.innerHTML.slice(0, 500);
 				try {
