@@ -68,24 +68,27 @@ function shell(command) {
 }
 
 async function smoke(page) {
-	await page.goto(base + '/cgi-bin/luci/admin/services/nginx-manager/overview', { waitUntil: 'domcontentloaded', timeout: 30000 });
-	await page.waitForTimeout(1500);
-	const info = await page.evaluate(function() {
-		var main = document.querySelector('#maincontent');
-		return {
-			url: location.href,
-			title: document.title,
-			hasMain: !!main,
-			loginForm: !!document.querySelector('input[name="luci_password"]'),
-			text: (main || document.body).innerText.slice(0, 300)
-		};
-	});
-	console.log('SMOKE ' + JSON.stringify(info));
-	if (!info.hasMain || info.loginForm) {
-		fs.mkdirSync(output, { recursive: true });
-		await page.screenshot({ path: path.join(output, 'smoke-failure.png'), fullPage: true }).catch(function() {});
-		fs.writeFileSync(path.join(output, 'smoke-failure.html'), await page.content());
-		throw new Error('LuCI admin smoke failed: ' + JSON.stringify(info));
+	for (const route of routes) {
+		const url = base + '/cgi-bin/luci/admin/services/nginx-manager/' + route.path;
+		await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+		await page.waitForTimeout(1200);
+		const info = await page.evaluate(function() {
+			var main = document.querySelector('#maincontent');
+			return {
+				url: location.href,
+				title: document.title,
+				hasMain: !!main,
+				loginForm: !!document.querySelector('input[name="luci_password"]'),
+				text: (main || document.body).innerText.slice(0, 300)
+			};
+		});
+		console.log('SMOKE ' + route.path + ' ' + JSON.stringify(info));
+		if (!info.hasMain || info.loginForm) {
+			fs.mkdirSync(output, { recursive: true });
+			await page.screenshot({ path: path.join(output, 'smoke-failure-' + route.label + '.png'), fullPage: true }).catch(function() {});
+			fs.writeFileSync(path.join(output, 'smoke-failure-' + route.label + '.html'), await page.content());
+			throw new Error('LuCI admin smoke failed for ' + route.path + ': ' + JSON.stringify(info));
+		}
 	}
 }
 
@@ -396,6 +399,7 @@ async function capture(page, theme, route, width, height, label, checkTitle = tr
 		failures, metrics, screenshot: path.basename(file), viewportScreenshot: typeof viewportScreenshot === 'undefined' ? undefined : viewportScreenshot, errors: errors.slice(0, 8)
 	};
 	report.rows.push(row);
+	if (report.rows.length % 100 === 0) console.log('PROGRESS ' + report.rows.length + '/' + expectedRows);
 	if (failures.length) report.errors.push({ route: row.route, theme: theme.id, viewport: row.viewport, failures, errors: errors.slice(0, 8) });
 	fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
 	console.log(`${row.result} ${theme.id} ${row.viewport} ${label}${failures.length ? ' -- ' + failures.join(', ') : ''}`);
