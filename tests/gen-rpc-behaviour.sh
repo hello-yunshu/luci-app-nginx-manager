@@ -13,6 +13,10 @@
 #   * backup/restore follows a custom managed_dir and reports copy errors (B1)
 #   * clone names are sanitised and unique (B2)
 #   * HTTP→HTTPS redirect and SSL defaults are generated (N1/N2)
+#   * a fresh-process generate with an empty MANAGED_DIR cannot wipe sites (A)
+#   * build failures and per-site failures never reach sync (B)
+#   * RPC set/update/enable/disable/delete, file mutations and restore_backup
+#   * IPv6 listen addresses, failed reload rollback and ACL hardening
 set -uo pipefail
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
