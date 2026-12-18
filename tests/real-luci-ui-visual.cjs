@@ -96,6 +96,21 @@ async function smoke(page) {
 					result.requestpath = (window.L.env && window.L.env.requestpath) || null;
 				}
 				result.resources = performance.getEntriesByType('resource').map(function(e) { return e.name; }).filter(function(n) { return n.indexOf('/luci-static/') >= 0; }).slice(-20);
+				if (window.L && window.L.env) {
+					result.ubuspath = window.L.env.ubuspath;
+					var controller = new AbortController();
+					var timer = setTimeout(function() { controller.abort(); }, 5000);
+					try {
+						var response = await fetch(window.L.env.ubuspath, {
+							method: 'POST',
+							headers: { 'Content-Type': 'application/json' },
+							body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'list', params: [] }),
+							signal: controller.signal
+						});
+						result.ubusStatus = response.status;
+					} catch (e) { result.ubusStatus = String(e); }
+					clearTimeout(timer);
+				}
 				var main = document.querySelector('#maincontent');
 				if (main) result.html = main.innerHTML.slice(0, 500);
 				try {
