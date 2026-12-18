@@ -67,6 +67,28 @@ function shell(command) {
 	return execFileSync('docker', ['exec', container, 'sh', '-c', command], { encoding: 'utf8' }).trim();
 }
 
+async function smoke(page) {
+	await page.goto(base + '/cgi-bin/luci/admin/services/nginx-manager/overview', { waitUntil: 'domcontentloaded', timeout: 30000 });
+	await page.waitForTimeout(1500);
+	const info = await page.evaluate(function() {
+		var main = document.querySelector('#maincontent');
+		return {
+			url: location.href,
+			title: document.title,
+			hasMain: !!main,
+			loginForm: !!document.querySelector('input[name="luci_password"]'),
+			text: (main || document.body).innerText.slice(0, 300)
+		};
+	});
+	console.log('SMOKE ' + JSON.stringify(info));
+	if (!info.hasMain || info.loginForm) {
+		fs.mkdirSync(output, { recursive: true });
+		await page.screenshot({ path: path.join(output, 'smoke-failure.png'), fullPage: true }).catch(function() {});
+		fs.writeFileSync(path.join(output, 'smoke-failure.html'), await page.content());
+		throw new Error('LuCI admin smoke failed: ' + JSON.stringify(info));
+	}
+}
+
 async function login(page) {
 	await page.goto(base + '/cgi-bin/luci/', { waitUntil: 'domcontentloaded' });
 	const username = page.locator('input[name="luci_username"]');
@@ -391,6 +413,7 @@ async function capture(page, theme, route, width, height, label, checkTitle = tr
 			const page = await context.newPage();
 			try {
 				await login(page);
+				await smoke(page);
 				for (const width of selectedWidths) for (const route of routes) await capture(page, theme, route, width, 900, route.label);
 				for (const viewport of selectedShortViewports) for (const route of routes) await capture(page, theme, route, viewport.width, viewport.height, route.label);
 				await capture(page, theme, null, 1280, 900, 'root-alias', false);
