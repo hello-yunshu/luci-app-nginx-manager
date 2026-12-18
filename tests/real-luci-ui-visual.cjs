@@ -68,10 +68,13 @@ function shell(command) {
 }
 
 async function smoke(page) {
+	const smokeErrors = [];
+	page.on('pageerror', function(e) { smokeErrors.push('PAGE_ERROR ' + e.message); });
+	page.on('console', function(m) { if (m.type() === 'error') smokeErrors.push('CONSOLE ' + m.text()); });
 	for (const route of routes) {
 		const url = base + '/cgi-bin/luci/admin/services/nginx-manager/' + route.path;
 		await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
-		await page.waitForTimeout(1200);
+		await page.waitForTimeout(3000);
 		const info = await page.evaluate(function() {
 			var main = document.querySelector('#maincontent');
 			return {
@@ -83,12 +86,14 @@ async function smoke(page) {
 			};
 		});
 		console.log('SMOKE ' + route.path + ' ' + JSON.stringify(info));
-		if (!info.hasMain || info.loginForm) {
+		if (smokeErrors.length) console.log('SMOKE_ERRORS ' + route.path + ' ' + JSON.stringify(smokeErrors.slice(-10)));
+		if (!info.hasMain || info.loginForm || /Loading view|加载视图/.test(info.text)) {
 			fs.mkdirSync(output, { recursive: true });
 			await page.screenshot({ path: path.join(output, 'smoke-failure-' + route.label + '.png'), fullPage: true }).catch(function() {});
 			fs.writeFileSync(path.join(output, 'smoke-failure-' + route.label + '.html'), await page.content());
-			throw new Error('LuCI admin smoke failed for ' + route.path + ': ' + JSON.stringify(info));
+			throw new Error('LuCI admin smoke failed for ' + route.path + ': ' + JSON.stringify(info) + ' ' + JSON.stringify(smokeErrors.slice(-10)));
 		}
+		smokeErrors.length = 0;
 	}
 }
 
