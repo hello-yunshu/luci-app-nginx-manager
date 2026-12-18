@@ -71,12 +71,31 @@ async function login(page) {
 	await page.goto(base + '/cgi-bin/luci/', { waitUntil: 'domcontentloaded' });
 	const username = page.locator('input[name="luci_username"]');
 	if (await username.count()) {
-		await username.fill('root');
-		await page.locator('input[name="luci_password"]').fill(password);
-		const submit = page.locator('button[type="submit"], input[type="submit"]').first();
-		if (await submit.count()) await submit.click();
-		else await page.locator('input[name="luci_password"]').press('Enter');
+		// Newer LuCI/bootstrap combinations render the login form hidden until
+		// their theme JS initialises (or keep it in a collapsed container), so a
+		// plain fill() times out even though the form is valid. Fill and submit
+		// the form directly in that case.
+		if (await username.isVisible().catch(() => false)) {
+			await username.fill('root');
+			await page.locator('input[name="luci_password"]').fill(password);
+			const submit = page.locator('button[type="submit"], input[type="submit"]').first();
+			if (await submit.count()) await submit.click();
+			else await page.locator('input[name="luci_password"]').press('Enter');
+		}
+		else {
+			await page.evaluate(function(credentials) {
+				var form = document.querySelector('form');
+				if (!form) return;
+				var user = form.querySelector('input[name="luci_username"]');
+				var pass = form.querySelector('input[name="luci_password"]');
+				if (!user || !pass) return;
+				user.value = credentials.user;
+				pass.value = credentials.password;
+				form.submit();
+			}, { user: 'root', password: password });
+		}
 	}
+	await page.waitForLoadState('domcontentloaded').catch(function() {});
 	await page.waitForTimeout(1000);
 	if (await page.locator('input[name="luci_password"]').count()) throw new Error('LuCI login failed');
 }
