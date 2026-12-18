@@ -83,7 +83,7 @@ jobs:
           set -euo pipefail
           source_dir="$RUNNER_TEMP/luci-po2lmo"
           mkdir -p "$source_dir"
-          curl -fL --retry 3 -o "$RUNNER_TEMP/luci-openwrt-24.10.tar.gz" https://codeload.github.com/openwrt/luci/tar.gz/aa4865e8e6472d6ba68e541688065fc2235bbd83
+          curl -fL --retry 5 --retry-delay 5 --retry-all-errors -o "$RUNNER_TEMP/luci-openwrt-24.10.tar.gz" https://codeload.github.com/openwrt/luci/tar.gz/aa4865e8e6472d6ba68e541688065fc2235bbd83
           tar -xzf "$RUNNER_TEMP/luci-openwrt-24.10.tar.gz" -C "$source_dir" --strip-components=1
           make -C "$source_dir/modules/luci-base/src" po2lmo
           "$source_dir/modules/luci-base/src/po2lmo" "$GITHUB_WORKSPACE/po/zh_Hans/nginx-manager.po" "$RUNNER_TEMP/nginx-manager.zh-cn.lmo"
@@ -106,7 +106,7 @@ jobs:
         if: ${{ inputs.theme_set != 'bootstrap-only' }}
         run: |
           set -euo pipefail
-          curl -fL --retry 3 -o "$RUNNER_TEMP/luci-theme-aurora.ipk" https://github.com/eamonxg/luci-theme-aurora/releases/download/v1.4.0/luci-theme-aurora_1.4.0-r20260920_all.ipk
+          curl -fL --retry 5 --retry-delay 5 --retry-all-errors -o "$RUNNER_TEMP/luci-theme-aurora.ipk" https://github.com/eamonxg/luci-theme-aurora/releases/download/v1.4.0/luci-theme-aurora_1.4.0-r20260920_all.ipk
           echo "5b3f2d669ef82e575498d1b99c4b9b498088540eeff7db989f214b63d3ef8a8e  $RUNNER_TEMP/luci-theme-aurora.ipk" | sha256sum -c -
           docker cp "$RUNNER_TEMP/luci-theme-aurora.ipk" nginx-ui-gate:/tmp/luci-theme-aurora.ipk
           docker exec nginx-ui-gate opkg install /tmp/luci-theme-aurora.ipk
