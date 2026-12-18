@@ -3232,6 +3232,19 @@ case "$1" in
 		json_add_string "perms" ""
 		json_close_object
 
+		json_add_object "delete_file"
+		json_add_string "path" ""
+		json_close_object
+
+		json_add_object "mkdir_file"
+		json_add_string "path" ""
+		json_close_object
+
+		json_add_object "rename_file"
+		json_add_string "path" ""
+		json_add_string "target" ""
+		json_close_object
+
 		json_add_object "check_cert_expiry"
 		json_close_object
 
