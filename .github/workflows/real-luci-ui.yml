@@ -69,9 +69,9 @@ jobs:
             opkg update
             opkg install bash jq curl rpcd nginx-ssl rpcd-mod-file openssl-util diffutils flock
             for command in bash jq curl nginx; do command -v "$command" >/dev/null; done
-            luci_base="$(opkg info luci-base | sed -n "s/^Version: //p" | head -n1)"
-            luci_theme="$(opkg info luci-theme-bootstrap | sed -n "s/^Version: //p" | head -n1)"
-            uhttpd_ver="$(opkg info uhttpd | sed -n "s/^Version: //p" | head -n1)"
+            luci_base="$(opkg list-installed | sed -n "s/^luci-base - //p" | head -n1)"
+            luci_theme="$(opkg list-installed | sed -n "s/^luci-theme-bootstrap - //p" | head -n1)"
+            uhttpd_ver="$(opkg list-installed | sed -n "s/^uhttpd - //p" | head -n1)"
             echo "Pinned UI environment: luci-base=$luci_base luci-theme-bootstrap=$luci_theme uhttpd=$uhttpd_ver"
             [ "$luci_base" = "26.205.85413~cac97ed" ] || { echo "Environment drift: unexpected luci-base $luci_base" >&2; exit 1; }
             [ "$luci_theme" = "26.205.85413~cac97ed" ] || { echo "Environment drift: unexpected luci-theme-bootstrap $luci_theme" >&2; exit 1; }
@@ -114,8 +114,8 @@ jobs:
         run: |
           set -euo pipefail
           docker exec nginx-ui-gate sh -c 'opkg list-installed | grep -E "^(luci-base|luci-theme-bootstrap|luci-theme-aurora|uhttpd|uhttpd-mod-ubus|rpcd|rpcd-mod-file|ubus|ubusd) " || true'
-          version="$(docker exec nginx-ui-gate sh -c 'opkg info luci-base | sed -n "s/^Version: //p" | head -n1')"
-          uhttpd_version="$(docker exec nginx-ui-gate sh -c 'opkg info uhttpd | sed -n "s/^Version: //p" | head -n1')"
+          version="$(docker exec nginx-ui-gate sh -c 'opkg list-installed | sed -n "s/^luci-base - //p" | head -n1')"
+          uhttpd_version="$(docker exec nginx-ui-gate sh -c 'opkg list-installed | sed -n "s/^uhttpd - //p" | head -n1')"
           [ "$version" = "26.205.85413~cac97ed" ] || { echo "Environment drift: luci-base=$version" >&2; exit 1; }
           [ "$uhttpd_version" = "2025.07.06~7e64e8ba-r5" ] || { echo "Environment drift: uhttpd=$uhttpd_version" >&2; exit 1; }
           echo "UI environment pinned: luci-base=$version uhttpd=$uhttpd_version"
@@ -131,6 +131,7 @@ jobs:
       - name: Diagnose UI environment drift
         if: failure()
         run: |
+          echo 'UI_MATRIX_STATUS=NOT_VERIFIED'
           echo '=== installed UI packages ==='
           docker exec nginx-ui-gate sh -c 'opkg list-installed | grep -E "^(luci-base|luci-theme-bootstrap|luci-theme-aurora|uhttpd|uhttpd-mod-ubus|rpcd|rpcd-mod-file|ubus|ubusd) " || true' || true
           echo '=== ubus / rpcd state ==='
