@@ -67,17 +67,106 @@ function shell(command) {
 	return execFileSync('docker', ['exec', container, 'sh', '-c', command], { encoding: 'utf8' }).trim();
 }
 
+async function smoke(page) {
+	const smokeErrors = [];
+	page.on('pageerror', function(e) { smokeErrors.push('PAGE_ERROR ' + e.message); });
+	page.on('console', function(m) { if (m.type() === 'error') smokeErrors.push('CONSOLE ' + m.text()); });
+	for (const route of routes) {
+		const url = base + '/cgi-bin/luci/admin/services/nginx-manager/' + route.path;
+		await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+		await page.waitForTimeout(3000);
+		const info = await page.evaluate(function() {
+			var main = document.querySelector('#maincontent');
+			return {
+				url: location.href,
+				title: document.title,
+				hasMain: !!main,
+				loginForm: !!document.querySelector('input[name="luci_password"]'),
+				text: (main || document.body).innerText.slice(0, 300)
+			};
+		});
+		console.log('SMOKE ' + route.path + ' ' + JSON.stringify(info));
+		if (smokeErrors.length) console.log('SMOKE_ERRORS ' + route.path + ' ' + JSON.stringify(smokeErrors.slice(-10)));
+		if (!info.hasMain || info.loginForm || /Loading view|加载视图/.test(info.text)) {
+			const diag = await page.evaluate(async function() {
+				var result = { html: '', viewStatus: '', viewLength: 0, hasL: typeof window.L };
+				if (window.L) {
+					result.loaded = window.L.loaded;
+					result.preload = (window.L.env && window.L.env.preload) || null;
+					result.requestpath = (window.L.env && window.L.env.requestpath) || null;
+				}
+				result.resources = performance.getEntriesByType('resource').map(function(e) { return e.name; }).filter(function(n) { return n.indexOf('/luci-static/') >= 0; }).slice(-20);
+				if (window.L && window.L.env) {
+					result.ubuspath = window.L.env.ubuspath;
+					var controller = new AbortController();
+					var timer = setTimeout(function() { controller.abort(); }, 5000);
+					try {
+						var response = await fetch(window.L.env.ubuspath, {
+							method: 'POST',
+							headers: { 'Content-Type': 'application/json' },
+							body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'list', params: [] }),
+							signal: controller.signal
+						});
+						result.ubusStatus = response.status;
+					} catch (e) { result.ubusStatus = String(e); }
+					clearTimeout(timer);
+				}
+				var main = document.querySelector('#maincontent');
+				if (main) result.html = main.innerHTML.slice(0, 500);
+				try {
+					var response = await fetch('/luci-static/resources/view/nginx-manager/overview.js');
+					result.viewStatus = response.status;
+					result.viewLength = (await response.text()).length;
+				} catch (e) { result.viewStatus = String(e); }
+				return result;
+			});
+			console.log('SMOKE_DIAG ' + route.path + ' ' + JSON.stringify(diag));
+			fs.mkdirSync(output, { recursive: true });
+			await page.screenshot({ path: path.join(output, 'smoke-failure-' + route.label + '.png'), fullPage: true }).catch(function() {});
+			fs.writeFileSync(path.join(output, 'smoke-failure-' + route.label + '.html'), await page.content());
+			throw new Error('LuCI admin smoke failed for ' + route.path + ': ' + JSON.stringify(info) + ' ' + JSON.stringify(smokeErrors.slice(-10)));
+		}
+		smokeErrors.length = 0;
+	}
+}
+
 async function login(page) {
 	await page.goto(base + '/cgi-bin/luci/', { waitUntil: 'domcontentloaded' });
 	const username = page.locator('input[name="luci_username"]');
 	if (await username.count()) {
-		await username.fill('root');
-		await page.locator('input[name="luci_password"]').fill(password);
-		const submit = page.locator('button[type="submit"], input[type="submit"]').first();
-		if (await submit.count()) await submit.click();
-		else await page.locator('input[name="luci_password"]').press('Enter');
+		// The bootstrap theme keeps the sysauth form inside a hidden section and
+		// renders the real login UI from JS. Submitting the hidden form is fine,
+		// but the navigation has to finish before the session cookie exists;
+		// otherwise the first page.goto() aborts the login POST and every later
+		// request lands on the login page again.
+		const navigation = page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 30000 }).catch(function() {});
+		if (await username.isVisible().catch(() => false)) {
+			await username.fill('root');
+			await page.locator('input[name="luci_password"]').fill(password);
+			const submit = page.locator('button[type="submit"], input[type="submit"]').first();
+			if (await submit.count()) await submit.click();
+			else await page.locator('input[name="luci_password"]').press('Enter');
+		}
+		else {
+			await page.evaluate(function(credentials) {
+				var form = document.querySelector('form');
+				if (!form) return;
+				var user = form.querySelector('input[name="luci_username"]');
+				var pass = form.querySelector('input[name="luci_password"]');
+				if (!user || !pass) return;
+				user.value = credentials.user;
+				pass.value = credentials.password;
+				form.submit();
+			}, { user: 'root', password: password });
+		}
+		await navigation;
 	}
-	await page.waitForTimeout(1000);
+	await page.waitForTimeout(500);
+
+	// Verify the session before running the matrix: with an unauthenticated
+	// session every route would otherwise burn 20 seconds and look like a
+	// rendering regression.
+	await page.goto(base + '/cgi-bin/luci/admin/services/nginx-manager/overview', { waitUntil: 'domcontentloaded', timeout: 30000 });
 	if (await page.locator('input[name="luci_password"]').count()) throw new Error('LuCI login failed');
 }
 
@@ -348,6 +437,7 @@ async function capture(page, theme, route, width, height, label, checkTitle = tr
 		failures, metrics, screenshot: path.basename(file), viewportScreenshot: typeof viewportScreenshot === 'undefined' ? undefined : viewportScreenshot, errors: errors.slice(0, 8)
 	};
 	report.rows.push(row);
+	if (report.rows.length % 100 === 0) console.log('PROGRESS ' + report.rows.length + '/' + expectedRows);
 	if (failures.length) report.errors.push({ route: row.route, theme: theme.id, viewport: row.viewport, failures, errors: errors.slice(0, 8) });
 	fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
 	console.log(`${row.result} ${theme.id} ${row.viewport} ${label}${failures.length ? ' -- ' + failures.join(', ') : ''}`);
@@ -365,6 +455,7 @@ async function capture(page, theme, route, width, height, label, checkTitle = tr
 			const page = await context.newPage();
 			try {
 				await login(page);
+				await smoke(page);
 				for (const width of selectedWidths) for (const route of routes) await capture(page, theme, route, width, 900, route.label);
 				for (const viewport of selectedShortViewports) for (const route of routes) await capture(page, theme, route, viewport.width, viewport.height, route.label);
 				await capture(page, theme, null, 1280, 900, 'root-alias', false);
