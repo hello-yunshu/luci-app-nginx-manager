@@ -246,7 +246,7 @@ www/luci-static/resources/
 | `custom_ssl_directives` | string | — | Custom SSL directives |
 | `http2` | boolean | 1 | HTTP/2 toggle (requires nginx 1.25.1+) |
 | `http3` | boolean | 0 | HTTP/3 (QUIC) toggle |
-| `http3_stream_buffer_size` | string | — | HTTP/3 stream buffer size |
+| `http3_stream_buffer_size` | string | 256k | HTTP/3 stream buffer size (when HTTP/3 is enabled) |
 | `security_headers` | boolean | 1 | Security response headers |
 | `core_config_initialized` | boolean | 0 | Whether core config has been initialized |
 

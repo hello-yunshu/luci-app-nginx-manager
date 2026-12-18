@@ -246,7 +246,7 @@ www/luci-static/resources/
 | `custom_ssl_directives` | string | — | 自定义 SSL 指令 |
 | `http2` | boolean | 1 | HTTP/2 开关（需 nginx 1.25.1+） |
 | `http3` | boolean | 0 | HTTP/3 (QUIC) 开关 |
-| `http3_stream_buffer_size` | string | — | HTTP/3 流缓冲区大小 |
+| `http3_stream_buffer_size` | string | 256k | HTTP/3 流缓冲区大小（启用 HTTP/3 时） |
 | `security_headers` | boolean | 1 | 安全响应头 |
 | `core_config_initialized` | boolean | 0 | 核心配置是否已初始化 |
 
