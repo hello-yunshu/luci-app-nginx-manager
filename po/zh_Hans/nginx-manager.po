@@ -489,8 +489,6 @@ msgstr "留空使用默认密码套件。"
 msgid "Leave empty to use default: TLSv1.2 TLSv1.3"
 msgstr "留空使用默认值：TLSv1.2 TLSv1.3"
 
-msgid "Leave empty to use same-port redirect."
-msgstr "留空则使用同端口跳转。"
 
 msgid "Listen Address"
 msgstr "监听地址"
@@ -1751,3 +1749,6 @@ msgstr "Nginx 拒绝了该配置，请先修正下面的错误再重载。"
 
 msgid "Raw output"
 msgstr "原始输出"
+
+msgid "Leave empty to redirect requests arriving on port 80. Requires an SSL certificate."
+msgstr "留空时从 80 端口跳转；需要已选择 SSL 证书。"

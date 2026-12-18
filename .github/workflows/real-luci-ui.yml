@@ -6,6 +6,8 @@ on:
       - 'www/luci-static/resources/**'
       - 'root/usr/share/luci/**'
       - 'root/usr/share/rpcd/**'
+      - 'root/usr/sbin/**'
+      - 'root/etc/**'
       - 'po/**'
       - 'tests/real-luci-ui*'
       - '.github/workflows/real-luci-ui.yml'

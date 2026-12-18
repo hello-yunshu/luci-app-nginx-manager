@@ -260,11 +260,11 @@ return view.extend({
 		var redirectHttpPortInput = E('input', {
 			'type': 'text',
 			'class': 'cbi-input-text',
-			'placeholder': _('Leave empty to use same-port redirect.')
+			'placeholder': '80'
 		});
 		if (!isNew && site && site.redirect_http_port) redirectHttpPortInput.value = site.redirect_http_port;
 		var redirectHttpPortRow = makeField('opt-redirect_http_port', _('HTTP Redirect Port'), redirectHttpPortInput,
-			_('Leave empty to use same-port redirect.'));
+			_('Leave empty to redirect requests arriving on port 80. Requires an SSL certificate.'));
 		sslSection.appendChild(redirectHttpPortRow);
 
 		function updateRedirectHttpPortVisibility() {

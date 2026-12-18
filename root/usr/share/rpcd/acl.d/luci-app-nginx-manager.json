@@ -1,6 +1,6 @@
 {
 	"luci-app-nginx-manager": {
-		"description": "Grant access to Nginx Manager, including full-system file manager operations",
+		"description": "Grant access to Nginx Manager and write access to the nginx configuration tree only",
 		"read": {
 			"file": {
 				"/": [ "list" ],
@@ -25,6 +25,7 @@
 					"sync_core_from_nginx",
 					"get_nginx_T",
 					"get_file_readonly",
+					"list_files",
 					"list_backups",
 					"get_backup_settings",
 					"diff_backup"
@@ -34,7 +35,16 @@
 		"write": {
 			"cgi-io": [ "upload", "download" ],
 			"file": {
-				"/*": [ "list", "read", "write", "exec" ]
+				"/etc/nginx": [ "list", "read", "write" ],
+				"/etc/nginx/*": [ "list", "read", "write" ],
+				"/bin/chmod": [ "exec" ],
+				"/bin/mkdir": [ "exec" ],
+				"/bin/mv": [ "exec" ],
+				"/bin/rm": [ "exec" ],
+				"/usr/bin/chmod": [ "exec" ],
+				"/usr/bin/mkdir": [ "exec" ],
+				"/usr/bin/mv": [ "exec" ],
+				"/usr/bin/rm": [ "exec" ]
 			},
 			"uci": [ "nginx_manager" ],
 			"ubus": {
@@ -45,6 +55,8 @@
 					"enable_site",
 					"disable_site",
 					"duplicate_site",
+					"save_file",
+					"chmod_file",
 					"reload_nginx",
 					"restart_nginx",
 					"start_nginx",

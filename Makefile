@@ -166,10 +166,44 @@ endef
 
 define Package/luci-app-nginx-manager/postrm
 #!/bin/sh
-[ -n "$${IPKG_INSTROOT}" ] || {
-	rm -f /tmp/luci-indexcache.*
-	rm -rf /tmp/luci-modulecache/
-}
+[ -n "$${IPKG_INSTROOT}" ] && exit 0
+case "$$1" in
+	upgrade|failed-upgrade|abort-upgrade)
+		# The new version keeps managing these files; only clear caches.
+		;;
+	*)
+		# Undo the generate-time edits to OpenWrt's UCI template and remove
+		# the include stub plus the managed directory. Without this the
+		# template stays commented out and nginx keeps including a directory
+		# owned by an uninstalled package.
+		restore_template=0
+		for tmpl in /etc/nginx/uci.conf.template /etc/nginx/uci.conf; do
+			[ -f "$$tmpl" ] || continue
+			grep -q 'managed-by-nginx-manager' "$$tmpl" 2>/dev/null || continue
+			sed 's/#managed-by-nginx-manager //g' "$$tmpl" > "$$tmpl.nm-restore" \
+				&& mv "$$tmpl.nm-restore" "$$tmpl" \
+				|| rm -f "$$tmpl.nm-restore"
+			restore_template=1
+		done
+
+		managed_dir="$$(uci -q get nginx_manager.global.managed_dir 2>/dev/null)"
+		[ -n "$$managed_dir" ] || managed_dir="/etc/nginx/conf.d/luci-manager"
+		case "$$managed_dir" in
+			/etc/nginx/conf.d|/etc/nginx/conf.d/) ;;
+			/etc/nginx/conf.d/*)
+				rm -f "/etc/nginx/conf.d/$$(basename "$$managed_dir").conf"
+				rm -rf "$$managed_dir"
+				;;
+		esac
+
+		if [ "$$restore_template" = "1" ] && command -v nginx >/dev/null 2>&1; then
+			nginx -t >/dev/null 2>&1 && /etc/init.d/nginx reload >/dev/null 2>&1
+		fi
+		;;
+esac
+
+rm -f /tmp/luci-indexcache.*
+rm -rf /tmp/luci-modulecache/
 exit 0
 endef
 

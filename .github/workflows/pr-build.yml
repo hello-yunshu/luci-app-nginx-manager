@@ -150,10 +150,26 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Syntax check
-        run: sh -n root/usr/sbin/nginx-manager-gen
+        run: |
+          sh -n root/usr/sbin/nginx-manager-gen
+          sh -n root/usr/libexec/rpcd/nginx_manager
+          sh -n root/etc/init.d/nginx_manager
+          sh -n root/etc/uci-defaults/90-luci-app-nginx-manager
+          for file in www/luci-static/resources/nginx-manager/*.js \
+                      www/luci-static/resources/view/nginx-manager/*.js; do
+            node --check "$file"
+          done
 
       - name: shellcheck
-        run: shellcheck -s sh -S error root/usr/sbin/nginx-manager-gen
+        run: |
+          shellcheck -s sh -S error \
+            root/usr/sbin/nginx-manager-gen \
+            root/usr/libexec/rpcd/nginx_manager \
+            root/etc/init.d/nginx_manager \
+            root/etc/uci-defaults/90-luci-app-nginx-manager
 
       - name: Log stderr contract
         run: bash tests/log-stderr-bounded.sh
+
+      - name: Generator and rpc behaviour tests
+        run: bash tests/gen-rpc-behaviour.sh

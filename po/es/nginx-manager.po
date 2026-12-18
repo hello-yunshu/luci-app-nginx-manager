@@ -463,8 +463,6 @@ msgstr "Déjalo vacío para usar los cifrados predeterminados."
 msgid "Leave empty to use default: TLSv1.2 TLSv1.3"
 msgstr "Déjalo vacío para usar el valor predeterminado: TLSv1.2 TLSv1.3"
 
-msgid "Leave empty to use same-port redirect."
-msgstr "Déjalo vacío para redirigir en el mismo puerto."
 
 msgid "Listen Address"
 msgstr "Dirección de escucha"
@@ -1752,3 +1750,6 @@ msgstr "Nginx rechazó la configuración. Corrige los errores siguientes antes d
 
 msgid "Raw output"
 msgstr "Salida original"
+
+msgid "Leave empty to redirect requests arriving on port 80. Requires an SSL certificate."
+msgstr "Déjalo vacío para redirigir las peticiones que llegan al puerto 80. Requiere un certificado SSL."

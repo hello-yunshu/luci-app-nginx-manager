@@ -62,8 +62,38 @@ jobs:
             echo "release=${PKG_RELEASE}"
           } >> "$GITHUB_OUTPUT"
 
+  tests:
+    name: Script and behaviour tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Syntax check
+        run: |
+          sh -n root/usr/sbin/nginx-manager-gen
+          sh -n root/usr/libexec/rpcd/nginx_manager
+          sh -n root/etc/init.d/nginx_manager
+          sh -n root/etc/uci-defaults/90-luci-app-nginx-manager
+          for file in www/luci-static/resources/nginx-manager/*.js \
+                      www/luci-static/resources/view/nginx-manager/*.js; do
+            node --check "$file"
+          done
+
+      - name: shellcheck
+        run: |
+          shellcheck -s sh -S error \
+            root/usr/sbin/nginx-manager-gen \
+            root/usr/libexec/rpcd/nginx_manager \
+            root/etc/init.d/nginx_manager \
+            root/etc/uci-defaults/90-luci-app-nginx-manager
+
+      - name: Contract and behaviour tests
+        run: |
+          bash tests/log-stderr-bounded.sh
+          bash tests/gen-rpc-behaviour.sh
+
   build:
-    needs: check-version
+    needs: [check-version, tests]
     if: needs.check-version.outputs.changed == 'true'
     strategy:
       fail-fast: false
@@ -189,7 +219,11 @@ jobs:
       - name: Generate checksums
         working-directory: release
         run: |
-          find . -type f \( -name '*.ipk' -o -name '*.apk' \) -exec sha256sum {} + > sha256sums.txt
+          # Release assets are downloaded flat, so strip the artifact
+          # subdirectory from the paths; otherwise `sha256sum -c` (as documented
+          # in the README) fails with "No such file or directory".
+          find . -type f \( -name '*.ipk' -o -name '*.apk' \) -exec sha256sum {} + \
+            | sed 's|  \./[^/]*/|  |' | sort -k2 > sha256sums.txt
           cat sha256sums.txt
 
       - name: Delete existing release
@@ -211,7 +245,7 @@ jobs:
 
             Both `.ipk` (opkg) and `.apk` (apk) formats are provided.
 
-            ## Installation (opkg - OpenWrt 23.05 / 24.10)
+            ## Installation (opkg - OpenWrt 24.10.x)
             ```bash
             opkg install luci-app-nginx-manager_*.ipk
             ```
@@ -233,7 +267,7 @@ jobs:
             ```
 
             ## Requirements
-            - OpenWrt 23.05+
+            - OpenWrt 24.10.x (ipk) or 25.12.x (apk)
             - nginx (provided by nginx-ssl or nginx-full), rpcd, rpcd-mod-file, openssl-util, acme, acme-acmesh-dnsapi, diffutils, flock installed
           files: |
             release/ipk/*.ipk

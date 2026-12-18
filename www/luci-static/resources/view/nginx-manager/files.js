@@ -395,7 +395,7 @@ function showChmodModal(path, currentPerms) {
 						return;
 					}
 
-					fs.exec('chmod', [newPerms, path]).then(function(res) {
+					fs.exec('/bin/chmod', [newPerms, path]).then(function(res) {
 						if (res.code !== 0) throw new Error(res.stderr || res.stdout || res.code);
 						ui.hideModal();
 						ui.addNotification(null, E('p', {}, _('Permissions updated')), 'info');
@@ -749,7 +749,7 @@ function showNewDirModal() {
 					var path = joinPath(currentPath, name);
 					if (blockIfUnsafe(path)) return;
 
-					fs.exec('mkdir', [path]).then(function(res) {
+					fs.exec('/bin/mkdir', [path]).then(function(res) {
 						if (res.code !== 0) throw new Error(res.stderr || res.stdout || res.code);
 						ui.hideModal();
 						ui.addNotification(null, E('p', {}, _('Directory created')), 'info');
@@ -789,7 +789,7 @@ function showRenameModal(path, oldName) {
 					var target = joinPath(parentPath(path), name);
 					if (blockIfUnsafe(path) || blockIfUnsafe(target)) return;
 
-					fs.exec('mv', [path, target]).then(function(res) {
+					fs.exec('/bin/mv', [path, target]).then(function(res) {
 						if (res.code !== 0) throw new Error(res.stderr || res.stdout || res.code);
 						ui.hideModal();
 						ui.addNotification(null, E('p', {}, _('Renamed successfully')), 'info');
@@ -817,7 +817,7 @@ function showDeleteModal(path, entry) {
 		'cbi-button cbi-button-remove',
 		function() {
 			var task = entry && entry.type === 'directory'
-				? fs.exec('rm', ['-rf', path]).then(function(res) {
+				? fs.exec('/bin/rm', ['-rf', path]).then(function(res) {
 					if (res.code !== 0) throw new Error(res.stderr || res.stdout || res.code);
 				})
 				: fs.remove(path);

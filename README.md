@@ -26,8 +26,8 @@
 | **重定向** | 301 永久重定向到目标地址 |
 
 每个站点支持：
-- 多个 listen 端口（含 SSL）
-- 自动 HTTP→HTTPS 跳转
+- 单一监听地址与端口，可选启用 SSL
+- 自动 HTTP→HTTPS 跳转（默认从 80 端口跳转）
 - gRPC 透传（gRPC Path + gRPC Backend Address）
 - 站点级 HSTS（max-age 自定义）
 - 独立的访问日志与错误日志控制
@@ -86,21 +86,23 @@
 
 ### 前置条件
 
-- OpenWrt 24.10.x 或 snapshot
-- 已安装 `nginx-ssl` 或 `nginx-full`
+- OpenWrt 24.10.x（ipk）或 25.12.x（apk）
+- 已安装 `nginx-ssl` 或 `nginx-full`；`http2 on;` 需要 nginx 1.25.1+（23.05 自带的 nginx 不支持）
 
 ### 下载安装
 
-从 [Releases](../../releases) 页面下载对应架构的包：
+从 [Releases](../../releases) 页面下载对应架构的包（当前仅提供 `x86_64`）：
 
 | 包格式 | 适用版本 | 安装命令 |
 |--------|---------|---------|
 | `.ipk` | OpenWrt 24.10.x | `opkg install luci-app-nginx-manager_*.ipk` |
-| `.apk` | OpenWrt snapshot / 25.12+ | `apk add luci-app-nginx-manager_*.apk` |
+| `.apk` | OpenWrt 25.12+ | `apk add luci-app-nginx-manager_*.apk` |
 
 安装后刷新浏览器缓存即可在 **服务 → Nginx Manager** 中看到菜单。
 
 ### 校验
+
+将 `sha256sums.txt` 与包文件下载到同一目录后执行：
 
 ```sh
 sha256sum -c sha256sums.txt
@@ -123,7 +125,7 @@ luci-base  nginx (nginx-ssl / nginx-full)  rpcd  rpcd-mod-file  openssl-util  ac
    - **模式**：反向代理
    - **Server Name**：`app.example.com`
    - **Proxy Pass**：`http://127.0.0.1:8080`
-   - **Listen**：`443 ssl`（如需 HTTPS）
+   - **Listen Port**：`443`（如需 HTTPS 再选择 SSL 证书）
    - **SSL 证书**：选择已添加的证书
 4. 点击 **Save** — 系统自动生成配置、测试并重载
 
@@ -210,8 +212,8 @@ www/luci-static/resources/
 1. 前端通过 `ubus call nginx_manager <method>` 调用 rpcd 后端
 2. 后端读写 UCI 配置（`/etc/config/nginx_manager`）
 3. 变更后调用 `nginx-manager-gen apply` 生成配置并部署
-4. 生成器从 UCI 读取配置，输出到 `/etc/nginx/conf.d/luci-manager/`
-5. 自动执行 `nginx -t` 验证，通过则 reload，失败则回滚到备份
+4. 生成器从 UCI 读取配置，输出到 `managed_dir`（默认 `/etc/nginx/conf.d/luci-manager/`）
+5. 自动执行 `nginx -t` 验证，通过则 reload，失败则回滚到上一状态
 
 ## UCI 配置参考
 
@@ -219,14 +221,11 @@ www/luci-static/resources/
 
 | 选项 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `enabled` | boolean | 1 | 是否启用管理器 |
-| `ssl_required` | boolean | 1 | 是否要求 SSL |
 | `managed_dir` | string | `/etc/nginx/conf.d/luci-manager` | 生成的配置文件目录 |
 | `cert_dir` | string | `/etc/nginx/certs/luci-manager` | 证书存储目录 |
 | `backup_dir` | string | `/etc/nginx-manager/backups` | 备份存储目录 |
 | `auto_backup` | boolean | 1 | 变更前自动备份 |
 | `test_before_reload` | boolean | 1 | 重载前测试配置 |
-| `reload_after_save` | boolean | 1 | 保存后自动重载 |
 | `advanced_mode` | boolean | 0 | 高级模式 |
 | `dangerous_core_edit` | boolean | 0 | 危险编辑模式 |
 | `max_backups` | integer | 10 | 最大备份数量 |
@@ -235,16 +234,19 @@ www/luci-static/resources/
 | `gzip` | boolean | 0 | 压缩开关 |
 | `server_tokens` | string | — | 版本信息显示 |
 | `sendfile` | boolean | 0 | 零拷贝传输 |
+| `tcp_nopush` | boolean | — | TCP_NOPUSH 开关 |
+| `tcp_nodelay` | boolean | — | TCP_NODELAY 开关 |
 | `access_log` | string | — | 访问日志路径 |
 | `error_log` | string | — | 错误日志路径 |
 | `ssl_session_cache` | string | — | SSL 会话缓存 |
 | `ssl_session_tickets` | string | 1 | SSL 会话票据 |
 | `ssl_session_timeout` | string | — | SSL 会话超时 |
-| `ssl_stapling` | string | — | OCSP Stapling（仅自定义证书） |
+| `ssl_stapling` | string | 1 | OCSP Stapling（仅自定义证书） |
 | `ssl_buffer_size` | string | — | SSL 缓冲区大小 |
 | `custom_ssl_directives` | string | — | 自定义 SSL 指令 |
-| `http2` | boolean | 1 | HTTP/2 开关 |
+| `http2` | boolean | 1 | HTTP/2 开关（需 nginx 1.25.1+） |
 | `http3` | boolean | 0 | HTTP/3 (QUIC) 开关 |
+| `http3_stream_buffer_size` | string | — | HTTP/3 流缓冲区大小 |
 | `security_headers` | boolean | 1 | 安全响应头 |
 | `core_config_initialized` | boolean | 0 | 核心配置是否已初始化 |
 
@@ -252,7 +254,7 @@ www/luci-static/resources/
 
 | 选项 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `name` | string | — | 站点名称（用于文件名） |
+| `name` | string | — | 站点显示名称（生成的文件与日志使用站点 ID 命名） |
 | `mode` | enum | `reverse_proxy` | `reverse_proxy` / `static` / `custom` / `redirect` |
 | `server_name` | string | — | 域名 |
 | `enabled` | boolean | 1 | 是否启用 |
@@ -308,15 +310,14 @@ nginx-manager-gen --start               # 启动 nginx（JSON）
 
 ## 构建
 
-本项目使用 GitHub Actions 自动构建，支持以下目标：
+本项目使用 GitHub Actions 自动构建，当前仅提供 `x86_64`：
 
-| 架构 | OpenWrt 24.10 (ipk) | Snapshot (apk) |
-|------|---------------------|----------------|
+| 架构 | OpenWrt 24.10 (ipk) | OpenWrt 25.12 (apk) |
+|------|---------------------|---------------------|
 | x86_64 | ✅ | ✅ |
-| aarch64 | ✅ | ✅ |
 
-- 推送 `v*` 标签触发 Release 构建
-- 也可在 Actions 页面手动触发
+- 推送到 `main` 分支时触发 Release 构建
+- 也可在 Actions 页面手动触发（`workflow_dispatch`）
 
 ## 许可证
 
