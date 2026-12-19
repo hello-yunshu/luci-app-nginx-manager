@@ -189,7 +189,7 @@ jobs:
           test "$pulled" = 1
           started=0
           for attempt in 1 2 3; do
-            docker rm -f "$UI_CONTAINER" >/dev/null 2>&1 || true
+            timeout --kill-after=2s 15s docker rm -f "$UI_CONTAINER" >/dev/null 2>&1 || true
             if [ "$SUITE" = pm ]; then
               if timeout --kill-after=5s 60s docker run -d --name "$UI_CONTAINER" \
                 --publish 127.0.0.1:18080:18080 --cap-add=NET_ADMIN "$image" /sbin/init; then
@@ -244,7 +244,7 @@ jobs:
           if [ "$ready" != 1 ]; then
             echo 'Environment drift: OpenWrt container did not become ready' >&2
             timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" sh -c 'ps w 2>&1 || true; ls -l /var/run/ubus* /var/run/ubus/ 2>&1 || true; logread 2>&1 | tail -50 || true' || true
-            docker logs "$UI_CONTAINER" || true
+            timeout --kill-after=2s 10s docker logs "$UI_CONTAINER" || true
             exit 1
           fi
           if [ "$SUITE" = nginx ]; then
@@ -276,7 +276,7 @@ jobs:
               if timeout --foreground --kill-after=10s "${seconds}s" docker exec "$UI_CONTAINER" sh -c "$command"; then
                 return 0
               fi
-              docker exec "$UI_CONTAINER" sh -c 'killall opkg 2>/dev/null || true' || true
+              timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" sh -c 'killall opkg 2>/dev/null || true' || true
               sleep 5
             done
             echo "OpenWrt opkg $label failed after three bounded attempts" >&2
@@ -286,18 +286,18 @@ jobs:
           retry_opkg install 600 "opkg install $packages"
           case "$SUITE" in
             cfi)
-              docker exec "$UI_CONTAINER" sh -c '
+              timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c '
                 for command in bash jq curl ucode ubus; do command -v "$command" >/dev/null; done
                 opkg list-installed luci-base ucode-mod-ubus luci-theme-bootstrap
               '
-              installed="$(docker exec "$UI_CONTAINER" sh -c "opkg list-installed luci-base | awk '{print \$3}'")"
-              upgradable="$(docker exec "$UI_CONTAINER" sh -c "opkg list-upgradable 2>/dev/null | awk '\$1==\"luci-base\"{print \$1}' || true")"
+              installed="$(timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c "opkg list-installed luci-base | awk '{print \$3}'")"
+              upgradable="$(timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c "opkg list-upgradable 2>/dev/null | awk '\$1==\"luci-base\"{print \$1}' || true")"
               echo "luci-base installed=$installed pending_upgrade=${upgradable:-none}"
               test -n "$installed"
               test -z "$upgradable"
               ;;
             nginx)
-              docker exec "$UI_CONTAINER" sh -c '
+              timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c '
                 for command in bash jq curl nginx; do command -v "$command" >/dev/null; done
                 luci_base="$(opkg list-installed | sed -n "s/^luci-base - //p" | head -n1)"
                 luci_theme="$(opkg list-installed | sed -n "s/^luci-theme-bootstrap - //p" | head -n1)"
@@ -309,10 +309,10 @@ jobs:
               '
               ;;
             upnp)
-              docker exec "$UI_CONTAINER" sh -c 'for command in bash jq curl ubus uci openssl upnpc nft flock timeout; do command -v "$command" >/dev/null; done'
+              timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c 'for command in bash jq curl ubus uci openssl upnpc nft flock timeout; do command -v "$command" >/dev/null; done'
               ;;
             pm)
-              docker exec "$UI_CONTAINER" sh -c 'for command in bash jq curl ucode ubus openssl; do command -v "$command" >/dev/null; done'
+              timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c 'for command in bash jq curl ucode ubus openssl; do command -v "$command" >/dev/null; done'
               ;;
           esac
 
@@ -432,7 +432,7 @@ jobs:
           done
           test "$downloaded" = 1
           echo "5b3f2d669ef82e575498d1b99c4b9b498088540eeff7db989f214b63d3ef8a8e  $RUNNER_TEMP/luci-theme-aurora.ipk" | sha256sum -c -
-          docker cp "$RUNNER_TEMP/luci-theme-aurora.ipk" "$UI_CONTAINER:/tmp/luci-theme-aurora.ipk"
+          timeout --kill-after=2s 10s docker cp "$RUNNER_TEMP/luci-theme-aurora.ipk" "$UI_CONTAINER:/tmp/luci-theme-aurora.ipk"
           installed=0
           for attempt in 1 2 3; do
             if timeout --foreground --kill-after=10s 180s docker exec "$UI_CONTAINER" opkg install /tmp/luci-theme-aurora.ipk; then
@@ -448,9 +448,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$SUITE" = pm ]; then
-            bash tests/real-luci-ui-provision.sh "$UI_CONTAINER" "$UI_PORT" "$PM_RILL_MANAGER_DIR"
+            timeout --kill-after=10s 300s bash tests/real-luci-ui-provision.sh "$UI_CONTAINER" "$UI_PORT" "$PM_RILL_MANAGER_DIR"
           else
-            bash tests/real-luci-ui-provision.sh "$UI_CONTAINER" "$UI_PORT"
+            timeout --kill-after=10s 300s bash tests/real-luci-ui-provision.sh "$UI_CONTAINER" "$UI_PORT"
           fi
 
       - name: Run CFI interaction assertions
@@ -551,14 +551,14 @@ jobs:
         run: |
           echo 'UI_MATRIX_STATUS=NOT_VERIFIED'
           echo '=== installed UI packages ==='
-          docker exec "$UI_CONTAINER" sh -c 'opkg list-installed | grep -E "^(luci-base|luci-theme-bootstrap|luci-theme-aurora|uhttpd|uhttpd-mod-ubus|rpcd|rpcd-mod-file|ubus|ubusd) " || true' || true
+          timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c 'opkg list-installed | grep -E "^(luci-base|luci-theme-bootstrap|luci-theme-aurora|uhttpd|uhttpd-mod-ubus|rpcd|rpcd-mod-file|ubus|ubusd) " || true' || true
           echo '=== ubus / rpcd state ==='
-          docker exec "$UI_CONTAINER" sh -c 'ls -l /var/run/ubus* /var/run/ubus/ 2>&1 || true; ubus call system board 2>&1 || true; ubus list 2>&1 || true; ps w 2>&1 || true' || true
+          timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c 'ls -l /var/run/ubus* /var/run/ubus/ 2>&1 || true; ubus call system board 2>&1 || true; ubus list 2>&1 || true; ps w 2>&1 || true' || true
           echo '=== uhttpd config ==='
-          docker exec "$UI_CONTAINER" sh -c 'cat /etc/config/uhttpd 2>&1 || true' || true
+          timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c 'cat /etc/config/uhttpd 2>&1 || true' || true
           echo '=== container log ==='
-          docker exec "$UI_CONTAINER" sh -c 'logread 2>&1 | tail -100 || true' || true
-          docker logs "$UI_CONTAINER" || true
+          timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c 'logread 2>&1 | tail -100 || true' || true
+          timeout --kill-after=2s 10s docker logs "$UI_CONTAINER" || true
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -570,4 +570,4 @@ jobs:
       - name: Remove disposable OpenWrt container
         if: always()
         shell: bash
-        run: docker rm -f "${UI_CONTAINER:-luci-ui-gate}" || true
+        run: timeout --kill-after=2s 15s docker rm -f "${UI_CONTAINER:-luci-ui-gate}" || true
