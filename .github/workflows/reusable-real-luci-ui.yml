@@ -187,6 +187,35 @@ jobs:
             sleep 5
           done
           test "$pulled" = 1
+          if [ "$SUITE" = upnp ]; then
+            # Keep the NET_ADMIN container in its own network namespace so
+            # OpenWrt netifd/firewall cannot mutate the runner's host network.
+            timeout --kill-after=2s 15s docker network rm upnp-ui-gate-net >/dev/null 2>&1 || true
+            timeout --kill-after=2s 30s docker network create --driver bridge --subnet 10.213.213.0/24 upnp-ui-gate-net
+            upnp_cfg="$RUNNER_TEMP/upnp-ui-config"
+            mkdir -p "$upnp_cfg"
+            cat > "$upnp_cfg/network" <<'EOF_NET'
+          config interface 'loopback'
+              option device 'lo'
+              option proto 'static'
+              option ipaddr '127.0.0.1'
+              option netmask '255.0.0.0'
+
+          config interface 'lan'
+              option device 'eth0'
+              option proto 'static'
+              option ipaddr '10.213.213.2'
+              option netmask '255.255.255.0'
+              option gateway '10.213.213.1'
+          EOF_NET
+            cat > "$upnp_cfg/firewall" <<'EOF_FW'
+          config defaults
+              option input 'ACCEPT'
+              option output 'ACCEPT'
+              option forward 'ACCEPT'
+              option syn_flood '0'
+          EOF_FW
+          fi
           started=0
           for attempt in 1 2 3; do
             timeout --kill-after=2s 15s docker rm -f "$UI_CONTAINER" >/dev/null 2>&1 || true
@@ -196,11 +225,19 @@ jobs:
                 started=1
                 break
               fi
-            else
-              extra=()
-              if [ "$SUITE" = upnp ]; then extra=(--cap-add=NET_ADMIN); fi
+            elif [ "$SUITE" = upnp ]; then
               if timeout --kill-after=5s 60s docker run -d --name "$UI_CONTAINER" \
-                --network host "${extra[@]}" "$image" /sbin/init; then
+                --network upnp-ui-gate-net --ip 10.213.213.2 \
+                -p "127.0.0.1:${UI_PORT}:${UI_PORT}" --cap-add=NET_ADMIN \
+                -v "$upnp_cfg/network:/etc/config/network:ro" \
+                -v "$upnp_cfg/firewall:/etc/config/firewall:ro" \
+                "$image" /sbin/init; then
+                started=1
+                break
+              fi
+            else
+              if timeout --kill-after=5s 60s docker run -d --name "$UI_CONTAINER" \
+                --network host "$image" /sbin/init; then
                 started=1
                 break
               fi
@@ -209,7 +246,28 @@ jobs:
           done
           test "$started" = 1
           ready=0
-          if [ "$SUITE" = pm ]; then
+          if [ "$SUITE" = upnp ]; then
+            for _ in $(seq 1 30); do
+              if timeout --kill-after=2s 5s docker exec "$UI_CONTAINER" true 2>/dev/null; then
+                break
+              fi
+              sleep 2
+            done
+            sleep 8
+            for _ in $(seq 1 30); do
+              if timeout --kill-after=2s 5s docker exec "$UI_CONTAINER" sh -c 'ip -4 addr show eth0 2>/dev/null | grep -q "10.213.213.2"' 2>/dev/null; then
+                ready=1
+                break
+              fi
+              sleep 2
+            done
+            if [ "$ready" != 1 ]; then
+              echo 'Environment drift: UPNP container lost its pinned eth0 address' >&2
+              timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" ip addr || true
+              timeout --kill-after=2s 10s docker logs "$UI_CONTAINER" || true
+              exit 1
+            fi
+          elif [ "$SUITE" = pm ]; then
             for _ in $(seq 1 30); do
               if timeout --kill-after=2s 5s docker exec "$UI_CONTAINER" true 2>/dev/null \
                 && timeout --kill-after=2s 5s docker exec "$UI_CONTAINER" ip link show br-lan >/dev/null 2>&1; then
@@ -599,4 +657,8 @@ jobs:
       - name: Remove disposable OpenWrt container
         if: always()
         shell: bash
-        run: timeout --kill-after=2s 15s docker rm -f "${UI_CONTAINER:-luci-ui-gate}" || true
+        run: |
+          timeout --kill-after=2s 15s docker rm -f "${UI_CONTAINER:-luci-ui-gate}" || true
+          if [ "$SUITE" = upnp ]; then
+            timeout --kill-after=2s 15s docker network rm upnp-ui-gate-net >/dev/null 2>&1 || true
+          fi
