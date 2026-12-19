@@ -274,11 +274,35 @@ jobs:
               packages='bash jq curl jsonfilter usign luci luci-base luci-theme-bootstrap luci-i18n-base-zh-cn luci-mod-admin-full luci-mod-network luci-mod-status luci-mod-system uhttpd uhttpd-mod-ubus rpcd ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci ucode-mod-rtnl ucode-mod-uloop ucode-mod-socket ucode-mod-log coreutils-timeout openssl-util'
               ;;
           esac
+          start_opkg_task() {
+            local task="$1"
+            timeout --kill-after=2s 15s docker exec -d "$UI_CONTAINER" sh -c "
+              rm -f /tmp/ui-opkg.status
+              ( $task; echo \$? > /tmp/ui-opkg.status ) > /tmp/ui-opkg.log 2>&1 </dev/null &
+            "
+          }
+          wait_opkg_task() {
+            local seconds="$1" deadline=$((SECONDS + $1)) status
+            while (( SECONDS < deadline )); do
+              status="$(timeout --kill-after=2s 5s docker exec "$UI_CONTAINER" cat /tmp/ui-opkg.status 2>/dev/null | tr -d '\r\n' || true)"
+              if [[ "$status" =~ ^[0-9]+$ ]]; then
+                timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" cat /tmp/ui-opkg.log || true
+                return "$status"
+              fi
+              sleep 5
+            done
+            echo "OpenWrt opkg task exceeded ${seconds}s limit" >&2
+            timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" cat /tmp/ui-opkg.log || true
+            return 124
+          }
           retry_opkg() {
-            local label="$1" seconds="$2" command="$3" attempt
+            local label="$1" seconds="$2" task="$3" attempt
             for attempt in 1 2 3; do
               echo "OpenWrt opkg $label attempt $attempt"
-              if timeout --foreground --kill-after=10s "${seconds}s" docker exec "$UI_CONTAINER" sh -c "$command"; then
+              if timeout --kill-after=2s 15s docker exec -d "$UI_CONTAINER" sh -c 'killall opkg 2>/dev/null || true'; then
+                sleep 1
+              fi
+              if start_opkg_task "$task" && wait_opkg_task "$seconds"; then
                 return 0
               fi
               timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" sh -c 'killall opkg 2>/dev/null || true' || true
@@ -287,8 +311,8 @@ jobs:
             echo "OpenWrt opkg $label failed after three bounded attempts" >&2
             return 1
           }
-          retry_opkg update 60 'opkg update'
-          retry_opkg install 180 "opkg install $packages"
+          retry_opkg update 180 'opkg update'
+          retry_opkg install 360 "opkg install $packages"
           case "$SUITE" in
             cfi)
               timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c '
