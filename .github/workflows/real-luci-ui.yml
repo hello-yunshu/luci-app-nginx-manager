@@ -1,5 +1,9 @@
 name: Real LuCI UI Gate
 
+# Thin caller for the shared reusable gate. PRs run the smoke matrix (one
+# theme, 320/1280 widths, key routes); nightly, main release candidates and
+# workflow_dispatch run the full six-theme, all-width bilingual matrix.
+
 on:
   pull_request:
     paths:
@@ -11,14 +15,31 @@ on:
       - 'po/**'
       - 'tests/real-luci-ui*'
       - '.github/workflows/real-luci-ui.yml'
+      - '.github/workflows/reusable-real-luci-ui.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'www/luci-static/resources/**'
+      - 'root/usr/share/luci/**'
+      - 'root/usr/share/rpcd/**'
+      - 'root/usr/sbin/**'
+      - 'root/etc/**'
+      - 'po/**'
+      - 'tests/real-luci-ui*'
+      - '.github/workflows/real-luci-ui.yml'
+      - '.github/workflows/reusable-real-luci-ui.yml'
+      - 'VERSION'
+      - 'Makefile'
+  schedule:
+    - cron: '17 19 * * *'
   workflow_dispatch:
     inputs:
       language:
         description: LuCI language for the full screenshot matrix
         required: true
         type: choice
-        options: [en, zh_cn]
-        default: en
+        options: [all, en, zh_cn]
+        default: all
       theme_set:
         description: Theme profile for the full real-browser matrix
         required: false
@@ -28,6 +49,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -35,118 +57,10 @@ concurrency:
 
 jobs:
   real-luci-ui:
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Start real OpenWrt and LuCI
-        run: |
-          set -euo pipefail
-          # Pin the known-good rootfs image (ships LuCI 26.205 and uhttpd r5).
-          image='openwrt/rootfs:x86_64-24.10.8@sha256:9972a4b4747cd136abd597475d7b88c51a49fd849d0d53f069a2f4bf446061b9'
-          docker run -d --name nginx-ui-gate --network host "$image" /sbin/init
-          ready=0
-          for _ in $(seq 1 60); do
-            if docker exec nginx-ui-gate sh -c 'ubus list >/dev/null 2>&1'; then
-              ready=1
-              break
-            fi
-            sleep 1
-          done
-          if [ "$ready" != "1" ]; then
-            echo 'Environment drift: OpenWrt container did not bring up ubus within 60s' >&2
-            docker exec nginx-ui-gate sh -c 'ps w 2>&1 || true; ls -l /var/run/ubus* /var/run/ubus/ 2>&1 || true; ls -l /sbin/ubusd /sbin/init /usr/sbin/rpcd 2>&1 || true; logread 2>&1 | tail -50 || true' || true
-            docker logs nginx-ui-gate || true
-            exit 1
-          fi
-          docker exec nginx-ui-gate ubus list | head -20
-      - name: Install LuCI and Nginx runtime
-        run: |
-          set -euo pipefail
-          # Keep the image's pinned LuCI/uhttpd packages; asking opkg for them
-          # would upgrade to the drifted feed versions (LuCI 26.342/uhttpd r6).
-          docker exec nginx-ui-gate sh -c '
-            opkg update
-            opkg install bash jq curl rpcd nginx-ssl rpcd-mod-file openssl-util diffutils flock
-            for command in bash jq curl nginx; do command -v "$command" >/dev/null; done
-            luci_base="$(opkg list-installed | sed -n "s/^luci-base - //p" | head -n1)"
-            luci_theme="$(opkg list-installed | sed -n "s/^luci-theme-bootstrap - //p" | head -n1)"
-            uhttpd_ver="$(opkg list-installed | sed -n "s/^uhttpd - //p" | head -n1)"
-            echo "Pinned UI environment: luci-base=$luci_base luci-theme-bootstrap=$luci_theme uhttpd=$uhttpd_ver"
-            [ "$luci_base" = "26.205.85413~cac97ed" ] || { echo "Environment drift: unexpected luci-base $luci_base" >&2; exit 1; }
-            [ "$luci_theme" = "26.205.85413~cac97ed" ] || { echo "Environment drift: unexpected luci-theme-bootstrap $luci_theme" >&2; exit 1; }
-            [ "$uhttpd_ver" = "2025.07.06~7e64e8ba-r5" ] || { echo "Environment drift: unexpected uhttpd $uhttpd_ver" >&2; exit 1; }
-          '
-      - name: Compile Simplified Chinese catalog
-        if: ${{ inputs.language == 'zh_cn' }}
-        run: |
-          set -euo pipefail
-          source_dir="$RUNNER_TEMP/luci-po2lmo"
-          mkdir -p "$source_dir"
-          curl -fL --retry 5 --retry-delay 5 --retry-all-errors -o "$RUNNER_TEMP/luci-openwrt-24.10.tar.gz" https://codeload.github.com/openwrt/luci/tar.gz/aa4865e8e6472d6ba68e541688065fc2235bbd83
-          tar -xzf "$RUNNER_TEMP/luci-openwrt-24.10.tar.gz" -C "$source_dir" --strip-components=1
-          make -C "$source_dir/modules/luci-base/src" po2lmo
-          "$source_dir/modules/luci-base/src/po2lmo" "$GITHUB_WORKSPACE/po/zh_Hans/nginx-manager.po" "$RUNNER_TEMP/nginx-manager.zh-cn.lmo"
-          test -s "$RUNNER_TEMP/nginx-manager.zh-cn.lmo"
-          echo "NGINX_UI_LMO=$RUNNER_TEMP/nginx-manager.zh-cn.lmo" >> "$GITHUB_ENV"
-      - name: Provision current source into LuCI
-        run: NGINX_UI_LANG='${{ inputs.language || 'en' }}' bash tests/real-luci-ui-provision.sh nginx-ui-gate 18080
-      - name: Install Playwright and locate Chrome
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y fontconfig fonts-noto-cjk
-          fc-list :lang=zh family | grep -qi 'Noto Sans CJK'
-          npm install --prefix "$RUNNER_TEMP/ui" --no-audit --no-fund playwright@1.55.0
-          browser="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || true)"
-          test -n "$browser" || { echo 'No Chrome executable on runner' >&2; exit 1; }
-          echo "PLAYWRIGHT_EXECUTABLE=$browser" >> "$GITHUB_ENV"
-          "$browser" --version
-      - name: Install checksum-pinned Aurora theme
-        if: ${{ inputs.theme_set != 'bootstrap-only' }}
-        run: |
-          set -euo pipefail
-          curl -fL --retry 5 --retry-delay 5 --retry-all-errors -o "$RUNNER_TEMP/luci-theme-aurora.ipk" https://github.com/eamonxg/luci-theme-aurora/releases/download/v1.4.0/luci-theme-aurora_1.4.0-r20260920_all.ipk
-          echo "5b3f2d669ef82e575498d1b99c4b9b498088540eeff7db989f214b63d3ef8a8e  $RUNNER_TEMP/luci-theme-aurora.ipk" | sha256sum -c -
-          docker cp "$RUNNER_TEMP/luci-theme-aurora.ipk" nginx-ui-gate:/tmp/luci-theme-aurora.ipk
-          docker exec nginx-ui-gate opkg install /tmp/luci-theme-aurora.ipk
-      - name: Verify pinned LuCI and uhttpd versions
-        run: |
-          set -euo pipefail
-          docker exec nginx-ui-gate sh -c 'opkg list-installed | grep -E "^(luci-base|luci-theme-bootstrap|luci-theme-aurora|uhttpd|uhttpd-mod-ubus|rpcd|rpcd-mod-file|ubus|ubusd) " || true'
-          version="$(docker exec nginx-ui-gate sh -c 'opkg list-installed | sed -n "s/^luci-base - //p" | head -n1')"
-          uhttpd_version="$(docker exec nginx-ui-gate sh -c 'opkg list-installed | sed -n "s/^uhttpd - //p" | head -n1')"
-          [ "$version" = "26.205.85413~cac97ed" ] || { echo "Environment drift: luci-base=$version" >&2; exit 1; }
-          [ "$uhttpd_version" = "2025.07.06~7e64e8ba-r5" ] || { echo "Environment drift: uhttpd=$uhttpd_version" >&2; exit 1; }
-          echo "UI environment pinned: luci-base=$version uhttpd=$uhttpd_version"
-      - name: Capture view and viewport matrix
-        run: |
-          set -euo pipefail
-          language='${{ inputs.language || 'en' }}'
-          theme_set='${{ inputs.theme_set || 'all' }}'
-          docker exec nginx-ui-gate sh -c "uci set luci.main.lang='$language'; uci commit luci; rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache*"
-          NODE_PATH="$RUNNER_TEMP/ui/node_modules" NGINX_UI_LANG="$language" LUCI_UI_THEME_SET="$theme_set" \
-            NGINX_VISUAL_OUT="$GITHUB_WORKSPACE/real-luci-ui-evidence/visual/$language" \
-            node tests/real-luci-ui-visual.cjs
-      - name: Diagnose UI environment drift
-        if: failure()
-        run: |
-          echo 'UI_MATRIX_STATUS=NOT_VERIFIED'
-          echo '=== installed UI packages ==='
-          docker exec nginx-ui-gate sh -c 'opkg list-installed | grep -E "^(luci-base|luci-theme-bootstrap|luci-theme-aurora|uhttpd|uhttpd-mod-ubus|rpcd|rpcd-mod-file|ubus|ubusd) " || true' || true
-          echo '=== ubus / rpcd state ==='
-          docker exec nginx-ui-gate sh -c 'ls -l /var/run/ubus* /var/run/ubus/ 2>&1 || true; ubus call system board 2>&1 || true; ubus list 2>&1 || true; ps w 2>&1 || true' || true
-          echo '=== uhttpd config ==='
-          docker exec nginx-ui-gate sh -c 'cat /etc/config/uhttpd 2>&1 || true' || true
-          echo '=== container log ==='
-          docker exec nginx-ui-gate sh -c 'logread 2>&1 | tail -100 || true' || true
-          docker logs nginx-ui-gate || true
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always()
-        with:
-          name: real-luci-ui-evidence-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
-          path: real-luci-ui-evidence/
-          if-no-files-found: warn
-      - name: Remove disposable OpenWrt container
-        if: always()
-        run: docker rm -f nginx-ui-gate || true
+    uses: hello-yunshu/luci-app-nginx-manager/.github/workflows/reusable-real-luci-ui.yml@real-luci-ui-gate-v1
+    with:
+      suite: nginx
+      mode: ${{ github.event_name == 'pull_request' && 'smoke' || 'full' }}
+      language: ${{ github.event_name == 'pull_request' && 'auto' || inputs.language || 'all' }}
+      theme_set: ${{ inputs.theme_set || 'all' }}
+      timeout_minutes: 90
