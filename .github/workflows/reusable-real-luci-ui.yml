@@ -224,13 +224,21 @@ jobs:
               fi
               sleep 2
             done
-          else
+          elif [ "$SUITE" = nginx ]; then
             for _ in $(seq 1 60); do
               if timeout --kill-after=2s 5s docker exec "$UI_CONTAINER" sh -c 'ubus list >/dev/null 2>&1'; then
                 ready=1
                 break
               fi
               sleep 1
+            done
+          else
+            for _ in $(seq 1 30); do
+              if timeout --kill-after=2s 5s docker exec "$UI_CONTAINER" true 2>/dev/null; then
+                ready=1
+                break
+              fi
+              sleep 2
             done
           fi
           if [ "$ready" != 1 ]; then
@@ -239,7 +247,9 @@ jobs:
             docker logs "$UI_CONTAINER" || true
             exit 1
           fi
-          timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" ubus list | head -20 || true
+          if [ "$SUITE" = nginx ]; then
+            timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" ubus list | head -20 || true
+          fi
 
       - name: Install OpenWrt packages with bounded retries
         shell: bash
