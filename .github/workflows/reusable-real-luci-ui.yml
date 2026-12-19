@@ -268,7 +268,7 @@ jobs:
               packages='bash jq curl rpcd nginx-ssl rpcd-mod-file openssl-util diffutils flock'
               ;;
             upnp)
-              packages='bash jq curl luci-base luci-theme-bootstrap luci-i18n-base-zh-cn uhttpd rpcd ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci ucode-mod-rtnl ucode-mod-uloop ucode-mod-socket miniupnpc nftables coreutils-timeout flock openssl-util'
+              packages='bash jq curl tar jsonfilter usign uhttpd uhttpd-mod-ubus rpcd luci luci-base luci-theme-bootstrap luci-i18n-base-zh-cn ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci ucode-mod-rtnl ucode-mod-uloop ucode-mod-socket ucode-mod-log miniupnpc nftables coreutils-timeout flock openssl-util'
               ;;
             pm)
               packages='bash jq curl jsonfilter usign luci luci-base luci-theme-bootstrap luci-i18n-base-zh-cn luci-mod-admin-full luci-mod-network luci-mod-status luci-mod-system uhttpd uhttpd-mod-ubus rpcd ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci ucode-mod-rtnl ucode-mod-uloop ucode-mod-socket ucode-mod-log coreutils-timeout openssl-util'
