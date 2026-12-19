@@ -250,6 +250,11 @@ jobs:
           if [ "$SUITE" = nginx ]; then
             timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" ubus list | head -20 || true
           fi
+          # OpenWrt rootfs may ship a resolv.conf symlink without a running
+          # netifd at this point; seed the runner's nameservers so opkg does
+          # not stall on DNS inside the disposable container.
+          timeout --kill-after=2s 10s docker cp /etc/resolv.conf "$UI_CONTAINER:/tmp/host-resolv.conf"
+          timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" sh -c 'mkdir -p /tmp/resolv.conf.d; cat /tmp/host-resolv.conf > /etc/resolv.conf; cat /etc/resolv.conf'
 
       - name: Install OpenWrt packages with bounded retries
         shell: bash
@@ -282,8 +287,8 @@ jobs:
             echo "OpenWrt opkg $label failed after three bounded attempts" >&2
             return 1
           }
-          retry_opkg update 120 'opkg update'
-          retry_opkg install 600 "opkg install $packages"
+          retry_opkg update 60 'opkg update'
+          retry_opkg install 180 "opkg install $packages"
           case "$SUITE" in
             cfi)
               timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c '
