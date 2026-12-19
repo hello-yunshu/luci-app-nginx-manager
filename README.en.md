@@ -91,12 +91,14 @@ Adjust common parameters through a visual editor — no manual file editing need
 
 ### Download & Install
 
-Grab the package for your architecture from the [Releases](../../releases) page (only `x86_64` is built):
+Grab the package for your OpenWrt release from the [Releases](../../releases) page (the package is architecture-independent, `Architecture: all`):
 
 | Format | Target | Install Command |
 |--------|--------|-----------------|
 | `.ipk` | OpenWrt 24.10.x | `opkg install luci-app-nginx-manager_*.ipk` |
-| `.apk` | OpenWrt 25.12+ | `apk add luci-app-nginx-manager_*.apk` |
+| `.apk` | OpenWrt 25.12+ | `apk add --allow-untrusted ./luci-app-nginx-manager*.apk` |
+
+Current asset names are `luci-app-nginx-manager_1.8.14-r3_all.ipk` and `luci-app-nginx-manager-1.8.14-r3.apk` (the APK uses hyphens); run the command in the directory containing the downloaded package.
 
 After installation, clear your browser cache and look for **Services → Nginx Manager** in the LuCI menu.
 
@@ -311,11 +313,7 @@ nginx-manager-gen --start               # Start nginx (JSON)
 
 ## Building
 
-This project uses GitHub Actions for automated builds; only `x86_64` is produced:
-
-| Architecture | OpenWrt 24.10 (ipk) | OpenWrt 25.12 (apk) |
-|-------------|---------------------|---------------------|
-| x86_64 | ✅ | ✅ |
+This project uses GitHub Actions for automated builds. The LuCI package is architecture-independent (`Architecture: all`) and supports OpenWrt 24.10.x (ipk) and 25.12+ (apk); no CPU-specific package is built.
 
 - A push to the `main` branch triggers the Release build
 - Manual dispatch (`workflow_dispatch`) is also available from the Actions tab

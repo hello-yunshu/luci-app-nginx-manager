@@ -91,12 +91,14 @@
 
 ### 下载安装
 
-从 [Releases](../../releases) 页面下载对应架构的包（当前仅提供 `x86_64`）：
+从 [Releases](../../releases) 页面下载对应 OpenWrt 版本的包（包为 `Architecture: all`，不区分 CPU 架构）：
 
 | 包格式 | 适用版本 | 安装命令 |
 |--------|---------|---------|
 | `.ipk` | OpenWrt 24.10.x | `opkg install luci-app-nginx-manager_*.ipk` |
-| `.apk` | OpenWrt 25.12+ | `apk add luci-app-nginx-manager_*.apk` |
+| `.apk` | OpenWrt 25.12+ | `apk add --allow-untrusted ./luci-app-nginx-manager*.apk` |
+
+当前资产名为 `luci-app-nginx-manager_1.8.14-r3_all.ipk` 与 `luci-app-nginx-manager-1.8.14-r3.apk`（APK 使用连字符）；下载后请在包文件所在目录执行对应命令。
 
 安装后刷新浏览器缓存即可在 **服务 → Nginx Manager** 中看到菜单。
 
@@ -310,11 +312,7 @@ nginx-manager-gen --start               # 启动 nginx（JSON）
 
 ## 构建
 
-本项目使用 GitHub Actions 自动构建，当前仅提供 `x86_64`：
-
-| 架构 | OpenWrt 24.10 (ipk) | OpenWrt 25.12 (apk) |
-|------|---------------------|---------------------|
-| x86_64 | ✅ | ✅ |
+本项目使用 GitHub Actions 自动构建，生成的 LuCI 包为架构无关（`Architecture: all`），支持 OpenWrt 24.10.x（ipk）与 25.12+（apk），不按 CPU 架构区分。
 
 - 推送到 `main` 分支时触发 Release 构建
 - 也可在 Actions 页面手动触发（`workflow_dispatch`）
