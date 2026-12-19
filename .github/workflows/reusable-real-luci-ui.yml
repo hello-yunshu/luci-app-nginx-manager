@@ -177,17 +177,47 @@ jobs:
         run: |
           set -euo pipefail
           image='openwrt/rootfs:x86_64-24.10.8'
+          pulled=0
+          for attempt in 1 2 3; do
+            echo "docker pull attempt $attempt"
+            if timeout --kill-after=10s 180s docker pull "$image"; then
+              pulled=1
+              break
+            fi
+            sleep 5
+          done
+          test "$pulled" = 1
+          started=0
+          for attempt in 1 2 3; do
+            docker rm -f "$UI_CONTAINER" >/dev/null 2>&1 || true
+            if [ "$SUITE" = pm ]; then
+              if timeout --kill-after=5s 60s docker run -d --name "$UI_CONTAINER" \
+                --publish 127.0.0.1:18080:18080 --cap-add=NET_ADMIN "$image" /sbin/init; then
+                started=1
+                break
+              fi
+            else
+              extra=()
+              if [ "$SUITE" = upnp ]; then extra=(--cap-add=NET_ADMIN); fi
+              if timeout --kill-after=5s 60s docker run -d --name "$UI_CONTAINER" \
+                --network host "${extra[@]}" "$image" /sbin/init; then
+                started=1
+                break
+              fi
+            fi
+            sleep 5
+          done
+          test "$started" = 1
+          ready=0
           if [ "$SUITE" = pm ]; then
-            docker run -d --name "$UI_CONTAINER" --publish 127.0.0.1:18080:18080 --cap-add=NET_ADMIN \
-              "$image" /sbin/init
-            ready=0
             for _ in $(seq 1 30); do
-              if docker exec "$UI_CONTAINER" true 2>/dev/null && docker exec "$UI_CONTAINER" ip link show br-lan >/dev/null 2>&1; then
+              if timeout --kill-after=2s 5s docker exec "$UI_CONTAINER" true 2>/dev/null \
+                && timeout --kill-after=2s 5s docker exec "$UI_CONTAINER" ip link show br-lan >/dev/null 2>&1; then
                 network_info="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{.Gateway}} {{.IPPrefixLen}}{{end}}' "$UI_CONTAINER")"
                 read -r container_ip gateway prefix_len <<< "$network_info"
                 if [ -n "$container_ip" ] && [ -n "$gateway" ] && [ -n "$prefix_len" ]; then
-                  docker exec "$UI_CONTAINER" ip address replace "$container_ip/$prefix_len" dev br-lan
-                  docker exec "$UI_CONTAINER" ip route replace default via "$gateway" dev br-lan
+                  timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" ip address replace "$container_ip/$prefix_len" dev br-lan
+                  timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" ip route replace default via "$gateway" dev br-lan
                   ready=1
                   break
                 fi
@@ -195,12 +225,8 @@ jobs:
               sleep 2
             done
           else
-            extra=()
-            [ "$SUITE" = upnp ] && extra=(--cap-add=NET_ADMIN)
-            docker run -d --name "$UI_CONTAINER" --network host "${extra[@]}" "$image" /sbin/init
-            ready=0
             for _ in $(seq 1 60); do
-              if docker exec "$UI_CONTAINER" sh -c 'ubus list >/dev/null 2>&1'; then
+              if timeout --kill-after=2s 5s docker exec "$UI_CONTAINER" sh -c 'ubus list >/dev/null 2>&1'; then
                 ready=1
                 break
               fi
@@ -209,11 +235,11 @@ jobs:
           fi
           if [ "$ready" != 1 ]; then
             echo 'Environment drift: OpenWrt container did not become ready' >&2
-            docker exec "$UI_CONTAINER" sh -c 'ps w 2>&1 || true; ls -l /var/run/ubus* /var/run/ubus/ 2>&1 || true; logread 2>&1 | tail -50 || true' || true
+            timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" sh -c 'ps w 2>&1 || true; ls -l /var/run/ubus* /var/run/ubus/ 2>&1 || true; logread 2>&1 | tail -50 || true' || true
             docker logs "$UI_CONTAINER" || true
             exit 1
           fi
-          docker exec "$UI_CONTAINER" ubus list | head -20 || true
+          timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" ubus list | head -20 || true
 
       - name: Install OpenWrt packages with bounded retries
         shell: bash
