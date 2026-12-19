@@ -17,7 +17,7 @@ on:
       - '.github/workflows/real-luci-ui.yml'
       - '.github/workflows/reusable-real-luci-ui.yml'
   push:
-    branches: [main]
+    branches: [main, 'release-candidate/**']
     paths:
       - 'www/luci-static/resources/**'
       - 'root/usr/share/luci/**'
