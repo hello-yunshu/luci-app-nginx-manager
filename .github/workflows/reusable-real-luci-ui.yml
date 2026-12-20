@@ -56,7 +56,7 @@ permissions:
 
 jobs:
   resolve:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     outputs:
       languages: ${{ steps.resolve.outputs.languages }}
     steps:
@@ -111,7 +111,7 @@ jobs:
   real-luci-ui:
     name: real-luci-ui (${{ matrix.language }})
     needs: resolve
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.timeout_minutes }}
     strategy:
       fail-fast: false
