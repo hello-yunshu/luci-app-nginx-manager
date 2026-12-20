@@ -91,6 +91,10 @@ Adjust common parameters through a visual editor — no manual file editing need
 
 ### Download & Install
 
+<!-- release-version:start -->
+Current version: [v1.8.14-3](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/tag/v1.8.14-3)
+<!-- release-version:end -->
+
 Grab the package for your OpenWrt release from the [Releases](../../releases) page (the package is architecture-independent, `Architecture: all`):
 
 | Format | Target | Install Command |
@@ -98,7 +102,14 @@ Grab the package for your OpenWrt release from the [Releases](../../releases) pa
 | `.ipk` | OpenWrt 24.10.x | `opkg install luci-app-nginx-manager_*.ipk` |
 | `.apk` | OpenWrt 25.12+ | `apk add --allow-untrusted ./luci-app-nginx-manager*.apk` |
 
-Current asset names are `luci-app-nginx-manager_1.8.14-r3_all.ipk` and `luci-app-nginx-manager-1.8.14-r3.apk` (the APK uses hyphens); run the command in the directory containing the downloaded package.
+<!-- release-download:start -->
+- [Release page](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/tag/v1.8.14-3)
+- IPK: [luci-app-nginx-manager_1.8.14-r3_all.ipk](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/download/v1.8.14-3/luci-app-nginx-manager_1.8.14-r3_all.ipk)
+- APK: [luci-app-nginx-manager-1.8.14-r3.apk](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/download/v1.8.14-3/luci-app-nginx-manager-1.8.14-r3.apk)
+- Checksums: [sha256sums.txt](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/download/v1.8.14-3/sha256sums.txt)
+<!-- release-download:end -->
+
+Run the command in the directory containing the downloaded package.
 
 After installation, clear your browser cache and look for **Services → Nginx Manager** in the LuCI menu.
 
