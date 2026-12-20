@@ -173,7 +173,9 @@ def load_release(path: Path, repo: str, tag: str) -> dict:
     return {"url": url, "assets": normalized}
 
 
-def render_blocks(release: dict, tag: str, asset_prefix: str) -> tuple[str, str]:
+def render_blocks(
+    release: dict, tag: str, asset_prefix: str, language: str = "zh"
+) -> tuple[str, str]:
     assets = release["assets"]
     main_assets = sorted(
         (
@@ -194,15 +196,26 @@ def render_blocks(release: dict, tag: str, asset_prefix: str) -> tuple[str, str]
     )
     qualification = [asset for asset in assets if asset["name"] == "qualification.json"]
 
-    version_content = f"当前版本：[{tag}]({release['url']})"
-    lines = [f"- [Release 页面]({release['url']})"]
-    for asset in main_assets:
-        kind = "IPK" if asset["name"].endswith(".ipk") else "APK"
-        lines.append(f"- {kind}：[{asset['name']}]({asset['url']})")
-    for asset in checksums:
-        lines.append(f"- 校验：[{asset['name']}]({asset['url']})")
-    for asset in qualification:
-        lines.append(f"- 资格证据：[{asset['name']}]({asset['url']})")
+    if language == "en":
+        version_content = f"Current version: [{tag}]({release['url']})"
+        lines = [f"- [Release page]({release['url']})"]
+        for asset in main_assets:
+            kind = "IPK" if asset["name"].endswith(".ipk") else "APK"
+            lines.append(f"- {kind}: [{asset['name']}]({asset['url']})")
+        for asset in checksums:
+            lines.append(f"- Checksums: [{asset['name']}]({asset['url']})")
+        for asset in qualification:
+            lines.append(f"- Qualification: [{asset['name']}]({asset['url']})")
+    else:
+        version_content = f"当前版本：[{tag}]({release['url']})"
+        lines = [f"- [Release 页面]({release['url']})"]
+        for asset in main_assets:
+            kind = "IPK" if asset["name"].endswith(".ipk") else "APK"
+            lines.append(f"- {kind}：[{asset['name']}]({asset['url']})")
+        for asset in checksums:
+            lines.append(f"- 校验：[{asset['name']}]({asset['url']})")
+        for asset in qualification:
+            lines.append(f"- 资格证据：[{asset['name']}]({asset['url']})")
     return version_content, "\n".join(lines)
 
 
@@ -221,9 +234,15 @@ def replace_block(text: str, start: str, end: str, content: str, label: str) -> 
     return text[:start_index] + "\n" + content + "\n" + text[end_index:]
 
 
-def expected_readme(actual: str, version_content: str, download_content: str) -> str:
-    updated = replace_block(actual, VERSION_START, VERSION_END, version_content, "release-version")
-    updated = replace_block(updated, DOWNLOAD_START, DOWNLOAD_END, download_content, "release-download")
+def expected_readme(
+    actual: str, version_content: str, download_content: str, readme_name: str = "README"
+) -> str:
+    updated = replace_block(
+        actual, VERSION_START, VERSION_END, version_content, f"{readme_name}: release-version"
+    )
+    updated = replace_block(
+        updated, DOWNLOAD_START, DOWNLOAD_END, download_content, f"{readme_name}: release-download"
+    )
     return updated
 
 
@@ -242,7 +261,13 @@ def main() -> int:
     parser.add_argument("--repo", required=True, help="GitHub repository in owner/name form")
     parser.add_argument("--tag", required=True, help="Release tag to sync or verify")
     parser.add_argument("--release-json", required=True, type=Path, help="gh release view JSON file")
-    parser.add_argument("--readme", default=Path("README.md"), type=Path)
+    parser.add_argument(
+        "--readme",
+        action="append",
+        type=Path,
+        default=None,
+        help="README to sync/check (repeatable; defaults to README.md and README.en.md)",
+    )
     parser.add_argument("--package-makefile", required=True, help="Package Makefile path at the tag")
     parser.add_argument("--asset-prefix", required=True, help="Main package asset filename prefix")
     parser.add_argument("--git-root", default=Path("."), type=Path)
@@ -257,38 +282,52 @@ def main() -> int:
     mode.add_argument("--dry-run", action="store_true", help="Print the diff without writing")
     args = parser.parse_args()
 
+    readmes = args.readme or [Path("README.md"), Path("README.en.md")]
     try:
         source = resolve_source(args.git_root, args.tag, args.package_makefile)
         validate_tag(args.tag, args.tag_format, source["version"], source["release"])
         release = load_release(args.release_json, args.repo, args.tag)
-        version_content, download_content = render_blocks(release, args.tag, args.asset_prefix)
-        actual = args.readme.read_text(encoding="utf-8")
-        expected = expected_readme(actual, version_content, download_content)
+        results = []
+        for readme in readmes:
+            language = "en" if readme.name.endswith(".en.md") else "zh"
+            version_content, download_content = render_blocks(
+                release, args.tag, args.asset_prefix, language
+            )
+            actual = readme.read_text(encoding="utf-8")
+            expected = expected_readme(
+                actual, version_content, download_content, str(readme)
+            )
+            results.append((readme, actual, expected))
     except (OSError, SyncError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
-    if actual != expected:
-        print_diff(actual, expected, args.readme)
-    else:
-        print(f"README markers already match release {args.tag}")
+    for readme, actual, expected in results:
+        if actual != expected:
+            print_diff(actual, expected, readme)
+        else:
+            print(f"{readme} markers already match release {args.tag}")
 
     if args.check:
-        if actual != expected:
-            print(
-                f"FAIL: {args.readme} release markers do not match tag {args.tag} "
-                f"(VERSION={source['version']} PKG_RELEASE={source['release']})",
-                file=sys.stderr,
-            )
-            return 1
-        print(f"PASS: {args.readme} release markers match tag {args.tag}")
-        return 0
+        failed = False
+        for readme, actual, expected in results:
+            if actual != expected:
+                print(
+                    f"FAIL: {readme} release markers do not match tag {args.tag} "
+                    f"(VERSION={source['version']} PKG_RELEASE={source['release']})",
+                    file=sys.stderr,
+                )
+                failed = True
+            else:
+                print(f"PASS: {readme} release markers match tag {args.tag}")
+        return 1 if failed else 0
     if args.dry_run:
         print("dry run: no files written")
         return 0
-    if actual != expected:
-        args.readme.write_text(expected, encoding="utf-8")
-        print(f"updated {args.readme} for release {args.tag}")
+    for readme, actual, expected in results:
+        if actual != expected:
+            readme.write_text(expected, encoding="utf-8")
+            print(f"updated {readme} for release {args.tag}")
     return 0
 
 

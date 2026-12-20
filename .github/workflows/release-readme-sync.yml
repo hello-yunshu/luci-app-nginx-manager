@@ -4,7 +4,8 @@ name: Release README Sync (reusable)
 # repositories. Callers reference this file through the version tag
 # `release-readme-sync-v1` and keep only a thin trigger workflow.
 #
-# The script only rewrites the content between:
+# The script only rewrites the content between the markers in README.md
+# (Chinese) and README.en.md (English):
 #   <!-- release-version:start --> ... <!-- release-version:end -->
 #   <!-- release-download:start --> ... <!-- release-download:end -->
 # Missing markers or a tag/VERSION/PKG_RELEASE mismatch fail closed.
@@ -143,6 +144,7 @@ jobs:
             --tag "$TAG"
             --release-json "$RELEASE_JSON"
             --readme README.md
+            --readme README.en.md
             --package-makefile "$PACKAGE_MAKEFILE"
             --asset-prefix "$ASSET_PREFIX"
             --tag-format "$TAG_FORMAT"
