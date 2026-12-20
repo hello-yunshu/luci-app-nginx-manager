@@ -1,0 +1,668 @@
+name: Reusable Real LuCI UI Gate
+
+# Shared environment preparation and execution wrapper for the real LuCI UI
+# gate used by the LuCI plugin repositories. Callers keep only:
+#   - .github/workflows/real-luci-ui.yml (thin trigger + inputs)
+#   - tests/real-luci-ui-provision.sh
+#   - tests/real-luci-ui*.cjs assertion scripts
+# The suite map includes cfi, nginx, upnp and pm so a fourth repository can
+# switch to this workflow without changing the shared pipeline.
+
+on:
+  workflow_call:
+    inputs:
+      suite:
+        description: UI gate suite (cfi, nginx, upnp or pm)
+        required: true
+        type: string
+      mode:
+        description: 'smoke (PR gate) or full (nightly/dispatch/release candidate matrix)'
+        required: true
+        type: string
+      language:
+        description: 'auto, en, zh_cn or all'
+        required: false
+        type: string
+        default: auto
+      theme_set:
+        description: 'all or bootstrap-only'
+        required: false
+        type: string
+        default: all
+      pages:
+        description: CFI page subset override; empty keeps the default
+        required: false
+        type: string
+        default: ''
+      scope:
+        description: 'UPNP scope: full or wizard-flow'
+        required: false
+        type: string
+        default: full
+      benchmark_result_only:
+        description: PM-only benchmark result-state matrix switch
+        required: false
+        type: boolean
+        default: false
+      timeout_minutes:
+        description: Job timeout in minutes
+        required: false
+        type: number
+        default: 90
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      languages: ${{ steps.resolve.outputs.languages }}
+    steps:
+      - name: Resolve language matrix
+        id: resolve
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUITE: ${{ inputs.suite }}
+          MODE: ${{ inputs.mode }}
+          REQUESTED_LANGUAGE: ${{ inputs.language }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          case "$SUITE" in
+            cfi|nginx|upnp|pm) ;;
+            *) echo "Unsupported suite: $SUITE" >&2; exit 2 ;;
+          esac
+          case "$MODE" in
+            smoke|full) ;;
+            *) echo "Unsupported mode: $MODE" >&2; exit 2 ;;
+          esac
+          language="${REQUESTED_LANGUAGE:-auto}"
+          if [ "$MODE" = smoke ]; then
+            [ "$language" = all ] && language=en
+            if [ "$language" = auto ]; then
+              language=en
+              if [ -n "$PR_NUMBER" ]; then
+                changed="$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename' 2>/dev/null || true)"
+                # po/** or zh changes exercise the Simplified Chinese catalog.
+                if printf '%s\n' "$changed" | grep -Eqi '(^|/)po/|zh'; then
+                  language=zh_cn
+                fi
+              fi
+            fi
+            case "$language" in
+              en|zh_cn) ;;
+              *) echo "Unsupported smoke language: $language" >&2; exit 2 ;;
+            esac
+            languages="$(jq -cn --arg language "$language" '[$language]')"
+          else
+            case "$language" in
+              auto|all) languages='["en","zh_cn"]' ;;
+              en|zh_cn) languages="$(jq -cn --arg language "$language" '[$language]')" ;;
+              *) echo "Unsupported language: $language" >&2; exit 2 ;;
+            esac
+          fi
+          echo "languages=$languages" >> "$GITHUB_OUTPUT"
+          echo "Resolved suite=$SUITE mode=$MODE language=$language languages=$languages"
+
+  real-luci-ui:
+    name: real-luci-ui (${{ matrix.language }})
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout_minutes }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        language: ${{ fromJSON(needs.resolve.outputs.languages) }}
+    env:
+      SUITE: ${{ inputs.suite }}
+      MODE: ${{ inputs.mode }}
+      THEME_SET: ${{ inputs.theme_set }}
+      PAGES: ${{ inputs.pages }}
+      SCOPE: ${{ inputs.scope }}
+      BENCHMARK_RESULT_ONLY: ${{ inputs.benchmark_result_only }}
+    steps:
+      - name: Checkout the caller repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Configure suite environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          language='${{ matrix.language }}'
+          smoke=0
+          [ "$MODE" = smoke ] && smoke=1
+          case "$SUITE" in
+            cfi) container=cfip-ui-gate; port=18080 ;;
+            nginx) container=nginx-ui-gate; port=18080 ;;
+            upnp) container=upnp-ui-gate; port=18083 ;;
+            pm) container=pm-ui-gate; port=18080 ;;
+          esac
+          {
+            echo "UI_CONTAINER=$container"
+            echo "UI_PORT=$port"
+            echo "UI_SMOKE_ONLY=$smoke"
+            echo "UI_LANG=$language"
+            echo "CFIP_UI_LANG=$language"
+            echo "CFIP_UI_CONTAINER=$container"
+            echo "NGINX_UI_LANG=$language"
+            echo "NGINX_UI_CONTAINER=$container"
+            echo "UPNP_UI_LANG=$language"
+            echo "UPNP_UI_CONTAINER=$container"
+            echo "PM_UI_LANG=$language"
+            echo "PM_UI_CONTAINER=$container"
+          } >> "$GITHUB_ENV"
+
+      - name: Generate a disposable UI credential
+        shell: bash
+        run: |
+          set -euo pipefail
+          password="$(openssl rand -hex 24)"
+          printf '::add-mask::%s\n' "$password"
+          {
+            echo "CFIP_UI_PASSWORD=$password"
+            echo "NGINX_UI_PASSWORD=$password"
+            echo "UPNP_UI_PASSWORD=$password"
+            echo "PM_UI_PASSWORD=$password"
+          } >> "$GITHUB_ENV"
+
+      - name: Start the unified OpenWrt rootfs container
+        shell: bash
+        run: |
+          set -euo pipefail
+          image='openwrt/rootfs:x86_64-24.10.8'
+          pulled=0
+          for attempt in 1 2 3; do
+            echo "docker pull attempt $attempt"
+            if timeout --kill-after=10s 180s docker pull "$image"; then
+              pulled=1
+              break
+            fi
+            sleep 5
+          done
+          test "$pulled" = 1
+          if [ "$SUITE" = upnp ]; then
+            # Keep the NET_ADMIN container in its own network namespace so
+            # OpenWrt netifd/firewall cannot mutate the runner's host network.
+            timeout --kill-after=2s 15s docker network rm upnp-ui-gate-net >/dev/null 2>&1 || true
+            timeout --kill-after=2s 30s docker network create --driver bridge --subnet 10.213.213.0/24 upnp-ui-gate-net
+            upnp_cfg="$RUNNER_TEMP/upnp-ui-config"
+            mkdir -p "$upnp_cfg"
+            cat > "$upnp_cfg/network" <<'EOF_NET'
+          config interface 'loopback'
+              option device 'lo'
+              option proto 'static'
+              option ipaddr '127.0.0.1'
+              option netmask '255.0.0.0'
+
+          config interface 'lan'
+              option device 'eth0'
+              option proto 'static'
+              option ipaddr '10.213.213.2'
+              option netmask '255.255.255.0'
+              option gateway '10.213.213.1'
+          EOF_NET
+            cat > "$upnp_cfg/firewall" <<'EOF_FW'
+          config defaults
+              option input 'ACCEPT'
+              option output 'ACCEPT'
+              option forward 'ACCEPT'
+              option syn_flood '0'
+          EOF_FW
+          fi
+          started=0
+          for attempt in 1 2 3; do
+            timeout --kill-after=2s 15s docker rm -f "$UI_CONTAINER" >/dev/null 2>&1 || true
+            if [ "$SUITE" = pm ]; then
+              if timeout --kill-after=5s 60s docker run -d --name "$UI_CONTAINER" \
+                --publish 127.0.0.1:18080:18080 --cap-add=NET_ADMIN "$image" /sbin/init; then
+                started=1
+                break
+              fi
+            elif [ "$SUITE" = upnp ]; then
+              if timeout --kill-after=5s 60s docker run -d --name "$UI_CONTAINER" \
+                --network upnp-ui-gate-net --ip 10.213.213.2 \
+                -p "127.0.0.1:${UI_PORT}:${UI_PORT}" --cap-add=NET_ADMIN \
+                -v "$upnp_cfg/network:/etc/config/network:ro" \
+                -v "$upnp_cfg/firewall:/etc/config/firewall:ro" \
+                "$image" /sbin/init; then
+                started=1
+                break
+              fi
+            else
+              if timeout --kill-after=5s 60s docker run -d --name "$UI_CONTAINER" \
+                --network host "$image" /sbin/init; then
+                started=1
+                break
+              fi
+            fi
+            sleep 5
+          done
+          test "$started" = 1
+          ready=0
+          if [ "$SUITE" = upnp ]; then
+            for _ in $(seq 1 30); do
+              if timeout --kill-after=2s 5s docker exec "$UI_CONTAINER" true 2>/dev/null; then
+                break
+              fi
+              sleep 2
+            done
+            sleep 8
+            for _ in $(seq 1 30); do
+              if timeout --kill-after=2s 5s docker exec "$UI_CONTAINER" sh -c 'ip -4 addr show eth0 2>/dev/null | grep -q "10.213.213.2"' 2>/dev/null; then
+                ready=1
+                break
+              fi
+              sleep 2
+            done
+            if [ "$ready" != 1 ]; then
+              echo 'Environment drift: UPNP container lost its pinned eth0 address' >&2
+              timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" ip addr || true
+              timeout --kill-after=2s 10s docker logs "$UI_CONTAINER" || true
+              exit 1
+            fi
+          elif [ "$SUITE" = pm ]; then
+            for _ in $(seq 1 30); do
+              if timeout --kill-after=2s 5s docker exec "$UI_CONTAINER" true 2>/dev/null \
+                && timeout --kill-after=2s 5s docker exec "$UI_CONTAINER" ip link show br-lan >/dev/null 2>&1; then
+                network_info="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{.Gateway}} {{.IPPrefixLen}}{{end}}' "$UI_CONTAINER")"
+                read -r container_ip gateway prefix_len <<< "$network_info"
+                if [ -n "$container_ip" ] && [ -n "$gateway" ] && [ -n "$prefix_len" ]; then
+                  timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" ip address replace "$container_ip/$prefix_len" dev br-lan
+                  timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" ip route replace default via "$gateway" dev br-lan
+                  ready=1
+                  break
+                fi
+              fi
+              sleep 2
+            done
+          elif [ "$SUITE" = nginx ]; then
+            for _ in $(seq 1 60); do
+              if timeout --kill-after=2s 5s docker exec "$UI_CONTAINER" sh -c 'ubus list >/dev/null 2>&1'; then
+                ready=1
+                break
+              fi
+              sleep 1
+            done
+          else
+            for _ in $(seq 1 30); do
+              if timeout --kill-after=2s 5s docker exec "$UI_CONTAINER" true 2>/dev/null; then
+                ready=1
+                break
+              fi
+              sleep 2
+            done
+          fi
+          if [ "$ready" != 1 ]; then
+            echo 'Environment drift: OpenWrt container did not become ready' >&2
+            timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" sh -c 'ps w 2>&1 || true; ls -l /var/run/ubus* /var/run/ubus/ 2>&1 || true; logread 2>&1 | tail -50 || true' || true
+            timeout --kill-after=2s 10s docker logs "$UI_CONTAINER" || true
+            exit 1
+          fi
+          if [ "$SUITE" = nginx ]; then
+            timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" ubus list | head -20 || true
+          fi
+          # OpenWrt rootfs may ship a resolv.conf symlink without a running
+          # netifd at this point; seed the runner's nameservers so opkg does
+          # not stall on DNS inside the disposable container.
+          resolv_src=/etc/resolv.conf
+          if [ -s /run/systemd/resolve/resolv.conf ]; then
+            resolv_src=/run/systemd/resolve/resolv.conf
+          fi
+          timeout --kill-after=2s 10s docker exec -i "$UI_CONTAINER" sh -c 'cat > /tmp/host-resolv.conf' < "$resolv_src"
+          timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" sh -c 'mkdir -p /tmp/resolv.conf.d; cat /tmp/host-resolv.conf > /etc/resolv.conf; cat /etc/resolv.conf'
+
+      - name: Install OpenWrt packages with bounded retries
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$SUITE" in
+            cfi)
+              packages='bash jq curl tar jsonfilter usign uhttpd uhttpd-mod-ubus rpcd luci luci-base luci-theme-bootstrap ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci ucode-mod-rtnl ucode-mod-uloop ucode-mod-socket ucode-mod-log'
+              ;;
+            nginx)
+              packages='bash jq curl rpcd nginx-ssl rpcd-mod-file openssl-util diffutils flock'
+              ;;
+            upnp)
+              packages='bash jq curl tar jsonfilter usign uhttpd uhttpd-mod-ubus rpcd luci luci-base luci-theme-bootstrap luci-i18n-base-zh-cn ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci ucode-mod-rtnl ucode-mod-uloop ucode-mod-socket ucode-mod-log miniupnpc nftables coreutils-timeout flock openssl-util'
+              ;;
+            pm)
+              packages='bash jq curl jsonfilter usign luci luci-base luci-theme-bootstrap luci-i18n-base-zh-cn luci-mod-admin-full luci-mod-network luci-mod-status luci-mod-system uhttpd uhttpd-mod-ubus rpcd ucode ucode-mod-fs ucode-mod-ubus ucode-mod-uci ucode-mod-rtnl ucode-mod-uloop ucode-mod-socket ucode-mod-log coreutils-timeout openssl-util'
+              ;;
+          esac
+          start_opkg_task() {
+            local task="$1"
+            timeout --kill-after=2s 15s docker exec -d "$UI_CONTAINER" sh -c "
+              rm -f /tmp/ui-opkg.status
+              ( $task; echo \$? > /tmp/ui-opkg.status ) > /tmp/ui-opkg.log 2>&1 </dev/null &
+            "
+          }
+          wait_opkg_task() {
+            local seconds="$1" deadline=$((SECONDS + $1)) status
+            while (( SECONDS < deadline )); do
+              status="$(timeout --kill-after=2s 5s docker exec "$UI_CONTAINER" cat /tmp/ui-opkg.status 2>/dev/null | tr -d '\r\n' || true)"
+              if [[ "$status" =~ ^[0-9]+$ ]]; then
+                timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" cat /tmp/ui-opkg.log || true
+                return "$status"
+              fi
+              sleep 5
+            done
+            echo "OpenWrt opkg task exceeded ${seconds}s limit" >&2
+            timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" cat /tmp/ui-opkg.log || true
+            return 124
+          }
+          retry_opkg() {
+            local label="$1" seconds="$2" task="$3" attempt
+            for attempt in 1 2 3; do
+              echo "OpenWrt opkg $label attempt $attempt"
+              if timeout --kill-after=2s 15s docker exec -d "$UI_CONTAINER" sh -c 'killall opkg 2>/dev/null || true'; then
+                sleep 1
+              fi
+              if start_opkg_task "$task" && wait_opkg_task "$seconds"; then
+                return 0
+              fi
+              timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" sh -c 'killall opkg 2>/dev/null || true' || true
+              sleep 5
+            done
+            echo "OpenWrt opkg $label failed after three bounded attempts" >&2
+            return 1
+          }
+          retry_opkg update 180 'opkg update'
+          retry_opkg install 360 "opkg install $packages"
+          case "$SUITE" in
+            cfi)
+              timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c '
+                for command in bash jq curl ucode ubus; do command -v "$command" >/dev/null; done
+                opkg list-installed luci-base ucode-mod-ubus luci-theme-bootstrap
+              '
+              installed="$(timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c "opkg list-installed luci-base | awk '{print \$3}'")"
+              upgradable="$(timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c "opkg list-upgradable 2>/dev/null | awk '\$1==\"luci-base\"{print \$1}' || true")"
+              echo "luci-base installed=$installed pending_upgrade=${upgradable:-none}"
+              test -n "$installed"
+              test -z "$upgradable"
+              ;;
+            nginx)
+              timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c '
+                for command in bash jq curl nginx; do command -v "$command" >/dev/null; done
+                luci_base="$(opkg list-installed | sed -n "s/^luci-base - //p" | head -n1)"
+                luci_theme="$(opkg list-installed | sed -n "s/^luci-theme-bootstrap - //p" | head -n1)"
+                uhttpd_ver="$(opkg list-installed | sed -n "s/^uhttpd - //p" | head -n1)"
+                echo "Pinned UI environment: luci-base=$luci_base luci-theme-bootstrap=$luci_theme uhttpd=$uhttpd_ver"
+                [ "$luci_base" = "26.205.85413~cac97ed" ] || { echo "Environment drift: unexpected luci-base $luci_base" >&2; exit 1; }
+                [ "$luci_theme" = "26.205.85413~cac97ed" ] || { echo "Environment drift: unexpected luci-theme-bootstrap $luci_theme" >&2; exit 1; }
+                [ "$uhttpd_ver" = "2025.07.06~7e64e8ba-r5" ] || { echo "Environment drift: unexpected uhttpd $uhttpd_ver" >&2; exit 1; }
+              '
+              ;;
+            upnp)
+              timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c 'for command in bash jq curl ubus uci openssl upnpc nft flock timeout; do command -v "$command" >/dev/null; done'
+              ;;
+            pm)
+              timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c 'for command in bash jq curl ucode ubus openssl; do command -v "$command" >/dev/null; done'
+              ;;
+          esac
+
+      - name: Checkout PM canonical Runtime manager
+        if: ${{ inputs.suite == 'pm' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          package_commit=$(jq -r '.openwrtPackage.commit' contracts/rill-runtime.json)
+          [[ "$package_commit" =~ ^[0-9a-f]{40}$ ]]
+          git init -q "$RUNNER_TEMP/rill-openwrt-packages"
+          git -C "$RUNNER_TEMP/rill-openwrt-packages" remote add origin https://github.com/hello-yunshu/rill-openwrt-packages.git
+          git -C "$RUNNER_TEMP/rill-openwrt-packages" fetch --depth=1 origin "$package_commit"
+          git -C "$RUNNER_TEMP/rill-openwrt-packages" checkout --detach -q FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/rill-openwrt-packages" rev-parse HEAD)" = "$package_commit"
+          test -f "$RUNNER_TEMP/rill-openwrt-packages/package/rill-runtime-manager/Makefile"
+          echo "PM_RILL_MANAGER_DIR=$RUNNER_TEMP/rill-openwrt-packages/package/rill-runtime-manager" >> "$GITHUB_ENV"
+
+      - name: Compile the selected LuCI catalog
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$UI_LANG" != zh_cn ]; then
+            echo "Language $UI_LANG uses LuCI msgid strings; skipping po2lmo"
+            exit 0
+          fi
+          case "$SUITE" in
+            cfi)
+              po_file='package/luci-app-cloudflare-ip/po/zh_Hans/cloudflare-ip.po'
+              lmo_name='cloudflare-ip.zh-cn.lmo'
+              env_name='CFIP_UI_LMO'
+              ;;
+            nginx)
+              po_file='po/zh_Hans/nginx-manager.po'
+              lmo_name='nginx-manager.zh-cn.lmo'
+              env_name='NGINX_UI_LMO'
+              ;;
+            upnp)
+              po_file='package/luci-app-upnp-nat-relay/po/zh_Hans/upnp-nat-relay.po'
+              lmo_name='upnp-nat-relay.zh-cn.lmo'
+              env_name='UPNP_UI_LMO'
+              ;;
+            pm)
+              po_file='package/luci-app-performance-manager/po/zh_Hans/performance-manager.po'
+              lmo_name='performance-manager.zh-cn.lmo'
+              env_name='PM_UI_LMO'
+              ;;
+          esac
+          source_dir="$RUNNER_TEMP/luci-po2lmo"
+          mkdir -p "$source_dir"
+          downloaded=0
+          for attempt in 1 2 3; do
+            if curl -fL --retry 5 --retry-delay 5 --retry-all-errors \
+              -o "$RUNNER_TEMP/luci-openwrt-24.10.tar.gz" \
+              https://codeload.github.com/openwrt/luci/tar.gz/aa4865e8e6472d6ba68e541688065fc2235bbd83; then
+              downloaded=1
+              break
+            fi
+            sleep 5
+          done
+          test "$downloaded" = 1
+          tar -xzf "$RUNNER_TEMP/luci-openwrt-24.10.tar.gz" -C "$source_dir" --strip-components=1
+          make -C "$source_dir/modules/luci-base/src" po2lmo
+          lmo="$RUNNER_TEMP/$lmo_name"
+          "$source_dir/modules/luci-base/src/po2lmo" "$GITHUB_WORKSPACE/$po_file" "$lmo"
+          test -s "$lmo"
+          echo "$env_name=$lmo" >> "$GITHUB_ENV"
+          if [ "$SUITE" = cfi ]; then
+            echo 'CFIP_UI_LMO_LANG=zh-cn' >> "$GITHUB_ENV"
+          fi
+
+      - name: Install Playwright and its pinned Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          retry_bounded() {
+            local attempts="$1" seconds="$2" attempt=1
+            shift 2
+            while (( attempt <= attempts )); do
+              echo "Attempt $attempt/$attempts: $*"
+              if timeout --foreground --signal=TERM --kill-after=10s "${seconds}s" "$@"; then
+                return 0
+              fi
+              if (( attempt < attempts )); then sleep 5; fi
+              attempt=$((attempt + 1))
+            done
+            echo "Command failed after $attempts bounded attempts: $*" >&2
+            return 1
+          }
+          retry_bounded 3 300 sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=60 -o Acquire::https::Timeout=60 update
+          retry_bounded 3 600 sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=60 -o Acquire::https::Timeout=60 install -y fontconfig fonts-noto-cjk
+          fc-list :lang=zh family | grep -qi 'Noto Sans CJK'
+          retry_bounded 3 300 npm install --prefix "$RUNNER_TEMP/ui" --no-audit --no-fund \
+            --fetch-retries 5 --fetch-retry-mintimeout 2000 --fetch-retry-maxtimeout 10000 playwright@1.66.0
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/pw-browsers"
+          retry_bounded 3 600 "$RUNNER_TEMP/ui/node_modules/.bin/playwright" install chromium
+          {
+            echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/pw-browsers"
+            echo "NODE_PATH=$RUNNER_TEMP/ui/node_modules"
+          } >> "$GITHUB_ENV"
+          find "$RUNNER_TEMP/pw-browsers" -maxdepth 1 -mindepth 1 -printf '%f\n'
+
+      - name: Install checksum-pinned Aurora theme
+        if: ${{ inputs.theme_set != 'bootstrap-only' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          downloaded=0
+          for attempt in 1 2 3; do
+            if curl -fL --retry 5 --retry-delay 5 --retry-all-errors \
+              -o "$RUNNER_TEMP/luci-theme-aurora.ipk" \
+              https://github.com/eamonxg/luci-theme-aurora/releases/download/v1.4.0/luci-theme-aurora_1.4.0-r20260920_all.ipk; then
+              downloaded=1
+              break
+            fi
+            sleep 5
+          done
+          test "$downloaded" = 1
+          echo "5b3f2d669ef82e575498d1b99c4b9b498088540eeff7db989f214b63d3ef8a8e  $RUNNER_TEMP/luci-theme-aurora.ipk" | sha256sum -c -
+          timeout --kill-after=2s 10s docker cp "$RUNNER_TEMP/luci-theme-aurora.ipk" "$UI_CONTAINER:/tmp/luci-theme-aurora.ipk"
+          installed=0
+          for attempt in 1 2 3; do
+            if timeout --foreground --kill-after=10s 180s docker exec "$UI_CONTAINER" opkg install /tmp/luci-theme-aurora.ipk; then
+              installed=1
+              break
+            fi
+            sleep 5
+          done
+          test "$installed" = 1
+
+      - name: Provision the working tree into real LuCI
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$SUITE" = pm ]; then
+            timeout --kill-after=10s 300s bash tests/real-luci-ui-provision.sh "$UI_CONTAINER" "$UI_PORT" "$PM_RILL_MANAGER_DIR"
+          else
+            timeout --kill-after=10s 300s bash tests/real-luci-ui-provision.sh "$UI_CONTAINER" "$UI_PORT"
+          fi
+
+      - name: Run CFI interaction assertions
+        if: ${{ inputs.suite == 'cfi' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tests/real-luci-ui.cjs --evidence "$GITHUB_WORKSPACE/real-luci-ui-evidence"
+
+      - name: Run CFI visual matrix
+        if: ${{ inputs.suite == 'cfi' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pages=''
+          if [ "$UI_SMOKE_ONLY" != 1 ]; then
+            pages="$PAGES"
+          fi
+          CFIP_VISUAL_OUT="$GITHUB_WORKSPACE/real-luci-ui-evidence/visual/$UI_LANG" \
+          CFIP_VISUAL_PAGES="$pages" \
+          LUCI_UI_THEME_SET="$THEME_SET" \
+          CFIP_UI_SMOKE_ONLY="$UI_SMOKE_ONLY" \
+            node tests/real-luci-ui-visual.cjs
+
+      - name: Run NGINX visual matrix
+        if: ${{ inputs.suite == 'nginx' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          NGINX_VISUAL_OUT="$GITHUB_WORKSPACE/real-luci-ui-evidence/visual/$UI_LANG" \
+          LUCI_UI_THEME_SET="$THEME_SET" \
+          NGINX_UI_SMOKE_ONLY="$UI_SMOKE_ONLY" \
+            node tests/real-luci-ui-visual.cjs
+
+      - name: Run UPNP visual matrix
+        if: ${{ inputs.suite == 'upnp' && inputs.scope != 'wizard-flow' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          UPNP_VISUAL_OUT="$GITHUB_WORKSPACE/real-luci-ui-evidence/visual/$UI_LANG" \
+          LUCI_UI_THEME_SET="$THEME_SET" \
+          UPNP_UI_SMOKE_ONLY="$UI_SMOKE_ONLY" \
+            node tests/real-luci-ui-visual.cjs
+
+      - name: Run UPNP wizard mode matrix
+        if: ${{ inputs.suite == 'upnp' && inputs.scope != 'wizard-flow' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          UPNP_VISUAL_OUT="$GITHUB_WORKSPACE/real-luci-ui-evidence/visual/$UI_LANG" \
+          LUCI_UI_THEME_SET="$THEME_SET" \
+          UPNP_UI_SMOKE_ONLY="$UI_SMOKE_ONLY" \
+            node tests/real-luci-ui-wizard-mode.cjs
+
+      - name: Run UPNP wizard flow and safe save
+        if: ${{ inputs.suite == 'upnp' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          UPNP_VISUAL_OUT="$GITHUB_WORKSPACE/real-luci-ui-evidence/visual/$UI_LANG" \
+          LUCI_UI_THEME_SET="$THEME_SET" \
+          UPNP_UI_SMOKE_ONLY="$UI_SMOKE_ONLY" \
+            node tests/real-luci-ui-wizard-flow.cjs
+
+      - name: Run PM visual matrix
+        if: ${{ inputs.suite == 'pm' && !inputs.benchmark_result_only }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          PM_VISUAL_OUT="$GITHUB_WORKSPACE/real-luci-ui-evidence/visual/$UI_LANG" \
+          LUCI_UI_THEME_SET="$THEME_SET" \
+          PM_UI_SMOKE_ONLY="$UI_SMOKE_ONLY" \
+            node tests/real-luci-ui-visual.cjs
+
+      - name: Run PM overview breakpoint matrix
+        if: ${{ inputs.suite == 'pm' && !inputs.benchmark_result_only }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          PM_BREAKPOINT_OUT="$GITHUB_WORKSPACE/real-luci-ui-evidence/overview-breakpoint/$UI_LANG" \
+          LUCI_UI_THEME_SET="$THEME_SET" \
+          PM_UI_SMOKE_ONLY="$UI_SMOKE_ONLY" \
+            node tests/real-luci-ui-overview-breakpoint.cjs
+
+      - name: Run PM benchmark result matrix
+        if: ${{ inputs.suite == 'pm' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          PM_BENCHMARK_RESULT_OUT="$GITHUB_WORKSPACE/real-luci-ui-evidence/benchmark-result/$UI_LANG" \
+          LUCI_UI_THEME_SET="$THEME_SET" \
+          PM_UI_SMOKE_ONLY="$UI_SMOKE_ONLY" \
+            node tests/real-luci-ui-benchmark-result.cjs
+
+      - name: Diagnose UI environment drift
+        if: failure()
+        shell: bash
+        run: |
+          echo 'UI_MATRIX_STATUS=NOT_VERIFIED'
+          echo '=== installed UI packages ==='
+          timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c 'opkg list-installed | grep -E "^(luci-base|luci-theme-bootstrap|luci-theme-aurora|uhttpd|uhttpd-mod-ubus|rpcd|rpcd-mod-file|ubus|ubusd) " || true' || true
+          echo '=== ubus / rpcd state ==='
+          timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c 'ls -l /var/run/ubus* /var/run/ubus/ 2>&1 || true; ubus call system board 2>&1 || true; ubus list 2>&1 || true; ps w 2>&1 || true' || true
+          echo '=== uhttpd config ==='
+          timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c 'cat /etc/config/uhttpd 2>&1 || true' || true
+          echo '=== container log ==='
+          timeout --kill-after=2s 30s docker exec "$UI_CONTAINER" sh -c 'logread 2>&1 | tail -100 || true' || true
+          timeout --kill-after=2s 10s docker logs "$UI_CONTAINER" || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: real-luci-ui-evidence-${{ inputs.suite }}-${{ matrix.language }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: real-luci-ui-evidence/
+          if-no-files-found: warn
+
+      - name: Remove disposable OpenWrt container
+        if: always()
+        shell: bash
+        run: |
+          timeout --kill-after=2s 15s docker rm -f "${UI_CONTAINER:-luci-ui-gate}" || true
+          if [ "$SUITE" = upnp ]; then
+            timeout --kill-after=2s 15s docker network rm upnp-ui-gate-net >/dev/null 2>&1 || true
+          fi

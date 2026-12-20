@@ -40,15 +40,16 @@ if (!['all', 'bootstrap-only'].includes(themeSet)) throw new Error('Unsupported 
 const themeCandidates = themeSet === 'bootstrap-only' ? themes.filter(theme => !theme.id.startsWith('aurora-')) : themes;
 if (themeCandidates.length !== (themeSet === 'all' ? 6 : 4)) throw new Error('Unexpected theme count for LUCI_UI_THEME_SET=' + themeSet);
 const smokeOnly = process.env.NGINX_UI_SMOKE_ONLY === '1';
-if (smokeOnly && process.env.GITHUB_ACTIONS === 'true') throw new Error('Smoke-only mode is prohibited in GitHub Actions');
+const smokeRoutePaths = ['overview', 'sites', 'sites/edit', 'files', 'logs'];
+const selectedRoutes = smokeOnly ? routes.filter(route => smokeRoutePaths.includes(route.path)) : routes;
 const smokeThemeId = themeSet === 'bootstrap-only' ? 'bootstrap-default-light' : 'aurora-light';
 const selectedThemes = smokeOnly ? themeCandidates.filter(theme => theme.id === smokeThemeId) : themeCandidates;
 const selectedWidths = smokeOnly ? [320, 1280] : widths;
-const selectedShortViewports = smokeOnly ? shortViewports : shortViewports;
+const selectedShortViewports = smokeOnly ? [] : shortViewports;
 const report = {
 	schemaVersion: 1, sha: process.env.GITHUB_SHA || 'unknown',
 	environment: 'OpenWrt 24.10.8 rootfs with LuCI, uhttpd, rpcd, nginx and Chromium',
-	language, mode: smokeOnly ? 'local-smoke-only' : 'full-matrix', routes: routes.map(r => r.path),
+	language, mode: smokeOnly ? 'pr-smoke' : 'full-matrix', routes: selectedRoutes.map(r => r.path),
 	widths: selectedWidths, shortViewports: selectedShortViewports,
 	themeSet, themes: selectedThemes.map(theme => theme.id),
 	playwrightVersion: JSON.parse(fs.readFileSync(path.join(path.dirname(require.resolve('playwright')), 'package.json'), 'utf8')).version,
@@ -57,10 +58,10 @@ const report = {
 	notCovered: ['manual visual review', 'business interactions and confirmed mutation flows', 'valid certificate/ACME success and full backup-restore lifecycle', 'installed router behavior'], matrixStatus: 'PENDING', rows: [], scenarios: [], errors: []
 };
 fs.mkdirSync(output, { recursive: true });
-const expectedRows = selectedThemes.length * ((selectedWidths.length + selectedShortViewports.length) * routes.length + 1);
+const expectedRows = selectedThemes.length * ((selectedWidths.length + selectedShortViewports.length) * selectedRoutes.length + 1);
 if (!smokeOnly && expectedRows !== (themeSet === 'all' ? 1734 : 1156))
 	throw new Error('Unexpected full matrix row count for LUCI_UI_THEME_SET=' + themeSet + ': ' + expectedRows);
-report.rowsPerTheme = (selectedWidths.length + selectedShortViewports.length) * routes.length + 1;
+report.rowsPerTheme = (selectedWidths.length + selectedShortViewports.length) * selectedRoutes.length + 1;
 report.expectedRows = expectedRows;
 
 function shell(command) {
@@ -76,7 +77,7 @@ async function smoke(page) {
 	page.on('pageerror', onPageError);
 	page.on('console', onConsole);
 	try {
-		for (const route of routes) {
+		for (const route of selectedRoutes) {
 			smokeErrors.length = 0;
 			const url = base + '/cgi-bin/luci/admin/services/nginx-manager/' + route.path;
 			let waitError = null;
@@ -154,7 +155,7 @@ async function smoke(page) {
 		page.off('pageerror', onPageError);
 		page.off('console', onConsole);
 	}
-	const drifted = failures.length === routes.length && ubusUnreachable;
+	const drifted = failures.length === selectedRoutes.length && ubusUnreachable;
 	if (failures.length) {
 		report.errors.push({ smoke: true, environmentDrift: drifted, failures: failures });
 		if (drifted) {
@@ -570,8 +571,8 @@ async function editExistingSiteListenAddrScenario(browser) {
 					environmentDrift = true;
 					break;
 				}
-				for (const width of selectedWidths) for (const route of routes) await capture(page, theme, route, width, 900, route.label);
-				for (const viewport of selectedShortViewports) for (const route of routes) await capture(page, theme, route, viewport.width, viewport.height, route.label);
+				for (const width of selectedWidths) for (const route of selectedRoutes) await capture(page, theme, route, width, 900, route.label);
+				for (const viewport of selectedShortViewports) for (const route of selectedRoutes) await capture(page, theme, route, viewport.width, viewport.height, route.label);
 				await capture(page, theme, null, 1280, 900, 'root-alias', false);
 			} finally { await context.close(); }
 			if (environmentDrift) break;
