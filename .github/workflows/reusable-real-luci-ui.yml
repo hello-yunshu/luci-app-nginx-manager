@@ -311,7 +311,11 @@ jobs:
           # OpenWrt rootfs may ship a resolv.conf symlink without a running
           # netifd at this point; seed the runner's nameservers so opkg does
           # not stall on DNS inside the disposable container.
-          timeout --kill-after=2s 10s docker exec -i "$UI_CONTAINER" sh -c 'cat > /tmp/host-resolv.conf' < /etc/resolv.conf
+          resolv_src=/etc/resolv.conf
+          if [ -s /run/systemd/resolve/resolv.conf ]; then
+            resolv_src=/run/systemd/resolve/resolv.conf
+          fi
+          timeout --kill-after=2s 10s docker exec -i "$UI_CONTAINER" sh -c 'cat > /tmp/host-resolv.conf' < "$resolv_src"
           timeout --kill-after=2s 10s docker exec "$UI_CONTAINER" sh -c 'mkdir -p /tmp/resolv.conf.d; cat /tmp/host-resolv.conf > /etc/resolv.conf; cat /etc/resolv.conf'
 
       - name: Install OpenWrt packages with bounded retries
