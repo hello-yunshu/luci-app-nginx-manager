@@ -39,7 +39,7 @@ permissions:
 
 jobs:
   sync:
-    uses: hello-yunshu/luci-app-nginx-manager/.github/workflows/release-readme-sync.yml@release-readme-sync-v2
+    uses: hello-yunshu/luci-app-nginx-manager/.github/workflows/release-readme-sync.yml@release-readme-sync-v3
     with:
       mode: ${{ github.event_name == 'pull_request' && 'check' || (inputs.mode || 'sync') }}
       tag: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag || '' }}
