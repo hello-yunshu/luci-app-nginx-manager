@@ -57,7 +57,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  real-luci-ui:
+  ui_gate:
     if: ${{ github.event.action != 'labeled' || github.event.label.name == 'ui-full-matrix' }}
     uses: hello-yunshu/luci-app-nginx-manager/.github/workflows/reusable-real-luci-ui.yml@real-luci-ui-gate-v1
     with:
@@ -66,3 +66,12 @@ jobs:
       language: ${{ (github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ui-full-matrix')) && 'auto' || inputs.language || 'all' }}
       theme_set: ${{ inputs.theme_set || 'all' }}
       timeout_minutes: 90
+
+  real-luci-ui:
+    name: real-luci-ui
+    needs: ui_gate
+    if: ${{ always() && (github.event.action != 'labeled' || github.event.label.name == 'ui-full-matrix') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify shared UI gate result
+        run: test "${{ needs.ui_gate.result }}" = "success"
