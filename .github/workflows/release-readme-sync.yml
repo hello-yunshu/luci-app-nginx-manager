@@ -1,0 +1,188 @@
+name: Release README Sync (reusable)
+
+# Shared release README marker sync/check used by the OpenWrt package
+# repositories. Callers reference this file through the version tag
+# `release-readme-sync-v1` and keep only a thin trigger workflow.
+#
+# The script only rewrites the content between:
+#   <!-- release-version:start --> ... <!-- release-version:end -->
+#   <!-- release-download:start --> ... <!-- release-download:end -->
+# Missing markers or a tag/VERSION/PKG_RELEASE mismatch fail closed.
+
+on:
+  workflow_call:
+    inputs:
+      mode:
+        description: 'sync updates README markers; check validates them without writing'
+        required: false
+        type: string
+        default: sync
+      tag:
+        description: 'Release tag to use; empty resolves the latest published release'
+        required: false
+        type: string
+        default: ''
+      dry_run:
+        description: 'Print the README diff without committing or pushing'
+        required: false
+        type: boolean
+        default: false
+      target_ref:
+        description: 'Branch or ref updated in sync mode; empty uses the event default'
+        required: false
+        type: string
+        default: ''
+      package_makefile:
+        description: 'Package Makefile path that carries PKG_NAME/PKG_RELEASE'
+        required: true
+        type: string
+      asset_prefix:
+        description: 'Filename prefix of the main package release assets'
+        required: true
+        type: string
+      tag_format:
+        description: 'Expected release tag format (version-release, version-r-release or version)'
+        required: false
+        type: string
+        default: auto
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-readme-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve mode and target ref
+        id: resolve
+        shell: bash
+        env:
+          MODE: ${{ inputs.mode }}
+          INPUT_TARGET_REF: ${{ inputs.target_ref }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          case "$MODE" in
+            sync|check) ;;
+            *) echo "unsupported mode: $MODE (expected sync or check)" >&2; exit 2 ;;
+          esac
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            if [ "$MODE" != "check" ]; then
+              echo "pull_request events must use mode=check" >&2
+              exit 2
+            fi
+            target_ref="$SHA"
+          elif [ "$EVENT_NAME" = "release" ]; then
+            target_ref="${INPUT_TARGET_REF:-${DEFAULT_BRANCH}}"
+          else
+            target_ref="${INPUT_TARGET_REF:-${REF_NAME}}"
+          fi
+          {
+            echo "mode=$MODE"
+            echo "target_ref=$target_ref"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Checkout caller repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.resolve.outputs.target_ref }}
+          fetch-depth: 0
+
+      - name: Checkout shared release-readme-sync tooling
+        uses: actions/checkout@v5
+        with:
+          repository: hello-yunshu/luci-app-nginx-manager
+          ref: release-readme-sync-v1
+          path: .release-readme-sync
+          persist-credentials: false
+
+      - name: Resolve release metadata
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag="$INPUT_TAG"
+          if [ -z "$tag" ]; then
+            tag="$(gh release view --repo "$REPO" --json tagName --jq .tagName)"
+          fi
+          test -n "$tag"
+          mkdir -p "$RUNNER_TEMP/release-readme-sync"
+          gh release view "$tag" --repo "$REPO" --json tagName,url,assets \
+            > "$RUNNER_TEMP/release-readme-sync/release.json"
+          git fetch --force --tags origin
+          {
+            echo "tag=$tag"
+            echo "release_json=$RUNNER_TEMP/release-readme-sync/release.json"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Validate or update README markers
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ steps.resolve.outputs.mode }}
+          TARGET_REF: ${{ steps.resolve.outputs.target_ref }}
+          TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_JSON: ${{ steps.release.outputs.release_json }}
+          REPO: ${{ github.repository }}
+          PACKAGE_MAKEFILE: ${{ inputs.package_makefile }}
+          ASSET_PREFIX: ${{ inputs.asset_prefix }}
+          TAG_FORMAT: ${{ inputs.tag_format }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          args=(
+            --repo "$REPO"
+            --tag "$TAG"
+            --release-json "$RELEASE_JSON"
+            --readme README.md
+            --package-makefile "$PACKAGE_MAKEFILE"
+            --asset-prefix "$ASSET_PREFIX"
+            --tag-format "$TAG_FORMAT"
+            --git-root .
+          )
+          script=.release-readme-sync/.github/scripts/release_readme_sync.py
+          if [ "$MODE" = "check" ]; then
+            python3 "$script" --check "${args[@]}"
+            exit 0
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            python3 "$script" --dry-run "${args[@]}"
+            exit 0
+          fi
+          python3 "$script" "${args[@]}"
+          if git diff --quiet -- README.md; then
+            echo "README already in sync for $TAG"
+            exit 0
+          fi
+          git diff -- README.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "docs(readme): sync release metadata for ${TAG}"
+          if git push origin "HEAD:${TARGET_REF}"; then
+            echo "Pushed README sync to ${TARGET_REF}"
+            exit 0
+          fi
+          # Protected or diverged main: never bypass protection, open a PR.
+          branch="release-readme-sync/${TAG}"
+          git checkout -B "$branch"
+          git push origin "HEAD:refs/heads/${branch}"
+          existing="$(gh pr list --repo "$REPO" --head "$branch" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            echo "PR #${existing} already open for ${branch}"
+            exit 0
+          fi
+          gh pr create \
+            --repo "$REPO" \
+            --base "$TARGET_REF" \
+            --head "$branch" \
+            --title "docs(readme): sync release metadata for ${TAG}" \
+            --body "Automated README release marker sync for ${TAG}. Direct push to ${TARGET_REF} was rejected (protected or diverged), so this PR carries only the generated README marker update. PR check runs the same script with --check. Run: ${GITHUB_SERVER_URL}/${REPO}/actions/runs/${GITHUB_RUN_ID}"
