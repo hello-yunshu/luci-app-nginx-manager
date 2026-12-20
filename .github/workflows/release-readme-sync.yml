@@ -2,7 +2,7 @@ name: Release README Sync (reusable)
 
 # Shared release README marker sync/check used by the OpenWrt package
 # repositories. Callers reference this file through the version tag
-# `release-readme-sync-v1` and keep only a thin trigger workflow.
+# `release-readme-sync-v3` and keep only a thin trigger workflow.
 #
 # The script only rewrites the content between the markers in README.md
 # (Chinese) and README.en.md (English):
@@ -97,7 +97,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: hello-yunshu/luci-app-nginx-manager
-          ref: release-readme-sync-v1
+          ref: release-readme-sync-v3
           path: .release-readme-sync
           persist-credentials: false
 
