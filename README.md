@@ -91,6 +91,10 @@
 
 ### 下载安装
 
+<!-- release-version:start -->
+当前版本：[v1.8.14-3](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/tag/v1.8.14-3)
+<!-- release-version:end -->
+
 从 [Releases](../../releases) 页面下载对应 OpenWrt 版本的包（包为 `Architecture: all`，不区分 CPU 架构）：
 
 | 包格式 | 适用版本 | 安装命令 |
@@ -98,7 +102,14 @@
 | `.ipk` | OpenWrt 24.10.x | `opkg install luci-app-nginx-manager_*.ipk` |
 | `.apk` | OpenWrt 25.12+ | `apk add --allow-untrusted ./luci-app-nginx-manager*.apk` |
 
-当前资产名为 `luci-app-nginx-manager_1.8.14-r3_all.ipk` 与 `luci-app-nginx-manager-1.8.14-r3.apk`（APK 使用连字符）；下载后请在包文件所在目录执行对应命令。
+<!-- release-download:start -->
+- [Release 页面](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/tag/v1.8.14-3)
+- IPK：[luci-app-nginx-manager_1.8.14-r3_all.ipk](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/download/v1.8.14-3/luci-app-nginx-manager_1.8.14-r3_all.ipk)
+- APK：[luci-app-nginx-manager-1.8.14-r3.apk](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/download/v1.8.14-3/luci-app-nginx-manager-1.8.14-r3.apk)
+- 校验：[sha256sums.txt](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/download/v1.8.14-3/sha256sums.txt)
+<!-- release-download:end -->
+
+下载后请在包文件所在目录执行对应命令。
 
 安装后刷新浏览器缓存即可在 **服务 → Nginx Manager** 中看到菜单。
 
