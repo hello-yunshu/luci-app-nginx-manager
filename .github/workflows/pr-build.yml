@@ -17,26 +17,56 @@ env:
   PKG_NAME: luci-app-nginx-manager
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Generate OpenWrt target matrix
+        id: matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          matrix="$(python3 scripts/openwrt_targets.py --matrix)"
+          echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: prepare
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - branch: "v24.10.5"
-            pkgtype: ipk
-            arch: x86_64
-          - branch: "v25.12.0"
-            pkgtype: apk
-            arch: x86_64
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     name: "Build ${{ matrix.pkgtype }} (${{ matrix.branch }})"
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/openwrt/sdk:${{ matrix.arch }}-${{ matrix.branch }}
+      image: ghcr.io/openwrt/sdk:${{ matrix.arch }}-${{ matrix.sdk_image_branch || matrix.branch }}
       options: --user root
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           path: ${{ env.REPO_NAME }}
+
+      - name: Install exact OpenWrt SDK release
+        if: matrix.sdk_swap == true
+        shell: bash
+        env:
+          OPENWRT_BRANCH: ${{ matrix.branch }}
+        run: |
+          set -euo pipefail
+          version="${OPENWRT_BRANCH#v}"
+          index="https://downloads.openwrt.org/releases/${version}/targets/x86/64/"
+          tmp="$RUNNER_TEMP/openwrt-sdk"
+          rm -rf "$tmp"
+          mkdir -p "$tmp"
+          curl -fsSL "${index}sha256sums" -o "$tmp/sha256sums"
+          file=$(awk -v ver="$version" '$2 ~ ("^openwrt-sdk-" ver "-x86-64_.*\\.tar\\.zst$") {print $2}' "$tmp/sha256sums" | head -1)
+          test -n "$file"
+          curl -fsSL "${index}${file}" -o "$tmp/$file"
+          (cd "$tmp" && grep " $file$" sha256sums | sha256sum -c -)
+          command -v zstd >/dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq zstd; }
+          find /builder -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+          tar --zstd -xf "$tmp/$file" -C /builder --strip-components=1
+          test -f /builder/Makefile
 
       - name: Fix SDK paths
         run: |
@@ -173,3 +203,6 @@ jobs:
 
       - name: Generator and rpc behaviour tests
         run: bash tests/gen-rpc-behaviour.sh
+
+      - name: OpenWrt watcher tests
+        run: python3 tests/test_watch_openwrt_releases.py
