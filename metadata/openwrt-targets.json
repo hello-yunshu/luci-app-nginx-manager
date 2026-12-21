@@ -2,18 +2,18 @@
   "schemaVersion": 1,
   "targets": [
     {
-      "openwrtVersion": "24.10.5",
-      "pkgtype": "ipk",
-      "arch": "x86_64",
-      "sdkImageBranch": "v24.10.5",
-      "sdkSwap": false
-    },
-    {
-      "openwrtVersion": "25.12.0",
+      "openwrtVersion": "25.12.7",
       "pkgtype": "apk",
       "arch": "x86_64",
       "sdkImageBranch": "v25.12.0",
-      "sdkSwap": false
+      "sdkSwap": true
+    },
+    {
+      "openwrtVersion": "24.10.8",
+      "pkgtype": "ipk",
+      "arch": "x86_64",
+      "sdkImageBranch": "v24.10.5",
+      "sdkSwap": true
     }
   ]
 }
