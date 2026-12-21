@@ -16,6 +16,10 @@ on:
       - 'po/**'
       - 'tests/real-luci-ui*'
       - '.github/workflows/real-luci-ui.yml'
+      - 'metadata/**'
+      - 'scripts/openwrt_targets.py'
+      - 'scripts/watch_openwrt_releases.py'
+      - '.github/workflows/watch-openwrt-releases.yml'
       - '.github/workflows/reusable-real-luci-ui.yml'
   push:
     branches: [main, 'release-candidate/**']
@@ -28,6 +32,10 @@ on:
       - 'po/**'
       - 'tests/real-luci-ui*'
       - '.github/workflows/real-luci-ui.yml'
+      - 'metadata/**'
+      - 'scripts/openwrt_targets.py'
+      - 'scripts/watch_openwrt_releases.py'
+      - '.github/workflows/watch-openwrt-releases.yml'
       - '.github/workflows/reusable-real-luci-ui.yml'
       - 'VERSION'
       - 'Makefile'
