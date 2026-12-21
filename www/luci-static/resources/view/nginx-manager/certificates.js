@@ -1080,8 +1080,9 @@ return view.extend({
 			row.appendChild(domainCell);
 
 			var statusCell = E('td', { 'class': 'td', 'data-title': _('Status') });
-			statusCell.appendChild(E('button', {
-				'class': 'cbi-button ' + certStatusClass(cert.status),
+			statusCell.appendChild(E('span', {
+				'class': certStatusClass(cert.status),
+				'data-clickable': 'true',
 				'click': function() { showCertStatusModal(cert); }
 			}, certStatusIcon(cert.status) + ' ' + certStatusLabel(cert.status)));
 			row.appendChild(statusCell);
