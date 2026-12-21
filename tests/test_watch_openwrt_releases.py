@@ -1,4 +1,3 @@
-import json
 import sys
 import tempfile
 import unittest
@@ -10,26 +9,48 @@ import openwrt_targets
 import watch_openwrt_releases as watch
 
 
+def bump(version):
+    major, minor, patch = (int(part) for part in version.split("."))
+    return f"{major}.{minor}.{patch + 1}"
+
+
+def sort_versions(values):
+    return sorted(values, key=openwrt_targets.version_key)
+
+
 class OpenWrtWatcherTests(unittest.TestCase):
+    def next_versions(self, rows):
+        by_type = {row["pkgtype"]: row for row in rows}
+        return by_type, bump(by_type["ipk"]["openwrtVersion"]), bump(by_type["apk"]["openwrtVersion"])
+
     def test_plan_advances_both_supported_series(self):
         rows = openwrt_targets.load()
-        change = watch.plan({"stable_version": "25.12.7", "oldstable_version": "24.10.8"}, rows)
-        self.assertEqual(change.versions, ["24.10.8", "25.12.7"])
-        by_type = {row["pkgtype"]: row for row in change.rows}
-        self.assertEqual(by_type["ipk"]["openwrtVersion"], "24.10.8")
-        self.assertEqual(by_type["apk"]["openwrtVersion"], "25.12.7")
-        self.assertEqual(by_type["apk"]["sdkImageBranch"], "v25.12.0")
-        self.assertTrue(by_type["apk"]["sdkSwap"])
+        by_type, next_ipk, next_apk = self.next_versions(rows)
+        change = watch.plan({"stable_version": next_apk, "oldstable_version": next_ipk}, rows)
+        self.assertEqual(change.versions, sort_versions([next_ipk, next_apk]))
+        updated_by_type = {row["pkgtype"]: row for row in change.rows}
+        self.assertEqual(updated_by_type["ipk"]["openwrtVersion"], next_ipk)
+        self.assertEqual(updated_by_type["apk"]["openwrtVersion"], next_apk)
+        self.assertEqual(updated_by_type["apk"]["sdkImageBranch"], by_type["apk"]["sdkImageBranch"])
+        self.assertTrue(updated_by_type["apk"]["sdkSwap"])
         self.assertFalse(change.manual)
 
     def test_plan_is_noop_when_current(self):
         rows = openwrt_targets.load()
-        change = watch.plan({"stable_version": "25.12.0", "oldstable_version": "24.10.5"}, rows)
+        by_type = {row["pkgtype"]: row for row in rows}
+        change = watch.plan({
+            "stable_version": by_type["apk"]["openwrtVersion"],
+            "oldstable_version": by_type["ipk"]["openwrtVersion"],
+        }, rows)
         self.assertEqual(change.versions, [])
 
     def test_plan_leaves_new_series_for_manual_review(self):
         rows = openwrt_targets.load()
-        change = watch.plan({"stable_version": "26.04.0", "oldstable_version": "25.12.0"}, rows)
+        by_type = {row["pkgtype"]: row for row in rows}
+        change = watch.plan({
+            "stable_version": "26.04.0",
+            "oldstable_version": by_type["apk"]["openwrtVersion"],
+        }, rows)
         self.assertEqual(change.manual, ["26.04.0"])
 
     def test_apply_writes_registry_and_matrix(self):
@@ -39,13 +60,15 @@ class OpenWrtWatcherTests(unittest.TestCase):
             (root / "metadata/openwrt-targets.json").write_text(
                 (ROOT / "metadata/openwrt-targets.json").read_text())
             current = openwrt_targets.load(root)
-            change = watch.plan({"stable_version": "25.12.7", "oldstable_version": "24.10.8"}, current)
+            by_type, next_ipk, next_apk = self.next_versions(current)
+            change = watch.plan({"stable_version": next_apk, "oldstable_version": next_ipk}, current)
             watch.apply(root, change)
             updated = openwrt_targets.load(root)
             matrix = openwrt_targets.workflow_matrix(updated)["include"]
-            self.assertEqual({row["openwrt_version"] for row in matrix}, {"24.10.8", "25.12.7"})
+            self.assertEqual({row["openwrt_version"] for row in matrix}, {next_ipk, next_apk})
             self.assertEqual({row["sdk_swap"] for row in matrix}, {True})
-            self.assertEqual({row["sdk_image_branch"] for row in matrix}, {"v24.10.5", "v25.12.0"})
+            self.assertEqual({row["sdk_image_branch"] for row in matrix},
+                             {by_type["ipk"]["sdkImageBranch"], by_type["apk"]["sdkImageBranch"]})
 
 
 if __name__ == "__main__":
