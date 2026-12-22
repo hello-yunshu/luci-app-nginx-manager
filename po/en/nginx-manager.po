@@ -15,47 +15,11 @@ msgstr "-- None --"
 msgid "/etc/nginx/uci.conf.template"
 msgstr "/etc/nginx/uci.conf.template"
 
-msgid "ACME certificate issued successfully"
-msgstr "ACME certificate issued successfully"
-
-msgid "ACME certificate renewed successfully"
-msgstr "ACME certificate renewed successfully"
-
-msgid "ACME operation timed out"
-msgstr "ACME operation timed out"
-
-msgid "Unknown ACME task status"
-msgstr "Unknown ACME task status"
-
 msgid "ACME certificate requested"
 msgstr "ACME certificate requested"
 
-msgid "ACME operation already in progress for this certificate"
-msgstr "ACME operation already in progress for this certificate"
-
 msgid "Access Log"
 msgstr "Access Log"
-
-msgid "acme config not found"
-msgstr "acme config not found"
-
-msgid "acme challenge config failed"
-msgstr "acme challenge config failed"
-
-msgid "acme dns api package not installed"
-msgstr "ACME DNS API package is not installed"
-
-msgid "acme issue failed"
-msgstr "acme issue failed"
-
-msgid "acme package not installed"
-msgstr "acme package not installed"
-
-msgid "acme renew failed"
-msgstr "acme renew failed"
-
-msgid "not an acme certificate"
-msgstr "not an acme certificate"
 
 msgid "Actions"
 msgstr "Actions"
@@ -141,12 +105,6 @@ msgstr "Certificate Name"
 msgid "Certificate deleted"
 msgstr "Certificate deleted"
 
-msgid "certificate id already exists"
-msgstr "certificate id already exists"
-
-msgid "cert not found"
-msgstr "cert not found"
-
 msgid "Certificate name is required"
 msgstr "Certificate name is required"
 
@@ -191,9 +149,6 @@ msgstr "Config Test Result"
 
 msgid "Config File"
 msgstr "Config File"
-
-msgid "Config file not found. It will be created after saving the site."
-msgstr "Config file not found. It will be created after saving the site."
 
 msgid "Content"
 msgstr "Content"
@@ -375,9 +330,6 @@ msgstr "File Missing"
 msgid "File Path"
 msgstr "File Path"
 
-msgid "File not found"
-msgstr "File not found"
-
 msgid "File not found or not readable"
 msgstr "File not found or not readable"
 
@@ -420,12 +372,6 @@ msgstr "Index File"
 msgid "Invalid site name"
 msgstr "Invalid site name"
 
-msgid "invalid domain"
-msgstr "invalid domain"
-
-msgid "invalid id"
-msgstr "invalid id"
-
 msgid "Keepalive Timeout"
 msgstr "Keepalive Timeout"
 
@@ -443,7 +389,6 @@ msgstr "Leave empty to use default ciphers."
 
 msgid "Leave empty to use default: TLSv1.2 TLSv1.3"
 msgstr "Leave empty to use default: TLSv1.2 TLSv1.3"
-
 
 msgid "Listen Address"
 msgstr "Listen Address"
@@ -492,12 +437,6 @@ msgstr "Maximum backups must be between 1 and 100"
 
 msgid "Missing"
 msgstr "Missing"
-
-msgid "missing domain"
-msgstr "missing domain"
-
-msgid "missing id"
-msgstr "missing id"
 
 msgid "Modifying core configuration may prevent Nginx from starting and make LuCI inaccessible. Ensure SSH access is available."
 msgstr "Modifying core configuration may prevent Nginx from starting and make LuCI inaccessible. Ensure SSH access is available."
@@ -562,12 +501,6 @@ msgstr "Persistent directives added inside location /. Supports proxy_set_header
 msgid "One directive per line. These will be added inside the server block."
 msgstr "One directive per line. These will be added inside the server block."
 
-msgid "OpenWrt"
-msgstr "OpenWrt"
-
-msgid "Package Manager"
-msgstr "Package Manager"
-
 msgid "Path"
 msgstr "Path"
 
@@ -582,9 +515,6 @@ msgstr "Please wait, ACME certificate issuance may take a while..."
 
 msgid "Please wait, ACME renewal may take a while..."
 msgstr "Please wait, ACME renewal may take a while..."
-
-msgid "Plugin Version"
-msgstr "Plugin Version"
 
 msgid "OpenWrt version"
 msgstr "OpenWrt version"
@@ -826,17 +756,8 @@ msgstr "View nginx -T"
 msgid "View uci.conf.template"
 msgstr "View uci.conf.template"
 
-msgid "Certificate name must start with a letter, number or underscore, and can contain letters, numbers, dots, hyphens and underscores"
-msgstr "Certificate name must start with a letter, number or underscore, and can contain letters, numbers, dots, hyphens and underscores"
-
 msgid "Wildcard domains are not supported for ACME certificates"
 msgstr "Wildcard domains are not supported for ACME certificates"
-
-msgid "wildcard domains not supported for acme"
-msgstr "Wildcard domains are not supported for ACME certificates"
-
-msgid "WebSocket"
-msgstr "WebSocket"
 
 msgid "WebSocket Support"
 msgstr "WebSocket Support"
@@ -946,9 +867,6 @@ msgstr "Auto (ACME HTTP-01)"
 msgid "Auto (ACME Standalone)"
 msgstr "Auto (ACME Standalone)"
 
-msgid "DNS API"
-msgstr "DNS API"
-
 msgid "DNS API is required for DNS-01 validation"
 msgstr "DNS API is required for DNS-01 validation"
 
@@ -1051,39 +969,6 @@ msgstr "HTTP-01 Webroot"
 msgid "HTTP-01 Standalone"
 msgstr "HTTP-01 Standalone"
 
-msgid "invalid acme validation method"
-msgstr "Invalid ACME validation method"
-
-msgid "invalid acme account email"
-msgstr "Invalid ACME account email"
-
-msgid "missing acme account email"
-msgstr "Missing ACME account email"
-
-msgid "invalid auto renew"
-msgstr "Invalid automatic renewal setting"
-
-msgid "invalid dns api"
-msgstr "Invalid DNS API"
-
-msgid "invalid dns credentials"
-msgstr "Invalid DNS credentials"
-
-msgid "invalid dns wait seconds"
-msgstr "Invalid DNS wait seconds"
-
-msgid "missing dns api"
-msgstr "Missing DNS API"
-
-msgid "missing dns credentials"
-msgstr "Missing DNS credentials"
-
-msgid "wildcard domains not supported for webroot acme"
-msgstr "Wildcard domains are not supported for ACME webroot validation"
-
-msgid "wildcard domains not supported for http acme"
-msgstr "Wildcard domains are not supported for ACME HTTP-01 validation"
-
 msgid "Configuration saved"
 msgstr "Configuration saved"
 
@@ -1183,9 +1068,6 @@ msgstr "Create a new file in"
 msgid "File Name"
 msgstr "File Name"
 
-msgid "Creating..."
-msgstr "Creating..."
-
 msgid "File created"
 msgstr "File created"
 
@@ -1198,14 +1080,8 @@ msgstr "Failed to load directory"
 msgid "Failed to load file"
 msgstr "Failed to load file"
 
-msgid "Failed to save file"
-msgstr "Failed to save file"
-
 msgid "File name is required"
 msgstr "File name is required"
-
-msgid "No file selected"
-msgstr "No file selected"
 
 msgid "Saving..."
 msgstr "Saving..."
@@ -1546,9 +1422,6 @@ msgstr "<br/><strong style=\"color:var(--red)\">Warning:</strong>"
 msgid "Nginx HTTP/3 module has a known bug where POST requests may trigger a massive memory allocation (8GB), causing 500 errors. If you encounter this issue, disable HTTP/3 until nginx fixes the bug."
 msgstr "Nginx HTTP/3 module has a known bug where POST requests may trigger a massive memory allocation (8GB), causing 500 errors. If you encounter this issue, disable HTTP/3 until nginx fixes the bug."
 
-msgid "Are you sure you want to delete"
-msgstr "Are you sure you want to delete"
-
 msgid "Back"
 msgstr "Back"
 
@@ -1672,9 +1545,6 @@ msgstr "Upload failed"
 msgid "Uploading..."
 msgstr "Uploading..."
 
-msgid "items"
-msgstr "items"
-
 msgid "Overview"
 msgstr "Overview"
 
@@ -1729,6 +1599,12 @@ msgstr "Unable to load backups"
 msgid "Unable to load certificates"
 msgstr "Unable to load certificates"
 
+msgid "Unable to load config file"
+msgstr "Unable to load config file"
+
+msgid "Unable to load config file: "
+msgstr "Unable to load config file: "
+
 msgid "Unable to load core config"
 msgstr "Unable to load core config"
 
@@ -1746,9 +1622,6 @@ msgstr "Unable to load sites"
 
 msgid "Unable to load status"
 msgstr "Unable to load status"
-
-msgid "site id already exists"
-msgstr "site id already exists"
 
 msgid "Leave empty to redirect requests arriving on port 80. Requires an SSL certificate."
 msgstr "Leave empty to redirect requests arriving on port 80. Requires an SSL certificate."

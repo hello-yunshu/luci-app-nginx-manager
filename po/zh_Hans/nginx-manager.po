@@ -15,47 +15,11 @@ msgstr "-- 无 --"
 msgid "/etc/nginx/uci.conf.template"
 msgstr "/etc/nginx/uci.conf.template"
 
-msgid "ACME certificate issued successfully"
-msgstr "ACME 证书签发成功"
-
-msgid "ACME certificate renewed successfully"
-msgstr "ACME 证书续期成功"
-
-msgid "ACME operation timed out"
-msgstr "ACME 操作超时"
-
-msgid "Unknown ACME task status"
-msgstr "未知的 ACME 任务状态"
-
 msgid "ACME certificate requested"
 msgstr "ACME 证书已申请"
 
-msgid "ACME operation already in progress for this certificate"
-msgstr "该证书的 ACME 操作正在进行中"
-
 msgid "Access Log"
 msgstr "访问日志"
-
-msgid "acme config not found"
-msgstr "ACME 配置未找到"
-
-msgid "acme challenge config failed"
-msgstr "ACME 验证配置生成失败"
-
-msgid "acme dns api package not installed"
-msgstr "未安装 ACME DNS API 支持包"
-
-msgid "acme issue failed"
-msgstr "ACME 签发失败"
-
-msgid "acme package not installed"
-msgstr "ACME 包未安装，请先安装 acme"
-
-msgid "acme renew failed"
-msgstr "ACME 续期失败"
-
-msgid "not an acme certificate"
-msgstr "非 ACME 证书"
 
 msgid "Actions"
 msgstr "操作"
@@ -147,12 +111,6 @@ msgstr "证书名称"
 msgid "Certificate deleted"
 msgstr "证书已删除"
 
-msgid "certificate id already exists"
-msgstr "证书名称已存在"
-
-msgid "cert not found"
-msgstr "证书未找到"
-
 msgid "Certificate name is required"
 msgstr "证书名称为必填"
 
@@ -203,9 +161,6 @@ msgstr "配置测试结果"
 
 msgid "Config File"
 msgstr "配置文件"
-
-msgid "Config file not found. It will be created after saving the site."
-msgstr "配置文件未找到，保存站点后将自动创建。"
 
 msgid "Content"
 msgstr "内容"
@@ -408,9 +363,6 @@ msgstr "文件缺失"
 msgid "File Path"
 msgstr "文件路径"
 
-msgid "File not found"
-msgstr "文件未找到"
-
 msgid "File not found or not readable"
 msgstr "文件未找到或不可读"
 
@@ -462,15 +414,6 @@ msgstr "站点名称无效"
 msgid "A site with the same normalized ID already exists."
 msgstr "规范化后的站点 ID 已存在，请换一个名称。"
 
-msgid "site id already exists"
-msgstr "规范化后的站点 ID 已存在，请换一个名称。"
-
-msgid "invalid domain"
-msgstr "域名无效"
-
-msgid "invalid id"
-msgstr "ID 无效"
-
 msgid "Keepalive Timeout"
 msgstr "Keepalive 超时"
 
@@ -488,7 +431,6 @@ msgstr "留空使用默认密码套件。"
 
 msgid "Leave empty to use default: TLSv1.2 TLSv1.3"
 msgstr "留空使用默认值：TLSv1.2 TLSv1.3"
-
 
 msgid "Listen Address"
 msgstr "监听地址"
@@ -537,12 +479,6 @@ msgstr "最多保留备份数必须在 1 到 100 之间"
 
 msgid "Missing"
 msgstr "缺失"
-
-msgid "missing domain"
-msgstr "缺少域名"
-
-msgid "missing id"
-msgstr "缺少 ID"
 
 msgid "Modifying core configuration may prevent Nginx from starting and make LuCI inaccessible. Ensure SSH access is available."
 msgstr "修改核心配置可能导致 Nginx 无法启动并使 LuCI 不可访问。请确保 SSH 可用。"
@@ -625,12 +561,6 @@ msgstr "持久化添加到 location / 内，支持 proxy_set_header、sub_filter
 msgid "One directive per line. These will be added inside the server block."
 msgstr "每行一条指令，将添加到 server 块内。"
 
-msgid "OpenWrt"
-msgstr "OpenWrt"
-
-msgid "Package Manager"
-msgstr "包管理器"
-
 msgid "Path"
 msgstr "路径"
 
@@ -654,9 +584,6 @@ msgstr "请稍候，ACME 证书签发可能需要一些时间..."
 
 msgid "Please wait, ACME renewal may take a while..."
 msgstr "请稍候，ACME 证书续期可能需要一些时间..."
-
-msgid "Plugin Version"
-msgstr "插件版本"
 
 msgid "OpenWrt version"
 msgstr "OpenWrt 版本"
@@ -907,9 +834,6 @@ msgstr "有效"
 msgid "Version"
 msgstr "版本"
 
-msgid "items"
-msgstr "项"
-
 msgid "View Config"
 msgstr "查看配置"
 
@@ -925,17 +849,8 @@ msgstr "查看 nginx -T"
 msgid "View uci.conf.template"
 msgstr "查看 uci.conf.template"
 
-msgid "Certificate name must start with a letter, number or underscore, and can contain letters, numbers, dots, hyphens and underscores"
-msgstr "证书名称须以字母、数字或下划线开头，可包含字母、数字、点号、连字符和下划线"
-
 msgid "Wildcard domains are not supported for ACME certificates"
 msgstr "ACME 证书不支持通配符域名"
-
-msgid "wildcard domains not supported for acme"
-msgstr "ACME 证书不支持通配符域名"
-
-msgid "WebSocket"
-msgstr "WebSocket"
 
 msgid "WebSocket Support"
 msgstr "WebSocket 支持"
@@ -1045,9 +960,6 @@ msgstr "自动 (ACME HTTP-01)"
 msgid "Auto (ACME Standalone)"
 msgstr "自动 (ACME 独立模式)"
 
-msgid "DNS API"
-msgstr "DNS API"
-
 msgid "DNS API is required for DNS-01 validation"
 msgstr "DNS-01 验证需要填写 DNS API"
 
@@ -1149,39 +1061,6 @@ msgstr "HTTP-01 Webroot"
 
 msgid "HTTP-01 Standalone"
 msgstr "HTTP-01 独立模式"
-
-msgid "invalid acme validation method"
-msgstr "无效的 ACME 验证方式"
-
-msgid "invalid acme account email"
-msgstr "ACME 账户邮箱无效"
-
-msgid "missing acme account email"
-msgstr "缺少 ACME 账户邮箱"
-
-msgid "invalid auto renew"
-msgstr "自动续期设置无效"
-
-msgid "invalid dns api"
-msgstr "无效的 DNS API"
-
-msgid "invalid dns credentials"
-msgstr "无效的 DNS 凭据"
-
-msgid "invalid dns wait seconds"
-msgstr "无效的 DNS 等待秒数"
-
-msgid "missing dns api"
-msgstr "缺少 DNS API"
-
-msgid "missing dns credentials"
-msgstr "缺少 DNS 凭据"
-
-msgid "wildcard domains not supported for webroot acme"
-msgstr "Webroot ACME 验证不支持通配符域名"
-
-msgid "wildcard domains not supported for http acme"
-msgstr "ACME HTTP-01 验证不支持通配符域名"
 
 msgid "Configuration saved"
 msgstr "配置已保存"
@@ -1291,9 +1170,6 @@ msgstr "在以下目录创建新文件"
 msgid "File Name"
 msgstr "文件名"
 
-msgid "Creating..."
-msgstr "正在创建..."
-
 msgid "File created"
 msgstr "文件已创建"
 
@@ -1318,14 +1194,8 @@ msgstr "目录加载失败"
 msgid "Failed to load file"
 msgstr "文件加载失败"
 
-msgid "Failed to save file"
-msgstr "文件保存失败"
-
 msgid "File name is required"
 msgstr "文件名为必填"
-
-msgid "No file selected"
-msgstr "未选择文件"
 
 msgid "Saving..."
 msgstr "正在保存..."
@@ -1407,9 +1277,6 @@ msgstr "无效的权限"
 
 msgid "Apply"
 msgstr "应用"
-
-msgid "Are you sure you want to delete"
-msgstr "确定要删除"
 
 msgid "Remaining"
 msgstr "剩余时间"
@@ -1701,6 +1568,12 @@ msgstr "无法加载站点"
 
 msgid "Unable to load certificates"
 msgstr "无法加载证书"
+
+msgid "Unable to load config file"
+msgstr "无法加载配置文件"
+
+msgid "Unable to load config file: "
+msgstr "无法加载配置文件："
 
 msgid "Unable to load core config"
 msgstr "无法加载核心配置"

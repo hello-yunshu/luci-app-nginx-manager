@@ -16,38 +16,11 @@ msgstr "-- Ninguno --"
 msgid "/etc/nginx/uci.conf.template"
 msgstr "/etc/nginx/uci.conf.template"
 
-msgid "ACME certificate issued successfully"
-msgstr "Certificado ACME emitido correctamente"
-
-msgid "ACME certificate renewed successfully"
-msgstr "Certificado ACME renovado correctamente"
-
 msgid "ACME certificate requested"
 msgstr "Certificado ACME solicitado"
 
 msgid "Access Log"
 msgstr "Registro de acceso"
-
-msgid "acme config not found"
-msgstr "No se ha encontrado la configuración de ACME"
-
-msgid "acme challenge config failed"
-msgstr "Error al generar la configuración del desafío ACME"
-
-msgid "acme dns api package not installed"
-msgstr "El paquete de API DNS de ACME no está instalado"
-
-msgid "acme issue failed"
-msgstr "Error en la emisión ACME"
-
-msgid "acme package not installed"
-msgstr "El paquete acme no está instalado"
-
-msgid "acme renew failed"
-msgstr "Error en la renovación ACME"
-
-msgid "not an acme certificate"
-msgstr "No es un certificado ACME"
 
 msgid "Actions"
 msgstr "Acciones"
@@ -133,12 +106,6 @@ msgstr "Nombre del certificado"
 msgid "Certificate deleted"
 msgstr "Certificado eliminado"
 
-msgid "certificate id already exists"
-msgstr "Ya existe un certificado con ese nombre"
-
-msgid "cert not found"
-msgstr "No se ha encontrado el certificado"
-
 msgid "Certificate name is required"
 msgstr "El nombre del certificado es obligatorio"
 
@@ -183,9 +150,6 @@ msgstr "Resultado de la prueba de configuración"
 
 msgid "Config File"
 msgstr "Archivo de configuración"
-
-msgid "Config file not found. It will be created after saving the site."
-msgstr "No se ha encontrado el archivo de configuración. Se creará al guardar el sitio."
 
 msgid "Content"
 msgstr "Contenido"
@@ -382,9 +346,6 @@ msgstr "Falta el archivo"
 msgid "File Path"
 msgstr "Ruta del archivo"
 
-msgid "File not found"
-msgstr "No se ha encontrado el archivo"
-
 msgid "File not found or not readable"
 msgstr "No se ha encontrado el archivo o no se puede leer"
 
@@ -439,12 +400,6 @@ msgstr "Archivo índice"
 msgid "Invalid site name"
 msgstr "Nombre de sitio no válido"
 
-msgid "invalid domain"
-msgstr "Dominio no válido"
-
-msgid "invalid id"
-msgstr "ID no válido"
-
 msgid "Keepalive Timeout"
 msgstr "Tiempo de espera keepalive"
 
@@ -462,7 +417,6 @@ msgstr "Déjalo vacío para usar los cifrados predeterminados."
 
 msgid "Leave empty to use default: TLSv1.2 TLSv1.3"
 msgstr "Déjalo vacío para usar el valor predeterminado: TLSv1.2 TLSv1.3"
-
 
 msgid "Listen Address"
 msgstr "Dirección de escucha"
@@ -505,12 +459,6 @@ msgstr "El máximo de copias de seguridad debe estar entre 1 y 100"
 
 msgid "Missing"
 msgstr "Falta"
-
-msgid "missing domain"
-msgstr "Falta el dominio"
-
-msgid "missing id"
-msgstr "Falta el ID"
 
 msgid "Modifying core configuration may prevent Nginx from starting and make LuCI inaccessible. Ensure SSH access is available."
 msgstr "Modificar la configuración principal puede impedir que Nginx se inicie y dejar LuCI inaccesible. Asegúrate de tener acceso por SSH."
@@ -575,12 +523,6 @@ msgstr "Directivas persistentes añadidas dentro de location /. Admite proxy_set
 msgid "One directive per line. These will be added inside the server block."
 msgstr "Una directiva por línea. Se añadirán dentro del bloque server."
 
-msgid "OpenWrt"
-msgstr "OpenWrt"
-
-msgid "Package Manager"
-msgstr "Gestor de paquetes"
-
 msgid "Path"
 msgstr "Ruta"
 
@@ -592,9 +534,6 @@ msgstr "Espera, por favor..."
 
 msgid "Please wait, ACME certificate issuance may take a while..."
 msgstr "Espera, por favor; la emisión del certificado ACME puede tardar un poco..."
-
-msgid "Plugin Version"
-msgstr "Versión del complemento"
 
 msgid "Private Key (PEM)"
 msgstr "Clave privada (PEM)"
@@ -806,9 +745,6 @@ msgstr "Ver nginx -T"
 msgid "View uci.conf.template"
 msgstr "Ver uci.conf.template"
 
-msgid "WebSocket"
-msgstr "WebSocket"
-
 msgid "WebSocket Support"
 msgstr "Compatibilidad con WebSocket"
 
@@ -826,9 +762,6 @@ msgstr "días restantes"
 
 msgid "nginx -T Output"
 msgstr "Salida de nginx -T"
-
-msgid "ACME operation timed out"
-msgstr "Se ha agotado el tiempo de espera de la operación ACME"
 
 msgid "ACME Validation"
 msgstr "Validación ACME"
@@ -907,9 +840,6 @@ msgstr "Automático (ACME HTTP-01)"
 
 msgid "Auto (ACME Standalone)"
 msgstr "Automático (ACME Standalone)"
-
-msgid "DNS API"
-msgstr "API DNS"
 
 msgid "DNS API is required for DNS-01 validation"
 msgstr "La validación DNS-01 requiere una API DNS"
@@ -1013,36 +943,6 @@ msgstr "HTTP-01 Webroot"
 msgid "HTTP-01 Standalone"
 msgstr "HTTP-01 Standalone"
 
-msgid "Unknown ACME task status"
-msgstr "Estado de tarea ACME desconocido"
-
-msgid "invalid acme validation method"
-msgstr "Método de validación ACME no válido"
-
-msgid "invalid acme account email"
-msgstr "Correo de la cuenta ACME no válido"
-
-msgid "missing acme account email"
-msgstr "Falta el correo de la cuenta ACME"
-
-msgid "invalid auto renew"
-msgstr "Ajuste de renovación automática no válido"
-
-msgid "invalid dns api"
-msgstr "API DNS no válida"
-
-msgid "invalid dns credentials"
-msgstr "Credenciales DNS no válidas"
-
-msgid "invalid dns wait seconds"
-msgstr "Segundos de espera DNS no válidos"
-
-msgid "missing dns api"
-msgstr "Falta la API DNS"
-
-msgid "missing dns credentials"
-msgstr "Faltan las credenciales DNS"
-
 msgid "System Behavior"
 msgstr "Comportamiento del sistema"
 
@@ -1079,26 +979,11 @@ msgstr "Directorio donde se guardan las copias de seguridad de la configuración
 msgid "Run nginx -t to test configuration before reloading. Prevents invalid config from breaking the server."
 msgstr "Ejecuta nginx -t para probar la configuración antes de recargar. Evita que una configuración no válida deje el servidor fuera de servicio."
 
-msgid "wildcard domains not supported for webroot acme"
-msgstr "La validación ACME Webroot no admite dominios comodín"
-
-msgid "wildcard domains not supported for http acme"
-msgstr "La validación ACME HTTP-01 no admite dominios comodín"
-
 msgid "Wildcard domains are not supported for ACME certificates"
 msgstr "Los certificados ACME no admiten dominios comodín"
 
 msgid "Please wait, ACME renewal may take a while..."
 msgstr "Espera, por favor; la renovación ACME puede tardar un poco..."
-
-msgid "ACME operation already in progress for this certificate"
-msgstr "Ya hay una operación ACME en curso para este certificado"
-
-msgid "Certificate name must start with a letter, number or underscore, and can contain letters, numbers, dots, hyphens and underscores"
-msgstr "El nombre del certificado debe empezar por una letra, un número o un guion bajo, y puede contener letras, números, puntos, guiones y guiones bajos"
-
-msgid "wildcard domains not supported for acme"
-msgstr "ACME no admite dominios comodín"
 
 msgid "HSTS Max-Age"
 msgstr "HSTS Max-Age"
@@ -1388,9 +1273,6 @@ msgstr "Aplicar"
 msgid "Are you sure you want to clear ALL access and error logs for all sites? This cannot be undone."
 msgstr "¿Seguro que quieres vaciar TODOS los registros de acceso y de errores de todos los sitios? No se puede deshacer."
 
-msgid "Are you sure you want to delete"
-msgstr "¿Seguro que quieres eliminar"
-
 msgid "Back"
 msgstr "Atrás"
 
@@ -1432,9 +1314,6 @@ msgstr "Crear un directorio nuevo en"
 
 msgid "Create a new file in"
 msgstr "Crear un archivo nuevo en"
-
-msgid "Creating..."
-msgstr "Creando..."
 
 msgid "Deleted successfully"
 msgstr "Eliminado correctamente"
@@ -1493,9 +1372,6 @@ msgstr "Error al cargar el archivo"
 msgid "Failed to rename"
 msgstr "Error al cambiar el nombre"
 
-msgid "Failed to save file"
-msgstr "Error al guardar el archivo"
-
 msgid "File Name"
 msgstr "Nombre del archivo"
 
@@ -1546,9 +1422,6 @@ msgstr "Nuevo archivo"
 
 msgid "New Name"
 msgstr "Nombre nuevo"
-
-msgid "No file selected"
-msgstr "No se ha seleccionado ningún archivo"
 
 msgid "No files"
 msgstr "No hay archivos"
@@ -1634,9 +1507,6 @@ msgstr "se gestiona desde los ajustes de HTTP/3. Desactiva HTTP/3 para personali
 msgid "is managed by Security Headers. Disable Security Headers to customize it."
 msgstr "se gestiona desde Cabeceras de seguridad. Desactiva Cabeceras de seguridad para personalizarlo."
 
-msgid "items"
-msgstr "elementos"
-
 msgid "log file(s)"
 msgstr "archivo(s) de registro"
 
@@ -1660,6 +1530,12 @@ msgstr "No se puede cargar el sitio"
 
 msgid "Unable to load certificates"
 msgstr "No se pueden cargar los certificados"
+
+msgid "Unable to load config file"
+msgstr "No se puede cargar el archivo de configuración"
+
+msgid "Unable to load config file: "
+msgstr "No se puede cargar el archivo de configuración: "
 
 msgid "Unable to load core config"
 msgstr "No se puede cargar la configuración principal"
@@ -1720,9 +1596,6 @@ msgstr "Versión del complemento"
 
 msgid "Scrollable table"
 msgstr "Tabla desplazable"
-
-msgid "site id already exists"
-msgstr "Ya existe un sitio con el mismo ID normalizado. Elige otro nombre."
 
 msgid "Config test passed"
 msgstr "La prueba de configuración pasó"

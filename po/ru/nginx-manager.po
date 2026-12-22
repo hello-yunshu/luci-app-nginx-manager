@@ -16,47 +16,11 @@ msgstr "-- None --"
 msgid "/etc/nginx/uci.conf.template"
 msgstr "/etc/nginx/uci.conf.template"
 
-msgid "ACME certificate issued successfully"
-msgstr "Сертификат ACME успешно выпущен"
-
-msgid "ACME certificate renewed successfully"
-msgstr "Сертификат ACME успешно обновлён"
-
-msgid "ACME operation timed out"
-msgstr "Время операции ACME истекло"
-
-msgid "Unknown ACME task status"
-msgstr "Неизвестный статус задачи ACME"
-
 msgid "ACME certificate requested"
 msgstr "Запрошен сертификат ACME"
 
-msgid "ACME operation already in progress for this certificate"
-msgstr "Операция ACME для этого сертификата уже выполняется"
-
 msgid "Access Log"
 msgstr "Журнал доступа"
-
-msgid "acme config not found"
-msgstr "конфигурация ACME не найдена"
-
-msgid "acme challenge config failed"
-msgstr "ошибка конфигурации проверки ACME"
-
-msgid "acme dns api package not installed"
-msgstr "пакет ACME DNS API не установлен"
-
-msgid "acme issue failed"
-msgstr "не удалось выпустить сертификат ACME"
-
-msgid "acme package not installed"
-msgstr "пакет acme не установлен"
-
-msgid "acme renew failed"
-msgstr "не удалось обновить сертификат ACME"
-
-msgid "not an acme certificate"
-msgstr "это не сертификат ACME"
 
 msgid "Actions"
 msgstr "Действия"
@@ -142,12 +106,6 @@ msgstr "Имя сертификата"
 msgid "Certificate deleted"
 msgstr "Сертификат удалён"
 
-msgid "certificate id already exists"
-msgstr "идентификатор сертификата уже существует"
-
-msgid "cert not found"
-msgstr "сертификат не найден"
-
 msgid "Certificate name is required"
 msgstr "Требуется имя сертификата"
 
@@ -192,9 +150,6 @@ msgstr "Результат проверки конфигурации"
 
 msgid "Config File"
 msgstr "Файл конфигурации"
-
-msgid "Config file not found. It will be created after saving the site."
-msgstr "Файл конфигурации не найден. Он будет создан после сохранения сайта."
 
 msgid "Content"
 msgstr "Содержимое"
@@ -376,9 +331,6 @@ msgstr "Файл отсутствует"
 msgid "File Path"
 msgstr "Путь к файлу"
 
-msgid "File not found"
-msgstr "Файл не найден"
-
 msgid "File not found or not readable"
 msgstr "Файл не найден или не читается"
 
@@ -421,12 +373,6 @@ msgstr "Индексный файл"
 msgid "Invalid site name"
 msgstr "Неверное имя сайта"
 
-msgid "invalid domain"
-msgstr "неверный домен"
-
-msgid "invalid id"
-msgstr "недействительный идентификатор"
-
 msgid "Keepalive Timeout"
 msgstr "Тайм-аут keepalive"
 
@@ -444,7 +390,6 @@ msgstr "Оставьте пустым, чтобы использовать ши�
 
 msgid "Leave empty to use default: TLSv1.2 TLSv1.3"
 msgstr "Оставьте пустым, чтобы использовать значение по умолчанию: TLSv1.2 TLSv1.3."
-
 
 msgid "Listen Address"
 msgstr "Адрес прослушивания"
@@ -493,12 +438,6 @@ msgstr "Максимальное количество резервных коп�
 
 msgid "Missing"
 msgstr "Отсутствует"
-
-msgid "missing domain"
-msgstr "отсутствует домен"
-
-msgid "missing id"
-msgstr "отсутствует идентификатор"
 
 msgid "Modifying core configuration may prevent Nginx from starting and make LuCI inaccessible. Ensure SSH access is available."
 msgstr "Изменение основной конфигурации может помешать запуску Nginx и сделать LuCI недоступным. Убедитесь, что у вас есть доступ по SSH."
@@ -563,12 +502,6 @@ msgstr "Постоянные директивы добавляются внут�
 msgid "One directive per line. These will be added inside the server block."
 msgstr "Одна директива на строку. Они будут добавлены внутри блока сервера."
 
-msgid "OpenWrt"
-msgstr "OpenWrt"
-
-msgid "Package Manager"
-msgstr "Менеджер пакетов"
-
 msgid "Path"
 msgstr "Путь"
 
@@ -583,9 +516,6 @@ msgstr "Подождите, выпуск сертификата ACME может 
 
 msgid "Please wait, ACME renewal may take a while..."
 msgstr "Подождите, обновление сертификата ACME может занять некоторое время..."
-
-msgid "Plugin Version"
-msgstr "Версия плагина"
 
 msgid "Private Key (PEM)"
 msgstr "Закрытый ключ (PEM)"
@@ -797,17 +727,8 @@ msgstr "Просмотреть вывод nginx -T"
 msgid "View uci.conf.template"
 msgstr "Просмотреть uci.conf.template"
 
-msgid "Certificate name must start with a letter, number or underscore, and can contain letters, numbers, dots, hyphens and underscores"
-msgstr "Имя сертификата должно начинаться с буквы, цифры или подчёркивания и может содержать буквы, цифры, точки, дефисы и подчёркивания"
-
 msgid "Wildcard domains are not supported for ACME certificates"
 msgstr "Подстановочные домены не поддерживаются для сертификатов ACME"
-
-msgid "wildcard domains not supported for acme"
-msgstr "подстановочные домены не поддерживаются для ACME"
-
-msgid "WebSocket"
-msgstr "WebSocket"
 
 msgid "WebSocket Support"
 msgstr "Поддержка WebSocket"
@@ -917,9 +838,6 @@ msgstr "Авто (ACME HTTP-01)"
 msgid "Auto (ACME Standalone)"
 msgstr "Авто (автономный ACME)"
 
-msgid "DNS API"
-msgstr "DNS API"
-
 msgid "DNS API is required for DNS-01 validation"
 msgstr "DNS API необходим для проверки DNS-01."
 
@@ -1022,39 +940,6 @@ msgstr "HTTP-01 Веб-рут"
 msgid "HTTP-01 Standalone"
 msgstr "HTTP-01 Автономный"
 
-msgid "invalid acme validation method"
-msgstr "недопустимый метод проверки ACME"
-
-msgid "invalid acme account email"
-msgstr "недопустимая эл. почта учётной записи ACME"
-
-msgid "missing acme account email"
-msgstr "не указана эл. почта учётной записи ACME"
-
-msgid "invalid auto renew"
-msgstr "недопустимое автоматическое обновление"
-
-msgid "invalid dns api"
-msgstr "недопустимый DNS API"
-
-msgid "invalid dns credentials"
-msgstr "недопустимые учётные данные DNS"
-
-msgid "invalid dns wait seconds"
-msgstr "недопустимое время ожидания DNS"
-
-msgid "missing dns api"
-msgstr "не указан DNS API"
-
-msgid "missing dns credentials"
-msgstr "не указаны учётные данные DNS"
-
-msgid "wildcard domains not supported for webroot acme"
-msgstr "подстановочные домены не поддерживаются для ACME Webroot"
-
-msgid "wildcard domains not supported for http acme"
-msgstr "подстановочные домены не поддерживаются для ACME HTTP"
-
 msgid "Configuration saved"
 msgstr "Конфигурация сохранена."
 
@@ -1154,9 +1039,6 @@ msgstr "Создайте новый файл в"
 msgid "File Name"
 msgstr "Имя файла"
 
-msgid "Creating..."
-msgstr "Создание..."
-
 msgid "File created"
 msgstr "Файл создан"
 
@@ -1169,14 +1051,8 @@ msgstr "Не удалось загрузить каталог"
 msgid "Failed to load file"
 msgstr "Не удалось загрузить файл"
 
-msgid "Failed to save file"
-msgstr "Не удалось сохранить файл"
-
 msgid "File name is required"
 msgstr "Требуется имя файла"
-
-msgid "No file selected"
-msgstr "Файл не выбран"
 
 msgid "Saving..."
 msgstr "Сохранение..."
@@ -1517,9 +1393,6 @@ msgstr "<br/><strong style=\"color:var(--red)\">Предупреждение:</s
 msgid "Nginx HTTP/3 module has a known bug where POST requests may trigger a massive memory allocation (8GB), causing 500 errors. If you encounter this issue, disable HTTP/3 until nginx fixes the bug."
 msgstr "В модуле Nginx HTTP/3 есть известная ошибка, из-за которой запросы POST могут вызвать выделение большого количества памяти (8 ГБ), что приводит к 500 ошибкам. Если вы столкнулись с этой проблемой, отключите HTTP/3, пока nginx не исправит ошибку."
 
-msgid "Are you sure you want to delete"
-msgstr "Вы уверены, что хотите удалить"
-
 msgid "Back"
 msgstr "Назад"
 
@@ -1643,9 +1516,6 @@ msgstr "Загрузка не удалась"
 msgid "Uploading..."
 msgstr "Загрузка..."
 
-msgid "items"
-msgstr "предметы"
-
 msgid "Scrollable table"
 msgstr "Таблица с прокруткой"
 
@@ -1730,6 +1600,12 @@ msgstr "Не удалось загрузить резервные копии"
 msgid "Unable to load certificates"
 msgstr "Не удалось загрузить сертификаты"
 
+msgid "Unable to load config file"
+msgstr "Не удалось загрузить файл конфигурации"
+
+msgid "Unable to load config file: "
+msgstr "Не удалось загрузить файл конфигурации: "
+
 msgid "Unable to load core config"
 msgstr "Не удалось загрузить основную конфигурацию"
 
@@ -1747,9 +1623,6 @@ msgstr "Не удалось загрузить список сайтов"
 
 msgid "Unable to load status"
 msgstr "Не удалось загрузить состояние"
-
-msgid "site id already exists"
-msgstr "Сайт с таким ID уже существует."
 
 msgid "Leave empty to redirect requests arriving on port 80. Requires an SSL certificate."
 msgstr "Оставьте пустым для перенаправления запросов с порта 80. Требуется SSL-сертификат."

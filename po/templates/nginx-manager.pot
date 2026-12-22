@@ -15,37 +15,10 @@ msgstr ""
 msgid "/etc/nginx/uci.conf.template"
 msgstr ""
 
-msgid "ACME certificate issued successfully"
-msgstr ""
-
-msgid "ACME certificate renewed successfully"
-msgstr ""
-
 msgid "ACME certificate requested"
 msgstr ""
 
 msgid "Access Log"
-msgstr ""
-
-msgid "acme config not found"
-msgstr ""
-
-msgid "acme challenge config failed"
-msgstr ""
-
-msgid "acme dns api package not installed"
-msgstr ""
-
-msgid "acme issue failed"
-msgstr ""
-
-msgid "acme package not installed"
-msgstr ""
-
-msgid "acme renew failed"
-msgstr ""
-
-msgid "not an acme certificate"
 msgstr ""
 
 msgid "Actions"
@@ -132,12 +105,6 @@ msgstr ""
 msgid "Certificate deleted"
 msgstr ""
 
-msgid "certificate id already exists"
-msgstr ""
-
-msgid "cert not found"
-msgstr ""
-
 msgid "Certificate name is required"
 msgstr ""
 
@@ -181,9 +148,6 @@ msgid "Config Test Result"
 msgstr ""
 
 msgid "Config File"
-msgstr ""
-
-msgid "Config file not found. It will be created after saving the site."
 msgstr ""
 
 msgid "Content"
@@ -381,9 +345,6 @@ msgstr ""
 msgid "File Path"
 msgstr ""
 
-msgid "File not found"
-msgstr ""
-
 msgid "File not found or not readable"
 msgstr ""
 
@@ -438,12 +399,6 @@ msgstr ""
 msgid "Invalid site name"
 msgstr ""
 
-msgid "invalid domain"
-msgstr ""
-
-msgid "invalid id"
-msgstr ""
-
 msgid "Keepalive Timeout"
 msgstr ""
 
@@ -461,7 +416,6 @@ msgstr ""
 
 msgid "Leave empty to use default: TLSv1.2 TLSv1.3"
 msgstr ""
-
 
 msgid "Listen Address"
 msgstr ""
@@ -509,12 +463,6 @@ msgid "Maximum backups must be between 1 and 100"
 msgstr ""
 
 msgid "Missing"
-msgstr ""
-
-msgid "missing domain"
-msgstr ""
-
-msgid "missing id"
 msgstr ""
 
 msgid "Modifying core configuration may prevent Nginx from starting and make LuCI inaccessible. Ensure SSH access is available."
@@ -580,12 +528,6 @@ msgstr ""
 msgid "One directive per line. These will be added inside the server block."
 msgstr ""
 
-msgid "OpenWrt"
-msgstr ""
-
-msgid "Package Manager"
-msgstr ""
-
 msgid "Path"
 msgstr ""
 
@@ -596,9 +538,6 @@ msgid "Please wait..."
 msgstr ""
 
 msgid "Please wait, ACME certificate issuance may take a while..."
-msgstr ""
-
-msgid "Plugin Version"
 msgstr ""
 
 msgid "OpenWrt version"
@@ -841,9 +780,6 @@ msgstr ""
 msgid "View uci.conf.template"
 msgstr ""
 
-msgid "WebSocket"
-msgstr ""
-
 msgid "WebSocket Support"
 msgstr ""
 
@@ -860,9 +796,6 @@ msgid "days remaining"
 msgstr ""
 
 msgid "nginx -T Output"
-msgstr ""
-
-msgid "ACME operation timed out"
 msgstr ""
 
 msgid "ACME Validation"
@@ -941,9 +874,6 @@ msgid "Auto (ACME HTTP-01)"
 msgstr ""
 
 msgid "Auto (ACME Standalone)"
-msgstr ""
-
-msgid "DNS API"
 msgstr ""
 
 msgid "DNS API is required for DNS-01 validation"
@@ -1048,36 +978,6 @@ msgstr ""
 msgid "HTTP-01 Standalone"
 msgstr ""
 
-msgid "Unknown ACME task status"
-msgstr ""
-
-msgid "invalid acme validation method"
-msgstr ""
-
-msgid "invalid acme account email"
-msgstr ""
-
-msgid "missing acme account email"
-msgstr ""
-
-msgid "invalid auto renew"
-msgstr ""
-
-msgid "invalid dns api"
-msgstr ""
-
-msgid "invalid dns credentials"
-msgstr ""
-
-msgid "invalid dns wait seconds"
-msgstr ""
-
-msgid "missing dns api"
-msgstr ""
-
-msgid "missing dns credentials"
-msgstr ""
-
 msgid "System Behavior"
 msgstr ""
 
@@ -1114,25 +1014,10 @@ msgstr ""
 msgid "Run nginx -t to test configuration before reloading. Prevents invalid config from breaking the server."
 msgstr ""
 
-msgid "wildcard domains not supported for webroot acme"
-msgstr ""
-
-msgid "wildcard domains not supported for http acme"
-msgstr ""
-
 msgid "Wildcard domains are not supported for ACME certificates"
 msgstr ""
 
 msgid "Please wait, ACME renewal may take a while..."
-msgstr ""
-
-msgid "ACME operation already in progress for this certificate"
-msgstr ""
-
-msgid "Certificate name must start with a letter, number or underscore, and can contain letters, numbers, dots, hyphens and underscores"
-msgstr ""
-
-msgid "wildcard domains not supported for acme"
 msgstr ""
 
 msgid "HSTS Max-Age"
@@ -1423,9 +1308,6 @@ msgstr ""
 msgid "Are you sure you want to clear ALL access and error logs for all sites? This cannot be undone."
 msgstr ""
 
-msgid "Are you sure you want to delete"
-msgstr ""
-
 msgid "Back"
 msgstr ""
 
@@ -1466,9 +1348,6 @@ msgid "Create a new directory in"
 msgstr ""
 
 msgid "Create a new file in"
-msgstr ""
-
-msgid "Creating..."
 msgstr ""
 
 msgid "Deleted successfully"
@@ -1528,9 +1407,6 @@ msgstr ""
 msgid "Failed to rename"
 msgstr ""
 
-msgid "Failed to save file"
-msgstr ""
-
 msgid "File Name"
 msgstr ""
 
@@ -1580,9 +1456,6 @@ msgid "New File"
 msgstr ""
 
 msgid "New Name"
-msgstr ""
-
-msgid "No file selected"
 msgstr ""
 
 msgid "No files"
@@ -1669,9 +1542,6 @@ msgstr ""
 msgid "is managed by Security Headers. Disable Security Headers to customize it."
 msgstr ""
 
-msgid "items"
-msgstr ""
-
 msgid "log file(s)"
 msgstr ""
 
@@ -1729,6 +1599,12 @@ msgstr ""
 msgid "Unable to load certificates"
 msgstr ""
 
+msgid "Unable to load config file"
+msgstr ""
+
+msgid "Unable to load config file: "
+msgstr ""
+
 msgid "Unable to load core config"
 msgstr ""
 
@@ -1745,9 +1621,6 @@ msgid "Unable to load sites"
 msgstr ""
 
 msgid "Unable to load status"
-msgstr ""
-
-msgid "site id already exists"
 msgstr ""
 
 msgid "Leave empty to redirect requests arriving on port 80. Requires an SSL certificate."
