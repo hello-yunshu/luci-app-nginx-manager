@@ -2,7 +2,7 @@
 """Load and expose the repository OpenWrt target registry.
 
 Generated from hello-yunshu/openwrt-release-automation
-templates/openwrt_targets.py (template version 1.0.0,
+templates/openwrt_targets.py (template version 1.0.1,
 profile pkgtype-sdk). Do not edit this generated copy directly;
 update the shared template and regenerate it.
 """
@@ -13,7 +13,7 @@ import json
 import re
 from pathlib import Path
 
-TEMPLATE_VERSION = "1.0.0"
+TEMPLATE_VERSION = "1.0.1"
 TEMPLATE_PROFILE = "pkgtype-sdk"
 
 ROOT = Path(__file__).resolve().parents[1]

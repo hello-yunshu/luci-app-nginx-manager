@@ -9,7 +9,7 @@ import openwrt_targets
 
 class OpenWrtTargetsTemplateTests(unittest.TestCase):
     def test_local_copy_carries_shared_template_marker(self):
-        self.assertEqual(openwrt_targets.TEMPLATE_VERSION, "1.0.0")
+        self.assertEqual(openwrt_targets.TEMPLATE_VERSION, "1.0.1")
         self.assertEqual(openwrt_targets.TEMPLATE_PROFILE, "pkgtype-sdk")
 
     def test_matrix_matches_metadata(self):

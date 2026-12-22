@@ -106,7 +106,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: hello-yunshu/openwrt-release-automation
-          ref: v1.0.0
+          ref: v1.0.1
           path: .openwrt-release-automation
 
       - name: Contract and behaviour tests
