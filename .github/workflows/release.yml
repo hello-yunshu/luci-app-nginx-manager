@@ -102,6 +102,13 @@ jobs:
             root/etc/init.d/nginx_manager \
             root/etc/uci-defaults/90-luci-app-nginx-manager
 
+      - name: Checkout shared OpenWrt watcher runtime
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: hello-yunshu/openwrt-release-automation
+          ref: v1.0.0
+          path: .openwrt-release-automation
+
       - name: Contract and behaviour tests
         run: |
           bash tests/log-stderr-bounded.sh

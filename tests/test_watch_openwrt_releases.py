@@ -1,3 +1,4 @@
+import os
 import sys
 import tempfile
 import unittest
@@ -5,8 +6,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+shared_candidates = [
+    os.environ.get("OPENWRT_RELEASE_AUTOMATION_SRC"),
+    ROOT / ".openwrt-release-automation" / "src",
+    ROOT.parent / "openwrt-release-automation" / "src",
+]
+for candidate in shared_candidates:
+    if candidate and Path(candidate).is_dir():
+        sys.path.insert(0, str(candidate))
+        break
+else:
+    raise RuntimeError("openwrt-release-automation shared source not found; set OPENWRT_RELEASE_AUTOMATION_SRC")
 import openwrt_targets
-import watch_openwrt_releases as watch
+from openwrt_release_automation.adapters import targets_registry as watch
 
 
 def bump(version):

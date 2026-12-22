@@ -206,5 +206,12 @@ jobs:
       - name: Generator and rpc behaviour tests
         run: bash tests/gen-rpc-behaviour.sh
 
+      - name: Checkout shared OpenWrt watcher runtime
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: hello-yunshu/openwrt-release-automation
+          ref: v1.0.0
+          path: .openwrt-release-automation
+
       - name: OpenWrt watcher tests
         run: python3 tests/test_watch_openwrt_releases.py
