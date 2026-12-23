@@ -19,3 +19,8 @@ config global 'global'
 	option ssl_session_tickets '1'
 	option http3_stream_buffer_size ''
 	option core_config_initialized '0'
+
+# Beginner guide dismiss state (versioned guide IDs, comma separated).
+config guide 'onboarding'
+	option seen ''
+	option replay '0'

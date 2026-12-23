@@ -5,6 +5,7 @@
 'require ui';
 'require rpc';
 'require nginx-manager/utils as utils';
+'require nginx-manager/onboarding as onboarding';
 
 var callListSites = rpc.declare({
 	object: 'nginx_manager',
@@ -305,26 +306,63 @@ function buildSiteTable(sites) {
 
 return view.extend({
 	load: function() {
-		return callListSites().catch(function(err) {
-			console.error('nginx-manager: sites load failed', err);
-			return { _loadError: err };
-		});
+		return Promise.all([
+			callListSites().catch(function(err) {
+				console.error('nginx-manager: sites load failed', err);
+				return { _loadError: err };
+			}),
+			onboarding.readState()
+		]);
 	},
 
 	render: function(data) {
-		var sites = (data && data.sites) || [];
+		var siteData = (data && data[0]) || {};
+		var guideState = (data && data[1]) || {};
+		var seenGuides = onboarding.parseSeen(guideState);
+		var replayGuide = !!guideState.replay;
+		var sites = (siteData && siteData.sites) || [];
 
 		var container = E('div', { 'class': 'cbi-map' });
 
 		utils.loadSharedCSS();
 
-		if (data && data._loadError) {
+		if (siteData && siteData._loadError) {
 			container.appendChild(E('h2', { 'name': 'content' }, _('Sites')));
-			container.appendChild(utils.errorPanel(_('Unable to load sites'), _('Retry the page; if it keeps failing, check the service log.'), data._loadError));
+			container.appendChild(utils.errorPanel(_('Unable to load sites'), _('Retry the page; if it keeps failing, check the service log.'), siteData._loadError));
 			return utils.appendFooter(container, utils.FOOTER_OPTIONS);
 		}
 
 		container.appendChild(E('h2', { 'name': 'content' }, _('Sites')));
+
+		if (replayGuide || !onboarding.isSeen(seenGuides, onboarding.BASIC_GUIDE_ID)) {
+			var sitesGuideBody = [];
+			if (sites.length === 0) {
+				sitesGuideBody.push(E('p', {}, _('You do not need to configure everything at once. Start with one site; you can add more later.')));
+				sitesGuideBody.push(E('ol', { 'class': 'nm-guide-list' }, [
+					E('li', {}, _('Click Add Site below. Choose a type: reverse proxy forwards to a local service, static serves files, redirect forwards elsewhere, custom lets you write a server block.')),
+					E('li', {}, _('On the next page, set Server Name and Listening Port, then fill the backend, root, or target field that matches the type.')),
+					E('li', {}, _('Click Save & Apply. Nginx Manager generates the config, tests it, and reloads Nginx.'))
+				]));
+				sitesGuideBody.push(E('p', { 'class': 'cbi-value-description' }, _('HTTPS certificates are optional. Add one in Certificates first if the site should use SSL.')));
+			} else {
+				var enabledCount = sites.filter(function(site) { return site.enabled === '1'; }).length;
+				if (enabledCount === 0) {
+					sitesGuideBody.push(E('p', {}, _('You already have sites, but all are disabled. Use Enable in the table below to activate one, then return to Overview to verify the configuration.')));
+				} else {
+					sitesGuideBody.push(E('p', {}, _('You already have enabled sites. Use the table below to edit them, or return to Overview to run the configuration test.')));
+				}
+			}
+			sitesGuideBody.push(E('div', { 'class': 'ys-actions' }, [
+				E('a', { 'class': 'btn cbi-button', 'href': L.url('admin/services/nginx-manager/overview') }, [ _('Back to overview') ])
+			]));
+			container.appendChild(E('div', { 'class': 'cbi-section nm-guide', 'data-nm-guide': 'sites' }, [
+				E('div', { 'class': 'nm-guide-head' }, [
+					E('h3', {}, [ _('Start with one site') ]),
+					onboarding.createDismissButton(seenGuides)
+				]),
+				E('p', { 'class': 'nm-guide-intro' }, [ _('Follow these steps to create a working site. You can change or delete it later.') ])
+			].concat(sitesGuideBody)));
+		}
 
 		var headerSection = E('div', { 'class': 'cbi-section' });
 

@@ -1637,3 +1637,171 @@ msgstr "原始输出"
 
 msgid "Leave empty to redirect requests arriving on port 80. Requires an SSL certificate."
 msgstr "留空时从 80 端口跳转；需要已选择 SSL 证书。"
+
+msgid "A site is created and enabled."
+msgstr "站点已创建并启用。"
+
+msgid "Add a reverse proxy, static website, redirect, or custom server block. You only need one to start."
+msgstr "可以添加反向代理、静态网站、重定向或自定义 server 块；先配置一个即可。"
+
+msgid "After a site is enabled, run a configuration test and reload Nginx."
+msgstr "启用站点后，运行配置测试并重载 Nginx。"
+
+msgid "After the certificate is ready, open Sites, edit the site, select the certificate under SSL, and save."
+msgstr "证书就绪后，打开站点页编辑站点，在 SSL 中选择该证书并保存。"
+
+msgid "All set"
+msgstr "全部就绪"
+
+msgid "Back to overview"
+msgstr "返回概览"
+
+msgid "Beginner guide"
+msgstr "新手引导"
+
+msgid "Check the Nginx service"
+msgstr "确认 Nginx 服务"
+
+msgid "Click Add Certificate below and choose a type: Manual (upload existing files), Self-Signed (testing only), or Auto (ACME) for Let's Encrypt."
+msgstr "点击下方「添加证书」并选择类型：手动（上传已有文件）、自签名（仅用于测试）或自动（ACME，用于 Let's Encrypt）。"
+
+msgid "Click Add Site below. Choose a type: reverse proxy forwards to a local service, static serves files, redirect forwards elsewhere, custom lets you write a server block."
+msgstr "点击下方「添加站点」，选择类型：反向代理转发到本机服务，静态网站提供文件，重定向转发到其他地址，自定义则直接编写 server 块。"
+
+msgid "Click Save & Apply. Nginx Manager generates the config, tests it, and reloads Nginx."
+msgstr "点击「保存并应用」，Nginx Manager 会生成配置、测试并重载 Nginx。"
+
+msgid "Create and enable a site"
+msgstr "创建并启用站点"
+
+msgid "Create the first site"
+msgstr "创建第一个站点"
+
+msgid "Done"
+msgstr "已完成"
+
+msgid "Enable a site"
+msgstr "启用一个站点"
+
+msgid "Enter the domain. For Auto (ACME), choose HTTP-01 or DNS-01 validation and fill in the requested fields."
+msgstr "填写域名。选择自动（ACME）时，再选择 HTTP-01 或 DNS-01 验证方式并填写对应信息。"
+
+msgid "Everything is ready"
+msgstr "已全部就绪"
+
+msgid "Follow the highlighted step. You only need one site to get started; HTTPS certificates are optional and can be added later."
+msgstr "按高亮步骤操作即可。先让一个站点正常工作；HTTPS 证书是可选的，可以稍后再添加。"
+
+msgid "Follow these steps to create a working site. You can change or delete it later."
+msgstr "按以下步骤创建一个可用站点，之后可以随时修改或删除。"
+
+msgid "HTTPS certificates are optional. Add one in Certificates first if the site should use SSL."
+msgstr "HTTPS 证书是可选的；如果站点需要使用 SSL，请先在证书页创建证书。"
+
+msgid "HTTPS is optional"
+msgstr "HTTPS 是可选的"
+
+msgid "Hide guide"
+msgstr "收起引导"
+
+msgid "Needs your action"
+msgstr "需要你操作"
+
+msgid "Needs your attention"
+msgstr "需要处理"
+
+msgid "Next step"
+msgstr "下一步"
+
+msgid "Nginx is not running. Start the service before testing your first site."
+msgstr "Nginx 尚未运行，请先启动服务。"
+
+msgid "Nginx is running and ready to serve requests."
+msgstr "Nginx 正在运行，可以开始处理请求。"
+
+msgid "Nginx is running and your first site passed the configuration test. You can add HTTPS certificates or more sites later."
+msgstr "Nginx 正在运行，第一个站点已通过配置测试。之后可以继续添加 HTTPS 证书或更多站点。"
+
+msgid "On the next page, set Server Name and Listening Port, then fill the backend, root, or target field that matches the type."
+msgstr "在编辑页填写域名（Server Name）和监听端口，再填写对应模式需要的内容：后端地址、根目录或跳转目标。"
+
+msgid "Open Sites"
+msgstr "打开站点"
+
+msgid "Plain HTTP sites can work without a certificate. Add a certificate when you want HTTPS or need a secure login page."
+msgstr "普通 HTTP 站点不需要证书也能工作；需要 HTTPS 或安全登录时再添加证书。"
+
+msgid "Please wait"
+msgstr "请稍候"
+
+msgid "Retry"
+msgstr "重试"
+
+msgid "Run Test Config to verify the current configuration before using the site."
+msgstr "请先运行「测试配置」，确认当前配置可用。"
+
+msgid "Service status is unavailable. Retry to load it."
+msgstr "无法读取服务状态，请重试。"
+
+msgid "Show guide again"
+msgstr "重新显示引导"
+
+msgid "Show the beginner guide again on Overview, Sites, and Certificates."
+msgstr "在概览、站点和证书页重新显示新手引导。"
+
+msgid "Site list is unavailable. Retry to load it."
+msgstr "无法读取站点列表，请重试。"
+
+msgid "Start Nginx"
+msgstr "启动 Nginx"
+
+msgid "Start here"
+msgstr "从这里开始"
+
+msgid "Start with one site"
+msgstr "从一个站点开始"
+
+msgid "Test and apply the configuration"
+msgstr "测试并应用配置"
+
+msgid "The configuration test passed and Nginx is running with an enabled site."
+msgstr "配置测试已通过，Nginx 正在运行且已有启用站点。"
+
+msgid "The configuration test passed. Start Nginx from the first step."
+msgstr "配置测试已通过，请先从第一步启动 Nginx。"
+
+msgid "The last configuration test failed. Fix the error in Sites or Core Config, then test again."
+msgstr "最近一次配置测试失败，请先在站点或核心配置中修正错误，然后重新测试。"
+
+msgid "Turn on Nginx"
+msgstr "启动 Nginx"
+
+msgid "Unable to save guide state: "
+msgstr "无法保存引导状态："
+
+msgid "Unable to verify the applied configuration. Reload and try again."
+msgstr "无法确认已应用的配置，请刷新页面后重试。"
+
+msgid "Waiting"
+msgstr "等待中"
+
+msgid "Waiting for service status."
+msgstr "正在等待服务状态。"
+
+msgid "Waiting for the site list."
+msgstr "正在等待站点列表。"
+
+msgid "You already have certificates. Open Sites to bind one to a site."
+msgstr "已有证书，请到站点页将其绑定到站点。"
+
+msgid "You already have enabled sites. Use the table below to edit them, or return to Overview to run the configuration test."
+msgstr "已有启用的站点，可以在下方表格中编辑，或回到概览运行配置测试。"
+
+msgid "You already have sites, but all are disabled. Use Enable in the table below to activate one, then return to Overview to verify the configuration."
+msgstr "已有站点但全部处于停用状态，请在下方表格中启用一个站点，然后回到概览验证配置。"
+
+msgid "You do not need to configure everything at once. Start with one site; you can add more later."
+msgstr "不需要一次配置全部内容，先完成一个站点即可，之后随时可以添加。"
+
+msgid "You have sites, but none are enabled yet. Enable one in Sites so Nginx can serve it."
+msgstr "已有站点，但尚未启用。请在站点页启用一个站点。"

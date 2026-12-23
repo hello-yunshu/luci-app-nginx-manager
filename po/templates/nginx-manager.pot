@@ -1637,3 +1637,171 @@ msgstr ""
 
 msgid "Leave empty to redirect requests arriving on port 80. Requires an SSL certificate."
 msgstr ""
+
+msgid "A site is created and enabled."
+msgstr ""
+
+msgid "Add a reverse proxy, static website, redirect, or custom server block. You only need one to start."
+msgstr ""
+
+msgid "After a site is enabled, run a configuration test and reload Nginx."
+msgstr ""
+
+msgid "After the certificate is ready, open Sites, edit the site, select the certificate under SSL, and save."
+msgstr ""
+
+msgid "All set"
+msgstr ""
+
+msgid "Back to overview"
+msgstr ""
+
+msgid "Beginner guide"
+msgstr ""
+
+msgid "Check the Nginx service"
+msgstr ""
+
+msgid "Click Add Certificate below and choose a type: Manual (upload existing files), Self-Signed (testing only), or Auto (ACME) for Let's Encrypt."
+msgstr ""
+
+msgid "Click Add Site below. Choose a type: reverse proxy forwards to a local service, static serves files, redirect forwards elsewhere, custom lets you write a server block."
+msgstr ""
+
+msgid "Click Save & Apply. Nginx Manager generates the config, tests it, and reloads Nginx."
+msgstr ""
+
+msgid "Create and enable a site"
+msgstr ""
+
+msgid "Create the first site"
+msgstr ""
+
+msgid "Done"
+msgstr ""
+
+msgid "Enable a site"
+msgstr ""
+
+msgid "Enter the domain. For Auto (ACME), choose HTTP-01 or DNS-01 validation and fill in the requested fields."
+msgstr ""
+
+msgid "Everything is ready"
+msgstr ""
+
+msgid "Follow the highlighted step. You only need one site to get started; HTTPS certificates are optional and can be added later."
+msgstr ""
+
+msgid "Follow these steps to create a working site. You can change or delete it later."
+msgstr ""
+
+msgid "HTTPS certificates are optional. Add one in Certificates first if the site should use SSL."
+msgstr ""
+
+msgid "HTTPS is optional"
+msgstr ""
+
+msgid "Hide guide"
+msgstr ""
+
+msgid "Needs your action"
+msgstr ""
+
+msgid "Needs your attention"
+msgstr ""
+
+msgid "Next step"
+msgstr ""
+
+msgid "Nginx is not running. Start the service before testing your first site."
+msgstr ""
+
+msgid "Nginx is running and ready to serve requests."
+msgstr ""
+
+msgid "Nginx is running and your first site passed the configuration test. You can add HTTPS certificates or more sites later."
+msgstr ""
+
+msgid "On the next page, set Server Name and Listening Port, then fill the backend, root, or target field that matches the type."
+msgstr ""
+
+msgid "Open Sites"
+msgstr ""
+
+msgid "Plain HTTP sites can work without a certificate. Add a certificate when you want HTTPS or need a secure login page."
+msgstr ""
+
+msgid "Please wait"
+msgstr ""
+
+msgid "Retry"
+msgstr ""
+
+msgid "Run Test Config to verify the current configuration before using the site."
+msgstr ""
+
+msgid "Service status is unavailable. Retry to load it."
+msgstr ""
+
+msgid "Show guide again"
+msgstr ""
+
+msgid "Show the beginner guide again on Overview, Sites, and Certificates."
+msgstr ""
+
+msgid "Site list is unavailable. Retry to load it."
+msgstr ""
+
+msgid "Start Nginx"
+msgstr ""
+
+msgid "Start here"
+msgstr ""
+
+msgid "Start with one site"
+msgstr ""
+
+msgid "Test and apply the configuration"
+msgstr ""
+
+msgid "The configuration test passed and Nginx is running with an enabled site."
+msgstr ""
+
+msgid "The configuration test passed. Start Nginx from the first step."
+msgstr ""
+
+msgid "The last configuration test failed. Fix the error in Sites or Core Config, then test again."
+msgstr ""
+
+msgid "Turn on Nginx"
+msgstr ""
+
+msgid "Unable to save guide state: "
+msgstr ""
+
+msgid "Unable to verify the applied configuration. Reload and try again."
+msgstr ""
+
+msgid "Waiting"
+msgstr ""
+
+msgid "Waiting for service status."
+msgstr ""
+
+msgid "Waiting for the site list."
+msgstr ""
+
+msgid "You already have certificates. Open Sites to bind one to a site."
+msgstr ""
+
+msgid "You already have enabled sites. Use the table below to edit them, or return to Overview to run the configuration test."
+msgstr ""
+
+msgid "You already have sites, but all are disabled. Use Enable in the table below to activate one, then return to Overview to verify the configuration."
+msgstr ""
+
+msgid "You do not need to configure everything at once. Start with one site; you can add more later."
+msgstr ""
+
+msgid "You have sites, but none are enabled yet. Enable one in Sites so Nginx can serve it."
+msgstr ""

@@ -1638,3 +1638,171 @@ msgstr "Salida original"
 
 msgid "Leave empty to redirect requests arriving on port 80. Requires an SSL certificate."
 msgstr "Déjalo vacío para redirigir las peticiones que llegan al puerto 80. Requiere un certificado SSL."
+
+msgid "A site is created and enabled."
+msgstr "Se ha creado y activado un sitio."
+
+msgid "Add a reverse proxy, static website, redirect, or custom server block. You only need one to start."
+msgstr "Añade un proxy inverso, sitio web estático, redirección o bloque de servidor personalizado. Solo necesitas uno para empezar."
+
+msgid "After a site is enabled, run a configuration test and reload Nginx."
+msgstr "Cuando hayas activado un sitio, ejecuta una prueba de configuración y recarga Nginx."
+
+msgid "After the certificate is ready, open Sites, edit the site, select the certificate under SSL, and save."
+msgstr "Cuando el certificado esté listo, abre Sitios, edita el sitio, selecciona el certificado en SSL y guarda."
+
+msgid "All set"
+msgstr "Todo listo"
+
+msgid "Back to overview"
+msgstr "Volver al resumen"
+
+msgid "Beginner guide"
+msgstr "Guía para principiantes"
+
+msgid "Check the Nginx service"
+msgstr "Comprobar el servicio Nginx"
+
+msgid "Click Add Certificate below and choose a type: Manual (upload existing files), Self-Signed (testing only), or Auto (ACME) for Let's Encrypt."
+msgstr "Haz clic en Añadir certificado abajo y elige un tipo: Manual (subir archivos existentes), Autofirmado (solo para pruebas) o Automático (ACME) para Let's Encrypt."
+
+msgid "Click Add Site below. Choose a type: reverse proxy forwards to a local service, static serves files, redirect forwards elsewhere, custom lets you write a server block."
+msgstr "Haz clic en Añadir sitio abajo y elige un tipo: el proxy inverso reenvía a un servicio local, el sitio estático sirve archivos, la redirección envía a otra dirección y el personalizado permite escribir un bloque server."
+
+msgid "Click Save & Apply. Nginx Manager generates the config, tests it, and reloads Nginx."
+msgstr "Haz clic en Guardar y aplicar. Nginx Manager genera la configuración, la prueba y recarga Nginx."
+
+msgid "Create and enable a site"
+msgstr "Crear y activar un sitio"
+
+msgid "Create the first site"
+msgstr "Crear el primer sitio"
+
+msgid "Done"
+msgstr "Hecho"
+
+msgid "Enable a site"
+msgstr "Activar un sitio"
+
+msgid "Enter the domain. For Auto (ACME), choose HTTP-01 or DNS-01 validation and fill in the requested fields."
+msgstr "Introduce el dominio. Para Automático (ACME), elige la validación HTTP-01 o DNS-01 y completa los campos solicitados."
+
+msgid "Everything is ready"
+msgstr "Todo está listo"
+
+msgid "Follow the highlighted step. You only need one site to get started; HTTPS certificates are optional and can be added later."
+msgstr "Sigue el paso resaltado. Solo necesitas un sitio para empezar; los certificados HTTPS son opcionales y puedes añadirlos más tarde."
+
+msgid "Follow these steps to create a working site. You can change or delete it later."
+msgstr "Sigue estos pasos para crear un sitio funcional. Puedes cambiarlo o eliminarlo más tarde."
+
+msgid "HTTPS certificates are optional. Add one in Certificates first if the site should use SSL."
+msgstr "Los certificados HTTPS son opcionales. Añade uno primero en Certificados si el sitio debe usar SSL."
+
+msgid "HTTPS is optional"
+msgstr "HTTPS es opcional"
+
+msgid "Hide guide"
+msgstr "Ocultar guía"
+
+msgid "Needs your action"
+msgstr "Requiere tu acción"
+
+msgid "Needs your attention"
+msgstr "Requiere tu atención"
+
+msgid "Next step"
+msgstr "Siguiente paso"
+
+msgid "Nginx is not running. Start the service before testing your first site."
+msgstr "Nginx no está en ejecución. Inicia el servicio antes de probar tu primer sitio."
+
+msgid "Nginx is running and ready to serve requests."
+msgstr "Nginx está en ejecución y listo para atender solicitudes."
+
+msgid "Nginx is running and your first site passed the configuration test. You can add HTTPS certificates or more sites later."
+msgstr "Nginx está en ejecución y tu primer sitio superó la prueba de configuración. Puedes añadir certificados HTTPS o más sitios más tarde."
+
+msgid "On the next page, set Server Name and Listening Port, then fill the backend, root, or target field that matches the type."
+msgstr "En la página siguiente, define el nombre del servidor y el puerto de escucha, y completa el campo de backend, raíz o destino según el tipo."
+
+msgid "Open Sites"
+msgstr "Abrir Sitios"
+
+msgid "Plain HTTP sites can work without a certificate. Add a certificate when you want HTTPS or need a secure login page."
+msgstr "Los sitios HTTP simples pueden funcionar sin certificado. Añade uno cuando quieras HTTPS o necesites una página de inicio de sesión segura."
+
+msgid "Please wait"
+msgstr "Espera por favor"
+
+msgid "Retry"
+msgstr "Reintentar"
+
+msgid "Run Test Config to verify the current configuration before using the site."
+msgstr "Ejecuta Probar configuración para verificar la configuración actual antes de usar el sitio."
+
+msgid "Service status is unavailable. Retry to load it."
+msgstr "El estado del servicio no está disponible. Reintenta para cargarlo."
+
+msgid "Show guide again"
+msgstr "Mostrar guía de nuevo"
+
+msgid "Show the beginner guide again on Overview, Sites, and Certificates."
+msgstr "Mostrar de nuevo la guía para principiantes en Resumen, Sitios y Certificados."
+
+msgid "Site list is unavailable. Retry to load it."
+msgstr "La lista de sitios no está disponible. Reintenta para cargarla."
+
+msgid "Start Nginx"
+msgstr "Iniciar Nginx"
+
+msgid "Start here"
+msgstr "Empieza aquí"
+
+msgid "Start with one site"
+msgstr "Empieza con un sitio"
+
+msgid "Test and apply the configuration"
+msgstr "Probar y aplicar la configuración"
+
+msgid "The configuration test passed and Nginx is running with an enabled site."
+msgstr "La prueba de configuración se superó y Nginx está en ejecución con un sitio activado."
+
+msgid "The configuration test passed. Start Nginx from the first step."
+msgstr "La prueba de configuración se superó. Inicia Nginx desde el primer paso."
+
+msgid "The last configuration test failed. Fix the error in Sites or Core Config, then test again."
+msgstr "La última prueba de configuración falló. Corrige el error en Sitios o Configuración principal y vuelve a probar."
+
+msgid "Turn on Nginx"
+msgstr "Activar Nginx"
+
+msgid "Unable to save guide state: "
+msgstr "No se pudo guardar el estado de la guía: "
+
+msgid "Unable to verify the applied configuration. Reload and try again."
+msgstr "No se pudo verificar la configuración aplicada. Recarga la página e inténtalo de nuevo."
+
+msgid "Waiting"
+msgstr "Esperando"
+
+msgid "Waiting for service status."
+msgstr "Esperando el estado del servicio."
+
+msgid "Waiting for the site list."
+msgstr "Esperando la lista de sitios."
+
+msgid "You already have certificates. Open Sites to bind one to a site."
+msgstr "Ya tienes certificados. Abre Sitios para vincular uno a un sitio."
+
+msgid "You already have enabled sites. Use the table below to edit them, or return to Overview to run the configuration test."
+msgstr "Ya tienes sitios activados. Usa la tabla de abajo para editarlos o vuelve al Resumen para ejecutar la prueba de configuración."
+
+msgid "You already have sites, but all are disabled. Use Enable in the table below to activate one, then return to Overview to verify the configuration."
+msgstr "Ya tienes sitios, pero todos están desactivados. Usa Activar en la tabla de abajo para activar uno y vuelve al Resumen para verificar la configuración."
+
+msgid "You do not need to configure everything at once. Start with one site; you can add more later."
+msgstr "No necesitas configurarlo todo a la vez. Empieza con un sitio; puedes añadir más más tarde."
+
+msgid "You have sites, but none are enabled yet. Enable one in Sites so Nginx can serve it."
+msgstr "Tienes sitios, pero ninguno está activado todavía. Activa uno en Sitios para que Nginx pueda servirlo."

@@ -1638,3 +1638,171 @@ msgstr "Не удалось загрузить состояние"
 
 msgid "Leave empty to redirect requests arriving on port 80. Requires an SSL certificate."
 msgstr "Оставьте пустым для перенаправления запросов с порта 80. Требуется SSL-сертификат."
+
+msgid "A site is created and enabled."
+msgstr "Сайт создан и включён."
+
+msgid "Add a reverse proxy, static website, redirect, or custom server block. You only need one to start."
+msgstr "Добавьте обратный прокси, статический сайт, перенаправление или пользовательский блок сервера. Для начала достаточно одного."
+
+msgid "After a site is enabled, run a configuration test and reload Nginx."
+msgstr "После включения сайта выполните проверку конфигурации и перезагрузите Nginx."
+
+msgid "After the certificate is ready, open Sites, edit the site, select the certificate under SSL, and save."
+msgstr "Когда сертификат будет готов, откройте «Сайты», отредактируйте сайт, выберите сертификат в разделе SSL и сохраните."
+
+msgid "All set"
+msgstr "Готово"
+
+msgid "Back to overview"
+msgstr "Назад к обзору"
+
+msgid "Beginner guide"
+msgstr "Руководство для начинающих"
+
+msgid "Check the Nginx service"
+msgstr "Проверить службу Nginx"
+
+msgid "Click Add Certificate below and choose a type: Manual (upload existing files), Self-Signed (testing only), or Auto (ACME) for Let's Encrypt."
+msgstr "Нажмите «Добавить сертификат» ниже и выберите тип: «Вручную» (загрузить существующие файлы), «Самоподписанный» (только для тестирования) или «Авто (ACME)» для Let's Encrypt."
+
+msgid "Click Add Site below. Choose a type: reverse proxy forwards to a local service, static serves files, redirect forwards elsewhere, custom lets you write a server block."
+msgstr "Нажмите «Добавить сайт» ниже и выберите тип: обратный прокси перенаправляет на локальную службу, статический сайт раздаёт файлы, перенаправление ведёт на другой адрес, а пользовательский позволяет написать блок server."
+
+msgid "Click Save & Apply. Nginx Manager generates the config, tests it, and reloads Nginx."
+msgstr "Нажмите «Сохранить и применить». Nginx Manager создаст конфигурацию, проверит её и перезагрузит Nginx."
+
+msgid "Create and enable a site"
+msgstr "Создать и включить сайт"
+
+msgid "Create the first site"
+msgstr "Создать первый сайт"
+
+msgid "Done"
+msgstr "Готово"
+
+msgid "Enable a site"
+msgstr "Включить сайт"
+
+msgid "Enter the domain. For Auto (ACME), choose HTTP-01 or DNS-01 validation and fill in the requested fields."
+msgstr "Укажите домен. Для «Авто (ACME)» выберите проверку HTTP-01 или DNS-01 и заполните необходимые поля."
+
+msgid "Everything is ready"
+msgstr "Всё готово"
+
+msgid "Follow the highlighted step. You only need one site to get started; HTTPS certificates are optional and can be added later."
+msgstr "Следуйте выделенному шагу. Для начала достаточно одного сайта; HTTPS-сертификаты необязательны, их можно добавить позже."
+
+msgid "Follow these steps to create a working site. You can change or delete it later."
+msgstr "Выполните эти шаги, чтобы создать рабочий сайт. Позже его можно изменить или удалить."
+
+msgid "HTTPS certificates are optional. Add one in Certificates first if the site should use SSL."
+msgstr "HTTPS-сертификаты необязательны. Если сайту нужен SSL, сначала добавьте сертификат в разделе «Сертификаты»."
+
+msgid "HTTPS is optional"
+msgstr "HTTPS необязателен"
+
+msgid "Hide guide"
+msgstr "Скрыть руководство"
+
+msgid "Needs your action"
+msgstr "Требуется ваше действие"
+
+msgid "Needs your attention"
+msgstr "Требует внимания"
+
+msgid "Next step"
+msgstr "Следующий шаг"
+
+msgid "Nginx is not running. Start the service before testing your first site."
+msgstr "Nginx не запущен. Запустите службу перед проверкой первого сайта."
+
+msgid "Nginx is running and ready to serve requests."
+msgstr "Nginx запущен и готов обрабатывать запросы."
+
+msgid "Nginx is running and your first site passed the configuration test. You can add HTTPS certificates or more sites later."
+msgstr "Nginx запущен, и первый сайт прошёл проверку конфигурации. Позже можно добавить HTTPS-сертификаты или другие сайты."
+
+msgid "On the next page, set Server Name and Listening Port, then fill the backend, root, or target field that matches the type."
+msgstr "На следующей странице укажите имя сервера и порт прослушивания, затем заполните поле backend, корневого каталога или цели в зависимости от типа."
+
+msgid "Open Sites"
+msgstr "Открыть «Сайты»"
+
+msgid "Plain HTTP sites can work without a certificate. Add a certificate when you want HTTPS or need a secure login page."
+msgstr "Обычные HTTP-сайты могут работать без сертификата. Добавьте сертификат, если нужен HTTPS или безопасная страница входа."
+
+msgid "Please wait"
+msgstr "Подождите"
+
+msgid "Retry"
+msgstr "Повторить"
+
+msgid "Run Test Config to verify the current configuration before using the site."
+msgstr "Выполните «Проверить конфигурацию», чтобы убедиться в корректности текущей конфигурации перед использованием сайта."
+
+msgid "Service status is unavailable. Retry to load it."
+msgstr "Состояние службы недоступно. Повторите попытку загрузки."
+
+msgid "Show guide again"
+msgstr "Показать руководство снова"
+
+msgid "Show the beginner guide again on Overview, Sites, and Certificates."
+msgstr "Снова показать руководство для начинающих в разделах «Обзор», «Сайты» и «Сертификаты»."
+
+msgid "Site list is unavailable. Retry to load it."
+msgstr "Список сайтов недоступен. Повторите попытку загрузки."
+
+msgid "Start Nginx"
+msgstr "Запустить Nginx"
+
+msgid "Start here"
+msgstr "Начните здесь"
+
+msgid "Start with one site"
+msgstr "Начните с одного сайта"
+
+msgid "Test and apply the configuration"
+msgstr "Проверить и применить конфигурацию"
+
+msgid "The configuration test passed and Nginx is running with an enabled site."
+msgstr "Проверка конфигурации пройдена, Nginx запущен и имеет включённый сайт."
+
+msgid "The configuration test passed. Start Nginx from the first step."
+msgstr "Проверка конфигурации пройдена. Запустите Nginx с первого шага."
+
+msgid "The last configuration test failed. Fix the error in Sites or Core Config, then test again."
+msgstr "Последняя проверка конфигурации не пройдена. Исправьте ошибку в разделах «Сайты» или «Основная конфигурация», затем проверьте снова."
+
+msgid "Turn on Nginx"
+msgstr "Включить Nginx"
+
+msgid "Unable to save guide state: "
+msgstr "Не удалось сохранить состояние руководства: "
+
+msgid "Unable to verify the applied configuration. Reload and try again."
+msgstr "Не удалось подтвердить применённую конфигурацию. Перезагрузите страницу и повторите попытку."
+
+msgid "Waiting"
+msgstr "Ожидание"
+
+msgid "Waiting for service status."
+msgstr "Ожидание состояния службы."
+
+msgid "Waiting for the site list."
+msgstr "Ожидание списка сайтов."
+
+msgid "You already have certificates. Open Sites to bind one to a site."
+msgstr "Сертификаты уже есть. Откройте «Сайты», чтобы привязать сертификат к сайту."
+
+msgid "You already have enabled sites. Use the table below to edit them, or return to Overview to run the configuration test."
+msgstr "Уже есть включённые сайты. Редактируйте их в таблице ниже или вернитесь в «Обзор», чтобы выполнить проверку конфигурации."
+
+msgid "You already have sites, but all are disabled. Use Enable in the table below to activate one, then return to Overview to verify the configuration."
+msgstr "Сайты уже есть, но все отключены. Включите один из них кнопкой в таблице ниже, затем вернитесь в «Обзор» для проверки конфигурации."
+
+msgid "You do not need to configure everything at once. Start with one site; you can add more later."
+msgstr "Не нужно настраивать всё сразу. Начните с одного сайта; остальные можно добавить позже."
+
+msgid "You have sites, but none are enabled yet. Enable one in Sites so Nginx can serve it."
+msgstr "Сайты есть, но ни один пока не включён. Включите сайт в разделе «Сайты», чтобы Nginx мог его обслуживать."

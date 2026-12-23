@@ -14,6 +14,7 @@
 			"uci": [ "nginx_manager" ],
 			"ubus": {
 				"file": [ "list", "read", "stat", "lstat" ],
+				"uci": [ "changes", "get" ],
 				"nginx_manager": [
 					"status",
 					"check_env",
@@ -47,6 +48,7 @@
 			"uci": [ "nginx_manager" ],
 			"ubus": {
 				"file": [ "list", "read", "write", "stat", "lstat" ],
+				"uci": [ "add", "apply", "confirm", "delete", "order", "rename", "set" ],
 				"nginx_manager": [
 					"set_site",
 					"delete_site",

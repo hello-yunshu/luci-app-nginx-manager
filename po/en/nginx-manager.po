@@ -1637,3 +1637,171 @@ msgstr "Unable to load status"
 
 msgid "Leave empty to redirect requests arriving on port 80. Requires an SSL certificate."
 msgstr "Leave empty to redirect requests arriving on port 80. Requires an SSL certificate."
+
+msgid "A site is created and enabled."
+msgstr "A site is created and enabled."
+
+msgid "Add a reverse proxy, static website, redirect, or custom server block. You only need one to start."
+msgstr "Add a reverse proxy, static website, redirect, or custom server block. You only need one to start."
+
+msgid "After a site is enabled, run a configuration test and reload Nginx."
+msgstr "After a site is enabled, run a configuration test and reload Nginx."
+
+msgid "After the certificate is ready, open Sites, edit the site, select the certificate under SSL, and save."
+msgstr "After the certificate is ready, open Sites, edit the site, select the certificate under SSL, and save."
+
+msgid "All set"
+msgstr "All set"
+
+msgid "Back to overview"
+msgstr "Back to overview"
+
+msgid "Beginner guide"
+msgstr "Beginner guide"
+
+msgid "Check the Nginx service"
+msgstr "Check the Nginx service"
+
+msgid "Click Add Certificate below and choose a type: Manual (upload existing files), Self-Signed (testing only), or Auto (ACME) for Let's Encrypt."
+msgstr "Click Add Certificate below and choose a type: Manual (upload existing files), Self-Signed (testing only), or Auto (ACME) for Let's Encrypt."
+
+msgid "Click Add Site below. Choose a type: reverse proxy forwards to a local service, static serves files, redirect forwards elsewhere, custom lets you write a server block."
+msgstr "Click Add Site below. Choose a type: reverse proxy forwards to a local service, static serves files, redirect forwards elsewhere, custom lets you write a server block."
+
+msgid "Click Save & Apply. Nginx Manager generates the config, tests it, and reloads Nginx."
+msgstr "Click Save & Apply. Nginx Manager generates the config, tests it, and reloads Nginx."
+
+msgid "Create and enable a site"
+msgstr "Create and enable a site"
+
+msgid "Create the first site"
+msgstr "Create the first site"
+
+msgid "Done"
+msgstr "Done"
+
+msgid "Enable a site"
+msgstr "Enable a site"
+
+msgid "Enter the domain. For Auto (ACME), choose HTTP-01 or DNS-01 validation and fill in the requested fields."
+msgstr "Enter the domain. For Auto (ACME), choose HTTP-01 or DNS-01 validation and fill in the requested fields."
+
+msgid "Everything is ready"
+msgstr "Everything is ready"
+
+msgid "Follow the highlighted step. You only need one site to get started; HTTPS certificates are optional and can be added later."
+msgstr "Follow the highlighted step. You only need one site to get started; HTTPS certificates are optional and can be added later."
+
+msgid "Follow these steps to create a working site. You can change or delete it later."
+msgstr "Follow these steps to create a working site. You can change or delete it later."
+
+msgid "HTTPS certificates are optional. Add one in Certificates first if the site should use SSL."
+msgstr "HTTPS certificates are optional. Add one in Certificates first if the site should use SSL."
+
+msgid "HTTPS is optional"
+msgstr "HTTPS is optional"
+
+msgid "Hide guide"
+msgstr "Hide guide"
+
+msgid "Needs your action"
+msgstr "Needs your action"
+
+msgid "Needs your attention"
+msgstr "Needs your attention"
+
+msgid "Next step"
+msgstr "Next step"
+
+msgid "Nginx is not running. Start the service before testing your first site."
+msgstr "Nginx is not running. Start the service before testing your first site."
+
+msgid "Nginx is running and ready to serve requests."
+msgstr "Nginx is running and ready to serve requests."
+
+msgid "Nginx is running and your first site passed the configuration test. You can add HTTPS certificates or more sites later."
+msgstr "Nginx is running and your first site passed the configuration test. You can add HTTPS certificates or more sites later."
+
+msgid "On the next page, set Server Name and Listening Port, then fill the backend, root, or target field that matches the type."
+msgstr "On the next page, set Server Name and Listening Port, then fill the backend, root, or target field that matches the type."
+
+msgid "Open Sites"
+msgstr "Open Sites"
+
+msgid "Plain HTTP sites can work without a certificate. Add a certificate when you want HTTPS or need a secure login page."
+msgstr "Plain HTTP sites can work without a certificate. Add a certificate when you want HTTPS or need a secure login page."
+
+msgid "Please wait"
+msgstr "Please wait"
+
+msgid "Retry"
+msgstr "Retry"
+
+msgid "Run Test Config to verify the current configuration before using the site."
+msgstr "Run Test Config to verify the current configuration before using the site."
+
+msgid "Service status is unavailable. Retry to load it."
+msgstr "Service status is unavailable. Retry to load it."
+
+msgid "Show guide again"
+msgstr "Show guide again"
+
+msgid "Show the beginner guide again on Overview, Sites, and Certificates."
+msgstr "Show the beginner guide again on Overview, Sites, and Certificates."
+
+msgid "Site list is unavailable. Retry to load it."
+msgstr "Site list is unavailable. Retry to load it."
+
+msgid "Start Nginx"
+msgstr "Start Nginx"
+
+msgid "Start here"
+msgstr "Start here"
+
+msgid "Start with one site"
+msgstr "Start with one site"
+
+msgid "Test and apply the configuration"
+msgstr "Test and apply the configuration"
+
+msgid "The configuration test passed and Nginx is running with an enabled site."
+msgstr "The configuration test passed and Nginx is running with an enabled site."
+
+msgid "The configuration test passed. Start Nginx from the first step."
+msgstr "The configuration test passed. Start Nginx from the first step."
+
+msgid "The last configuration test failed. Fix the error in Sites or Core Config, then test again."
+msgstr "The last configuration test failed. Fix the error in Sites or Core Config, then test again."
+
+msgid "Turn on Nginx"
+msgstr "Turn on Nginx"
+
+msgid "Unable to save guide state: "
+msgstr "Unable to save guide state: "
+
+msgid "Unable to verify the applied configuration. Reload and try again."
+msgstr "Unable to verify the applied configuration. Reload and try again."
+
+msgid "Waiting"
+msgstr "Waiting"
+
+msgid "Waiting for service status."
+msgstr "Waiting for service status."
+
+msgid "Waiting for the site list."
+msgstr "Waiting for the site list."
+
+msgid "You already have certificates. Open Sites to bind one to a site."
+msgstr "You already have certificates. Open Sites to bind one to a site."
+
+msgid "You already have enabled sites. Use the table below to edit them, or return to Overview to run the configuration test."
+msgstr "You already have enabled sites. Use the table below to edit them, or return to Overview to run the configuration test."
+
+msgid "You already have sites, but all are disabled. Use Enable in the table below to activate one, then return to Overview to verify the configuration."
+msgstr "You already have sites, but all are disabled. Use Enable in the table below to activate one, then return to Overview to verify the configuration."
+
+msgid "You do not need to configure everything at once. Start with one site; you can add more later."
+msgstr "You do not need to configure everything at once. Start with one site; you can add more later."
+
+msgid "You have sites, but none are enabled yet. Enable one in Sites so Nginx can serve it."
+msgstr "You have sites, but none are enabled yet. Enable one in Sites so Nginx can serve it."

@@ -5,6 +5,7 @@
 'require ui';
 'require rpc';
 'require nginx-manager/utils as utils';
+'require nginx-manager/onboarding as onboarding';
 
 var DNS_API_INFO = {
 	'dns_cf':  { name: 'Cloudflare',       keys: [
@@ -689,26 +690,57 @@ function showEditCertModal(cert) {
 
 return view.extend({
 	load: function() {
-		return callListCerts().catch(function(err) {
-			console.error('nginx-manager: certificates load failed', err);
-			return { _loadError: err };
-		});
+		return Promise.all([
+			callListCerts().catch(function(err) {
+				console.error('nginx-manager: certificates load failed', err);
+				return { _loadError: err };
+			}),
+			onboarding.readState()
+		]);
 	},
 
 	render: function(data) {
-		var certs = (data && data.certs) || [];
+		var certData = (data && data[0]) || {};
+		var guideState = (data && data[1]) || {};
+		var seenGuides = onboarding.parseSeen(guideState);
+		var replayGuide = !!guideState.replay;
+		var certs = (certData && certData.certs) || [];
 
 		var container = E('div', { 'class': 'cbi-map' });
 
 		utils.loadSharedCSS();
 
-		if (data && data._loadError) {
+		if (certData && certData._loadError) {
 			container.appendChild(E('h2', { 'name': 'content' }, _('Certificates')));
-			container.appendChild(utils.errorPanel(_('Unable to load certificates'), _('Retry the page; if it keeps failing, check the service log.'), data._loadError));
+			container.appendChild(utils.errorPanel(_('Unable to load certificates'), _('Retry the page; if it keeps failing, check the service log.'), certData._loadError));
 			return utils.appendFooter(container, utils.FOOTER_OPTIONS);
 		}
 
 		container.appendChild(E('h2', { 'name': 'content' }, _('Certificates')));
+
+		if (replayGuide || !onboarding.isSeen(seenGuides, onboarding.BASIC_GUIDE_ID)) {
+			var certGuideActions = [
+				E('a', { 'class': 'btn cbi-button', 'href': L.url('admin/services/nginx-manager/overview') }, [ _('Back to overview') ])
+			];
+			if (certs.length > 0)
+				certGuideActions.push(E('a', { 'class': 'btn cbi-button cbi-button-action', 'href': L.url('admin/services/nginx-manager/sites') }, [ _('Open Sites') ]));
+			var certGuideBody = [
+				E('div', { 'class': 'nm-guide-head' }, [
+					E('h3', {}, [ _('HTTPS is optional') ]),
+					onboarding.createDismissButton(seenGuides)
+				]),
+				E('p', { 'class': 'nm-guide-intro' }, [ _('Plain HTTP sites can work without a certificate. Add a certificate when you want HTTPS or need a secure login page.') ]),
+				E('ol', { 'class': 'nm-guide-list' }, [
+					E('li', {}, _('Click Add Certificate below and choose a type: Manual (upload existing files), Self-Signed (testing only), or Auto (ACME) for Let\'s Encrypt.')),
+					E('li', {}, _('Enter the domain. For Auto (ACME), choose HTTP-01 or DNS-01 validation and fill in the requested fields.')),
+					E('li', {}, _('After the certificate is ready, open Sites, edit the site, select the certificate under SSL, and save.'))
+				])
+			];
+			if (certs.length > 0)
+				certGuideBody.push(E('p', { 'class': 'cbi-value-description' }, _('You already have certificates. Open Sites to bind one to a site.')));
+			certGuideBody.push(E('div', { 'class': 'ys-actions' }, certGuideActions));
+			container.appendChild(E('div', { 'class': 'cbi-section nm-guide', 'data-nm-guide': 'certificates' }, certGuideBody));
+		}
 
 		var headerSection = E('div', { 'class': 'cbi-section' });
 

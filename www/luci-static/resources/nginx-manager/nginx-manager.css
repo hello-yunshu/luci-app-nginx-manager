@@ -713,3 +713,94 @@ body:has(.ys-tool-footer) > footer {
 		margin-top: .15em;
 	}
 }
+
+/* ===== Beginner guide ===== */
+#maincontent .nm-guide {
+	--nm-guide-rule: color-mix(in srgb, currentColor 16%, transparent);
+	--nm-guide-inset: color-mix(in srgb, currentColor 4%, transparent);
+}
+#maincontent .nm-guide .nm-guide-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: .75rem;
+	margin-bottom: .5rem;
+}
+#maincontent .nm-guide .nm-guide-head > h3 { margin: 0; }
+#maincontent .nm-guide .nm-guide-intro { margin: 0 0 1rem; }
+#maincontent .nm-guide .nm-guide-next {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: .5rem;
+	justify-items: start;
+	margin: 0 0 1.25rem;
+	padding: 1rem 1.25rem;
+	border: 1px solid var(--nm-guide-rule);
+	border-inline-start: 4px solid var(--nm-guide-tone, var(--primary-color, #2f7df6));
+	border-radius: .5rem;
+	background: var(--nm-guide-inset);
+}
+#maincontent .nm-guide .nm-guide-next--done { --nm-guide-tone: #2e8b57; }
+#maincontent .nm-guide .nm-guide-next--action { --nm-guide-tone: #c97a00; }
+#maincontent .nm-guide .nm-guide-next--waiting { --nm-guide-tone: color-mix(in srgb, currentColor 35%, transparent); }
+#maincontent .nm-guide .nm-guide-next--blocked { --nm-guide-tone: #c94a4a; }
+#maincontent .nm-guide .nm-guide-next :is(h3, p) { margin: 0; }
+#maincontent .nm-guide .nm-guide-next-kicker {
+	font-size: .82em;
+	font-weight: 700;
+	letter-spacing: .04em;
+	opacity: .72;
+}
+#maincontent .nm-guide .nm-guide-next-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: .75rem;
+	margin-top: .25rem;
+}
+#maincontent .nm-guide .nm-guide-steps {
+	display: grid;
+	gap: .75rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+#maincontent .nm-guide .nm-guide-step {
+	display: grid;
+	gap: .35rem;
+	padding-top: .75rem;
+	border-top: 1px solid var(--nm-guide-rule);
+}
+#maincontent .nm-guide .nm-guide-step:first-child { padding-top: 0; border-top: 0; }
+#maincontent .nm-guide .nm-guide-step-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: .6rem;
+}
+#maincontent .nm-guide .nm-guide-step-number {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.65rem;
+	height: 1.65rem;
+	flex: 0 0 auto;
+	border: 1px solid var(--nm-guide-rule);
+	border-radius: 50%;
+	background: var(--nm-guide-inset);
+	font-weight: 700;
+	line-height: 1;
+}
+#maincontent .nm-guide .nm-guide-step-text { margin: 0; }
+#maincontent .nm-guide .nm-guide-list {
+	margin: .5rem 0 0;
+	padding-inline-start: 1.35rem;
+	display: grid;
+	gap: .4rem;
+}
+#maincontent .nm-guide .ys-actions { margin-top: .85rem; }
+@media (max-width: 600px) {
+	#maincontent .nm-guide .nm-guide-next { padding: .9rem 1rem; }
+	#maincontent .nm-guide .nm-guide-next-actions .btn { max-width: 100%; white-space: normal; }
+}

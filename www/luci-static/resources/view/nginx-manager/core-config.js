@@ -7,6 +7,7 @@
 'require uci';
 'require rpc';
 'require nginx-manager/utils as utils';
+'require nginx-manager/onboarding as onboarding';
 
 var callSyncCoreFromNginx = rpc.declare({
 	object: 'nginx_manager',
@@ -59,10 +60,13 @@ function parseSharedZone(value) {
 
 return view.extend({
 	load: function() {
-		return callSyncCoreFromNginx().catch(function(err) {
-			console.error('nginx-manager: core-config load failed', err);
-			return { _loadError: err };
-		});
+		return Promise.all([
+			callSyncCoreFromNginx().catch(function(err) {
+				console.error('nginx-manager: core-config load failed', err);
+				return { _loadError: err };
+			}),
+			onboarding.readState()
+		]);
 	},
 
 	formValue: function(option, fallback) {
@@ -192,12 +196,15 @@ return view.extend({
 	},
 
 	render: function(data) {
+		var coreData = (data && data[0]) || {};
+		var seenGuides = onboarding.parseSeen((data && data[1]) || {});
+
 		utils.loadSharedCSS();
 
-		if (data && data._loadError) {
+		if (coreData && coreData._loadError) {
 			var page = E('div', { 'class': 'cbi-map' });
 			page.appendChild(E('h2', { 'name': 'content' }, _('Core Config')));
-			page.appendChild(utils.errorPanel(_('Unable to load core config'), _('Retry the page; if it keeps failing, check the service log.'), data._loadError));
+			page.appendChild(utils.errorPanel(_('Unable to load core config'), _('Retry the page; if it keeps failing, check the service log.'), coreData._loadError));
 			return page;
 		}
 
@@ -278,6 +285,31 @@ return view.extend({
 			_('Directory for storing configuration backups.'));
 		o.rmempty = true;
 		o.placeholder = '/etc/nginx-manager/backups';
+
+		if (onboarding.isSeen(seenGuides, onboarding.BASIC_GUIDE_ID) && onboarding.canPersistGuide()) {
+			var guideReset = s3.option(form.Button, '_beginner_guide', _('Beginner guide'));
+			guideReset.inputtitle = _('Show guide again');
+			guideReset.inputstyle = 'action';
+			guideReset.description = _('Show the beginner guide again on Overview, Sites, and Certificates.');
+			guideReset.write = function() { return Promise.resolve(); };
+			guideReset.remove = function() { return Promise.resolve(); };
+			guideReset.onclick = function(ev) {
+				var button = ev && ev.currentTarget;
+				if (button) {
+					button.disabled = true;
+					button.textContent = _('Loading...');
+				}
+				return onboarding.resetSeen(onboarding.BASIC_GUIDE_ID, seenGuides).then(function() {
+					window.location.href = L.url('admin/services/nginx-manager/overview');
+				}).catch(function(error) {
+					if (button) {
+						button.disabled = false;
+						button.textContent = _('Show guide again');
+					}
+					ui.addNotification(null, E('p', {}, _('Unable to save guide state: ') + (error && error.message ? error.message : error)), 'error');
+				});
+			};
+		}
 
 	/* ========== SSL Settings ========== */
 		var s2 = m.section(form.TypedSection, 'global', _('SSL Settings'));

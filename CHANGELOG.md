@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.8.15-r1
+
+- Feature: add a beginner onboarding guide to Overview, Sites, and
+  Certificates, with persistent UCI state (`nginx_manager.onboarding.seen`
+  and `replay`). The guide can be hidden from each page, replayed from System
+  Behavior in Core Config, and does not reappear after normal completion.
+- UI: keep the overview status cards when onboarding is not active, and show
+  the guide as a dismissible card above the normal overview content.
+- i18n: add the onboarding strings to the template and all translation
+  catalogs, including Spanish and Russian.
+
 Release bodies are maintained in `.github/workflows/release.yml`; this file
 keeps the reviewable change summary for each `PKG_VERSION` / `PKG_RELEASE`.
 

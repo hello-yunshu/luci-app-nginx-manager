@@ -1,0 +1,149 @@
+'use strict';
+// SPDX-License-Identifier: AGPL-3.0-only
+
+'require uci';
+'require rpc';
+'require ui';
+'require baseclass';
+
+var ONBOARDING_CONFIG = 'nginx_manager';
+var ONBOARDING_SECTION = 'onboarding';
+var ONBOARDING_OPTION = 'seen';
+var BASIC_GUIDE_ID = 'basic';
+
+var callApplyUci = rpc.declare({ object: 'uci', method: 'apply', params: [ 'timeout', 'rollback' ], reject: true });
+var callConfirmUci = rpc.declare({ object: 'uci', method: 'confirm', reject: true });
+
+function parseSeen(value) {
+	if (value && typeof value === 'object' && !Array.isArray(value)) {
+		if (value._loadError)
+			return [];
+		value = value.seen;
+	}
+	if (Array.isArray(value))
+		return value.map(function(id) { return String(id).trim(); }).filter(Boolean);
+	return String(value || '').split(/[\s,]+/).filter(Boolean);
+}
+
+function isSeen(seen, id) {
+	return parseSeen(seen).indexOf(id) >= 0;
+}
+
+function readState() {
+	return uci.load(ONBOARDING_CONFIG).then(function() {
+		var seen = uci.get(ONBOARDING_CONFIG, ONBOARDING_SECTION, ONBOARDING_OPTION) || '';
+		var replay = uci.get(ONBOARDING_CONFIG, ONBOARDING_SECTION, 'replay') || '';
+		return {
+			seen: parseSeen(seen),
+			replay: String(replay).trim() === '1'
+		};
+	}).catch(function(error) {
+		console.error('nginx-manager: onboarding state load failed', error);
+		return { seen: [], replay: false };
+	});
+}
+
+function isUciNoData(error) {
+	var message = error && error.message ? error.message : String(error);
+	return error === 5 || /\bubus code 5\b/.test(message) || /No data|未收到数据/.test(message);
+}
+
+function applyAndConfirm() {
+	/* Confirm immediately so a page reload cannot leave the saved guide state
+	 * waiting for rollback. */
+	return callApplyUci(30, true).then(function(code) {
+		if (code === 5) return false;
+		if (code !== 0) throw new Error(_('Unable to verify the applied configuration. Reload and try again.'));
+		return callConfirmUci().then(function(confirmCode) {
+			if (confirmCode !== 0) throw new Error(_('Unable to verify the applied configuration. Reload and try again.'));
+			return true;
+		});
+	}, function(error) {
+		if (isUciNoData(error)) return false;
+		throw error;
+	});
+}
+
+var pendingSave = null;
+
+function persistState(seen, replay) {
+	if (pendingSave)
+		return pendingSave;
+	var values = parseSeen(seen);
+	var replayActive = !!replay;
+	var operation = uci.load(ONBOARDING_CONFIG).then(function() {
+		var section = uci.get(ONBOARDING_CONFIG, ONBOARDING_SECTION);
+		var sid = ONBOARDING_SECTION;
+		if (!section)
+			sid = uci.add(ONBOARDING_CONFIG, 'guide', ONBOARDING_SECTION) || ONBOARDING_SECTION;
+		if (values.length)
+			uci.set(ONBOARDING_CONFIG, sid, ONBOARDING_OPTION, values.join(','));
+		else
+			uci.unset(ONBOARDING_CONFIG, sid, ONBOARDING_OPTION);
+		if (replayActive)
+			uci.set(ONBOARDING_CONFIG, sid, 'replay', '1');
+		else
+			uci.unset(ONBOARDING_CONFIG, sid, 'replay');
+		return uci.save().then(applyAndConfirm);
+	});
+	pendingSave = operation.then(function(result) {
+		pendingSave = null;
+		return result;
+	}, function(error) {
+		pendingSave = null;
+		throw error;
+	});
+	return pendingSave;
+}
+
+function markSeen(id, currentlySeen) {
+	var ids = parseSeen(currentlySeen);
+	if (ids.indexOf(id) < 0)
+		ids.push(id);
+	return persistState(ids, false);
+}
+
+function resetSeen(id, currentlySeen) {
+	var ids = parseSeen(currentlySeen).filter(function(item) { return item != id; });
+	return persistState(ids, true);
+}
+
+function canPersistGuide() {
+	return !(typeof L !== 'undefined' && L.hasViewPermission && L.hasViewPermission() === false);
+}
+
+function createDismissButton(seenGuides) {
+	var button = E('button', {
+		'class': 'btn cbi-button',
+		'type': 'button',
+		'data-nm-guide-dismiss': '1'
+	}, [ _('Hide guide') ]);
+	if (!canPersistGuide())
+		button.disabled = true;
+	button.addEventListener('click', function() {
+		if (button.disabled || !canPersistGuide())
+			return;
+		var original = button.textContent;
+		button.disabled = true;
+		button.textContent = _('Saving...');
+		markSeen(BASIC_GUIDE_ID, seenGuides).then(function() {
+			window.location.reload();
+		}).catch(function(error) {
+			button.disabled = false;
+			button.textContent = original;
+			ui.addNotification(null, E('p', {}, _('Unable to save guide state: ') + (error && error.message ? error.message : error)), 'error');
+		});
+	});
+	return button;
+}
+
+return baseclass.extend({
+	BASIC_GUIDE_ID: BASIC_GUIDE_ID,
+	parseSeen: parseSeen,
+	isSeen: isSeen,
+	readState: readState,
+	markSeen: markSeen,
+	resetSeen: resetSeen,
+	canPersistGuide: canPersistGuide,
+	createDismissButton: createDismissButton
+});
