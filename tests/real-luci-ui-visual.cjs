@@ -364,7 +364,7 @@ async function capture(page, theme, route, width, height, label, checkTitle = tr
 			const footerMark = footer && footer.querySelector('.ys-tool-footer-mark');
 			const footerSocial = footer && footer.querySelector('.ys-tool-footer-link.github');
 			const footerLabel = footerSocial && footerSocial.querySelector('.ys-tool-footer-link-label');
-			const footerCssFresh = resources.some(src => src.includes('nginx-manager.css') && src.includes('ui=footer-pm-match-1'));
+			const footerCssFresh = resources.some(src => src.includes('nginx-manager.css') && /[?&]ui=[^&]*footer-pm-match-[0-9]+/.test(src));
 			const footerMarkHeight = footerMark ? footerMark.getBoundingClientRect().height : null;
 			const footerSocialRect = footerSocial && footerSocial.getBoundingClientRect();
 			const footerLabelRect = footerLabel && footerLabel.getBoundingClientRect();
