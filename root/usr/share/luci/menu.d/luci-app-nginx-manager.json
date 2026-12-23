@@ -3,8 +3,7 @@
 		"title": "Nginx Manager",
 		"order": 60,
 		"action": {
-			"type": "view",
-			"path": "nginx-manager/overview"
+			"type": "firstchild"
 		},
 		"depends": {
 			"acl": [ "luci-app-nginx-manager" ],
