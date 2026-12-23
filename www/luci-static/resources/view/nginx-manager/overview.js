@@ -126,15 +126,12 @@ return view.extend({
 
 		var nonManagedCount = parseInt(status.non_managed_configs) || 0;
 		var nonManagedNames = (status.non_managed_names || '').split(',').filter(Boolean);
-		var nonManagedValueAttrs = { 'class': 'nm-stat-value' + (nonManagedCount > 0 ? ' orange' : '') };
-		if (nonManagedCount > 0 && nonManagedNames.length > 0) {
-			nonManagedValueAttrs['title'] = nonManagedNames.join(', ');
-		}
-		var nonManagedChildren = [
-			E('div', nonManagedValueAttrs, String(nonManagedCount)),
-			E('div', { 'class': 'nm-stat-label' }, _('Non-Managed Configs'))
-		];
-		statsGrid.appendChild(E('div', { 'class': 'cbi-section nm-stat-card' }, nonManagedChildren));
+
+		var certValueEl = E('div', { 'class': 'nm-stat-value' }, '-');
+		statsGrid.appendChild(E('div', { 'class': 'cbi-section nm-stat-card' }, [
+			certValueEl,
+			E('div', { 'class': 'nm-stat-label' }, _('Certificate Expiry'))
+		]));
 
 		var sslLabel = status.ssl_module === '1' ? _('Enabled') : _('Disabled');
 		var sslClass = status.ssl_module === '1' ? 'nm-stat-value green' : 'nm-stat-value orange';
@@ -272,6 +269,16 @@ return view.extend({
 			E('td', { 'class': 'td' }, !status.last_reload || status.last_reload === 'unknown' ? _('Unknown') : status.last_reload)
 		]));
 
+		if (nonManagedCount > 0) {
+			var nonManagedText = String(nonManagedCount);
+			if (nonManagedNames.length)
+				nonManagedText += ' (' + nonManagedNames.join(', ') + ')';
+			infoTable.appendChild(E('tr', { 'class': 'tr' }, [
+				E('th', { 'class': 'th', 'scope': 'row' }, _('Non-Managed Configs')),
+				E('td', { 'class': 'td' }, nonManagedText)
+			]));
+		}
+
 		infoSection.appendChild(infoTable);
 		container.appendChild(infoSection);
 
@@ -322,11 +329,34 @@ return view.extend({
 			while (certHost.firstChild)
 				certHost.removeChild(certHost.firstChild);
 
-			certExpiry = certExpiry || { certificates: [] };
-			if (!certExpiry.certificates || !certExpiry.certificates.length)
+			certValueEl.removeAttribute('title');
+			if (!certExpiry) {
+				certValueEl.textContent = _('Unknown');
 				return;
+			}
 
-			var expiring = certExpiry.certificates.filter(function(c) {
+			var certificates = certExpiry.certificates || [];
+			var dated = certificates.filter(function(c) {
+				return c.days_remaining !== undefined && !isNaN(parseInt(c.days_remaining));
+			});
+			if (!dated.length) {
+				certValueEl.textContent = _('None');
+				return;
+			}
+
+			function daysText(days) {
+				return days < 0 ? _('Expired') : _('%d days').replace('%d', days);
+			}
+
+			var nearest = dated.reduce(function(a, b) {
+				return parseInt(b.days_remaining) < parseInt(a.days_remaining) ? b : a;
+			});
+			certValueEl.textContent = daysText(parseInt(nearest.days_remaining));
+			certValueEl.setAttribute('title', dated.map(function(c) {
+				return c.name + ': ' + daysText(parseInt(c.days_remaining));
+			}).join(', '));
+
+			var expiring = certificates.filter(function(c) {
 				return c.days_remaining !== undefined && parseInt(c.days_remaining) < 30;
 			});
 			if (!expiring.length)
@@ -363,7 +393,7 @@ return view.extend({
 				renderEnvTable({});
 			});
 			callCheckCertExpiry().then(renderCertExpiry).catch(function() {
-				renderCertExpiry({ certificates: [] });
+				renderCertExpiry(null);
 			});
 		}, 0);
 

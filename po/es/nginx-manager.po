@@ -10,6 +10,9 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "%d days"
+msgstr "%d días"
+
 msgid "-- None --"
 msgstr "-- Ninguno --"
 
@@ -501,6 +504,9 @@ msgstr "No hay sitios configurados. Pulsa «Añadir sitio» para crear uno."
 
 msgid "Non-Managed Configs"
 msgstr "Configuraciones no gestionadas"
+
+msgid "None"
+msgstr "Ninguno"
 
 msgid "OCSP Stapling"
 msgstr "OCSP Stapling"

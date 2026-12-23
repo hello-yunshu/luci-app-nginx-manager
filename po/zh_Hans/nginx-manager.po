@@ -9,6 +9,9 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "%d days"
+msgstr "%d 天"
+
 msgid "-- None --"
 msgstr "-- 无 --"
 
@@ -538,7 +541,10 @@ msgid "No sites configured. Click \"Add Site\" to create one."
 msgstr "暂无站点，点击「添加站点」创建。"
 
 msgid "Non-Managed Configs"
-msgstr "未纳管配置数"
+msgstr "未纳管配置"
+
+msgid "None"
+msgstr "无"
 
 msgid "OCSP Stapling"
 msgstr "OCSP 装订"

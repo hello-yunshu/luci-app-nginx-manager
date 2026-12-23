@@ -9,6 +9,9 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "%d days"
+msgstr ""
+
 msgid "-- None --"
 msgstr ""
 
@@ -505,6 +508,9 @@ msgid "No sites configured. Click \"Add Site\" to create one."
 msgstr ""
 
 msgid "Non-Managed Configs"
+msgstr ""
+
+msgid "None"
 msgstr ""
 
 msgid "OCSP Stapling"
