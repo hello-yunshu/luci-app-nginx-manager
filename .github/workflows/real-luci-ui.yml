@@ -20,7 +20,6 @@ on:
       - 'scripts/openwrt_targets.py'
       - 'scripts/watch_openwrt_releases.py'
       - '.github/workflows/watch-openwrt-releases.yml'
-      - '.github/workflows/reusable-real-luci-ui.yml'
   push:
     branches: [main, 'release-candidate/**']
     paths:
@@ -36,7 +35,6 @@ on:
       - 'scripts/openwrt_targets.py'
       - 'scripts/watch_openwrt_releases.py'
       - '.github/workflows/watch-openwrt-releases.yml'
-      - '.github/workflows/reusable-real-luci-ui.yml'
       - 'VERSION'
       - 'Makefile'
   schedule:
@@ -67,7 +65,7 @@ concurrency:
 jobs:
   ui_gate:
     if: ${{ github.event.action != 'labeled' || github.event.label.name == 'ui-full-matrix' }}
-    uses: hello-yunshu/luci-app-nginx-manager/.github/workflows/reusable-real-luci-ui.yml@real-luci-ui-gate-v1
+    uses: hello-yunshu/openwrt-release-automation/.github/workflows/reusable-real-luci-ui.yml@real-luci-ui-gate-v1
     with:
       suite: nginx
       mode: ${{ (github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ui-full-matrix')) && 'smoke' || 'full' }}
