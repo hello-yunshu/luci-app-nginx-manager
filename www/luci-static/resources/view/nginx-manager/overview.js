@@ -120,7 +120,7 @@ return view.extend({
 
 		var managedCount = parseInt(status.managed_sites) || 0;
 		statsGrid.appendChild(E('div', { 'class': 'cbi-section nm-stat-card' }, [
-			E('div', { 'class': 'nm-stat-value' + (managedCount > 0 ? ' green' : '') }, String(managedCount)),
+			E('div', { 'class': 'nm-stat-value' }, String(managedCount)),
 			E('div', { 'class': 'nm-stat-label' }, _('Managed Sites'))
 		]));
 
@@ -134,19 +134,17 @@ return view.extend({
 		]));
 
 		var sslLabel = status.ssl_module === '1' ? _('Enabled') : _('Disabled');
-		var sslClass = status.ssl_module === '1' ? 'nm-stat-value green' : 'nm-stat-value orange';
 		statsGrid.appendChild(E('div', { 'class': 'cbi-section nm-stat-card' }, [
-			E('div', { 'class': sslClass }, sslLabel),
+			E('div', { 'class': 'nm-stat-value' }, sslLabel),
 			E('div', { 'class': 'nm-stat-label' }, _('SSL Module'))
 		]));
 
 		var testLines = (status.last_test_result || '').split('\n');
 		var testResultRaw = testLines[0];
 		var testTime = (testLines[1] || '').trim();
-		var testResult = !testResultRaw || testResultRaw === 'unknown' ? _('Unknown') : testResultRaw;
-		var testClass = (!testResultRaw || testResultRaw === 'unknown') ? 'nm-stat-value' :
-			(testResultRaw.indexOf('pass') === 0 ? 'nm-stat-value green' : 'nm-stat-value red');
-		var testValueEl = E('div', { 'class': testClass }, testResult);
+		var testResult = !testResultRaw || testResultRaw === 'unknown' ? _('Unknown') :
+			(testResultRaw.indexOf('pass') === 0 ? _('Pass') : _('Fail'));
+		var testValueEl = E('div', { 'class': 'nm-stat-value' }, testResult);
 		if (testTime)
 			testValueEl.setAttribute('title', testTime);
 		statsGrid.appendChild(E('div', { 'class': 'cbi-section nm-stat-card' }, [
@@ -211,8 +209,8 @@ return view.extend({
 					resetBusy(btn);
 					/* Reflect the fresh result without a page reload */
 					var passed = result && (result.success === '1' || result.success === 1 || result.success === true);
-					testValueEl.textContent = passed ? 'pass' : 'fail';
-					testValueEl.className = 'nm-stat-value ' + (passed ? 'green' : 'red');
+					testValueEl.textContent = passed ? _('Pass') : _('Fail');
+					testValueEl.className = 'nm-stat-value';
 					testValueEl.removeAttribute('title');
 
 					var output = (result && result.output) || _('No output');

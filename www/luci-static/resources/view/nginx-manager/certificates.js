@@ -140,6 +140,10 @@ function certStatusIcon(status) {
 	}
 }
 
+function certStatusText(status) {
+	return certStatusIcon(status) + ' ' + certStatusLabel(status);
+}
+
 function isAcmeTaskStatus(status) {
 	return status === 'acme_running' || status === 'acme_failed';
 }
@@ -164,7 +168,7 @@ function acmeModeLabel(cert) {
 }
 
 function showAcmeTaskModal(cert) {
-	var statusNode = E('span', { 'class': certStatusClass(cert.status) }, certStatusLabel(cert.status));
+	var statusNode = E('span', { 'class': certStatusClass(cert.status) }, certStatusText(cert.status));
 	var commandNode = E('pre', { 'class': 'nm-code-block' }, _('Loading...'));
 	var detailNode = E('pre', { 'class': 'nm-code-block' }, '');
 	var logNode = E('textarea', {
@@ -185,7 +189,7 @@ function showAcmeTaskModal(cert) {
 			: status === 'success' ? 'valid'
 			: status;
 		statusNode.className = certStatusClass(displayStatus);
-		statusNode.textContent = certStatusLabel(displayStatus);
+		statusNode.textContent = certStatusText(displayStatus);
 		commandNode.textContent = (result && result.command) || '/etc/init.d/acme renew';
 
 		var detail = (result && result.detail) || '';
@@ -275,7 +279,7 @@ function showCertStatusModal(cert) {
 
 	infoItems.push(E('div', { 'class': 'cbi-value' }, [
 		E('label', { 'class': 'cbi-value-title' }, _('Status')),
-		E('div', { 'class': 'cbi-value-field' }, E('span', { 'class': certStatusClass(cert.status) }, certStatusLabel(cert.status)))
+		E('div', { 'class': 'cbi-value-field' }, E('span', { 'class': certStatusClass(cert.status) }, certStatusText(cert.status)))
 	]));
 
 	if (cert.expiry_days) {
@@ -1084,7 +1088,7 @@ return view.extend({
 				'class': certStatusClass(cert.status),
 				'data-clickable': 'true',
 				'click': function() { showCertStatusModal(cert); }
-			}, certStatusIcon(cert.status) + ' ' + certStatusLabel(cert.status)));
+			}, certStatusText(cert.status)));
 			row.appendChild(statusCell);
 
 			var actionsCell = E('td', { 'class': 'td nm-actions-cell', 'data-title': _('Actions') });

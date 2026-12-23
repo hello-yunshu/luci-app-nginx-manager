@@ -837,6 +837,9 @@ msgstr ""
 msgid "No ACME log entries yet."
 msgstr ""
 
+msgid "Fail"
+msgstr ""
+
 msgid "Failed"
 msgstr ""
 
@@ -952,6 +955,9 @@ msgid "AWS IAM Secret Access Key"
 msgstr ""
 
 msgid "IAM username from Huawei Cloud console > My Credentials"
+msgstr ""
+
+msgid "Pass"
 msgstr ""
 
 msgid "Password for the IAM user"

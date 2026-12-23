@@ -799,6 +799,9 @@ msgstr "Выхода пока нет."
 msgid "No ACME log entries yet."
 msgstr "Записей в журнале ACME пока нет."
 
+msgid "Fail"
+msgstr "Ошибка"
+
 msgid "Failed"
 msgstr "Не удалось"
 
@@ -915,6 +918,9 @@ msgstr "Секретный ключ доступа AWS IAM"
 
 msgid "IAM username from Huawei Cloud console > My Credentials"
 msgstr "Имя пользователя IAM из консоли Huawei Cloud > Мои учетные данные"
+
+msgid "Pass"
+msgstr "Успешно"
 
 msgid "Password for the IAM user"
 msgstr "Пароль для пользователя IAM"

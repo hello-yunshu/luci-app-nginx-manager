@@ -136,9 +136,6 @@
 .nm-stat-card .nm-stat-value {
 	font-size: 1.8em; font-weight: bold; line-height: 1.2;
 }
-.nm-stat-card .nm-stat-value.green,
-.nm-stat-card .nm-stat-value.red,
-.nm-stat-card .nm-stat-value.orange { color: inherit; }
 .nm-stat-card .nm-stat-label { margin-top: 0.3em; font-size: 0.85em; }
 #maincontent .nm-overview-control-section {
 	/* Trim one native spacing unit so the visible gap from the final status

@@ -921,6 +921,9 @@ msgstr "暂无输出。"
 msgid "No ACME log entries yet."
 msgstr "暂无 ACME 日志。"
 
+msgid "Fail"
+msgstr "失败"
+
 msgid "Failed"
 msgstr "失败"
 
@@ -1037,6 +1040,9 @@ msgstr "AWS IAM 秘密访问密钥"
 
 msgid "IAM username from Huawei Cloud console > My Credentials"
 msgstr "来自华为云控制台 > 我的凭证 的 IAM 用户名"
+
+msgid "Pass"
+msgstr "通过"
 
 msgid "Password for the IAM user"
 msgstr "IAM 用户的登录密码"
