@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.8.16-r1
+## 1.8.15-r2
 
 - Align beginner-guide dismissal with the shared LuCI pattern: dismissing on
   Overview is global, while dismissing on Sites or Certificates only hides that
