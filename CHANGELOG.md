@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.8.16-r1
+
+- Align beginner-guide dismissal with the shared LuCI pattern: dismissing on
+  Overview is global, while dismissing on Sites or Certificates only hides that
+  page's guide and keeps replay active for the other pages.
+- Settings reset clears the global and known page-specific guide IDs while
+  preserving unknown future guide IDs, and remains available whenever any
+  current guide was dismissed.
+- UI: when sites already exist, the Sites guide uses the “Your sites” heading
+  and drops the first-site creation instructions.
+- Tests: add onboarding behaviour coverage to the PR and release workflows,
+  and update the guide UI copy/translations.
+
 ## 1.8.15-r1
 
 - Feature: add a beginner onboarding guide to Overview, Sites, and

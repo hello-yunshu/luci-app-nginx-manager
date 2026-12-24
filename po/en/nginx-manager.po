@@ -1805,3 +1805,6 @@ msgstr "You do not need to configure everything at once. Start with one site; yo
 
 msgid "You have sites, but none are enabled yet. Enable one in Sites so Nginx can serve it."
 msgstr "You have sites, but none are enabled yet. Enable one in Sites so Nginx can serve it."
+
+msgid "Your sites"
+msgstr "Your sites"

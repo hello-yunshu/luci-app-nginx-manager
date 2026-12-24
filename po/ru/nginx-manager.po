@@ -1806,3 +1806,6 @@ msgstr "Не нужно настраивать всё сразу. Начните
 
 msgid "You have sites, but none are enabled yet. Enable one in Sites so Nginx can serve it."
 msgstr "Сайты есть, но ни один пока не включён. Включите сайт в разделе «Сайты», чтобы Nginx мог его обслуживать."
+
+msgid "Your sites"
+msgstr "Ваши сайты"

@@ -1805,3 +1805,6 @@ msgstr "不需要一次配置全部内容，先完成一个站点即可，之后
 
 msgid "You have sites, but none are enabled yet. Enable one in Sites so Nginx can serve it."
 msgstr "已有站点，但尚未启用。请在站点页启用一个站点。"
+
+msgid "Your sites"
+msgstr "已有站点"

@@ -334,7 +334,8 @@ return view.extend({
 
 		container.appendChild(E('h2', { 'name': 'content' }, _('Sites')));
 
-		if (replayGuide || !onboarding.isSeen(seenGuides, onboarding.BASIC_GUIDE_ID)) {
+		if (!onboarding.isSeen(seenGuides, onboarding.SITES_GUIDE_ID) &&
+			(replayGuide || !onboarding.isSeen(seenGuides, onboarding.BASIC_GUIDE_ID))) {
 			var sitesGuideBody = [];
 			if (sites.length === 0) {
 				sitesGuideBody.push(E('p', {}, _('You do not need to configure everything at once. Start with one site; you can add more later.')));
@@ -355,13 +356,19 @@ return view.extend({
 			sitesGuideBody.push(E('div', { 'class': 'ys-actions' }, [
 				E('a', { 'class': 'btn cbi-button', 'href': L.url('admin/services/nginx-manager/overview') }, [ _('Back to overview') ])
 			]));
-			container.appendChild(E('div', { 'class': 'cbi-section nm-guide', 'data-nm-guide': 'sites' }, [
+			var sitesGuideChildren = [
 				E('div', { 'class': 'nm-guide-head' }, [
-					E('h3', {}, [ _('Start with one site') ]),
-					onboarding.createDismissButton(seenGuides)
-				]),
-				E('p', { 'class': 'nm-guide-intro' }, [ _('Follow these steps to create a working site. You can change or delete it later.') ])
-			].concat(sitesGuideBody)));
+					E('h3', {}, [ sites.length === 0 ? _('Start with one site') : _('Your sites') ]),
+					onboarding.createDismissButton(seenGuides, {
+						guideId: onboarding.SITES_GUIDE_ID,
+						preserveReplay: true,
+						replay: replayGuide
+					})
+				])
+			];
+			if (sites.length === 0)
+				sitesGuideChildren.push(E('p', { 'class': 'nm-guide-intro' }, [ _('Follow these steps to create a working site. You can change or delete it later.') ]));
+			container.appendChild(E('div', { 'class': 'cbi-section nm-guide', 'data-nm-guide': 'sites' }, sitesGuideChildren.concat(sitesGuideBody)));
 		}
 
 		var headerSection = E('div', { 'class': 'cbi-section' });

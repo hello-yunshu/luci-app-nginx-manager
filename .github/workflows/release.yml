@@ -114,6 +114,7 @@ jobs:
           bash tests/log-stderr-bounded.sh
           bash tests/gen-rpc-behaviour.sh
           python3 tests/test_watch_openwrt_releases.py
+          node tests/onboarding-behaviour.cjs
 
   build:
     needs: [check-version, tests, prepare]

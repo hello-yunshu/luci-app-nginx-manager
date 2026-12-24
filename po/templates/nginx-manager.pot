@@ -1805,3 +1805,6 @@ msgstr ""
 
 msgid "You have sites, but none are enabled yet. Enable one in Sites so Nginx can serve it."
 msgstr ""
+
+msgid "Your sites"
+msgstr ""

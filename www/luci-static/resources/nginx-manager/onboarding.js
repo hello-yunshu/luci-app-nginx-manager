@@ -10,6 +10,9 @@ var ONBOARDING_CONFIG = 'nginx_manager';
 var ONBOARDING_SECTION = 'onboarding';
 var ONBOARDING_OPTION = 'seen';
 var BASIC_GUIDE_ID = 'basic';
+var SITES_GUIDE_ID = 'page:sites';
+var CERTIFICATES_GUIDE_ID = 'page:certificates';
+var PAGE_GUIDE_IDS = [ SITES_GUIDE_ID, CERTIFICATES_GUIDE_ID ];
 
 var callApplyUci = rpc.declare({ object: 'uci', method: 'apply', params: [ 'timeout', 'rollback' ], reject: true });
 var callConfirmUci = rpc.declare({ object: 'uci', method: 'confirm', reject: true });
@@ -96,23 +99,44 @@ function persistState(seen, replay) {
 	return pendingSave;
 }
 
-function markSeen(id, currentlySeen) {
+function markSeen(id, currentlySeen, options) {
 	var ids = parseSeen(currentlySeen);
 	if (ids.indexOf(id) < 0)
 		ids.push(id);
+	var opts = options || {};
+	if (opts.preserveReplay)
+		return persistState(ids, !!opts.replay);
 	return persistState(ids, false);
 }
 
 function resetSeen(id, currentlySeen) {
-	var ids = parseSeen(currentlySeen).filter(function(item) { return item != id; });
+	var ids = parseSeen(currentlySeen).filter(function(item) {
+		if (item == id)
+			return false;
+		/* Resetting the basic guide is the global "Show guide again"
+		 * action, so it also clears page-local dismissals while keeping
+		 * future guide IDs intact. */
+		if (id == BASIC_GUIDE_ID && PAGE_GUIDE_IDS.indexOf(item) >= 0)
+			return false;
+		return true;
+	});
 	return persistState(ids, true);
+}
+
+function hasDismissedGuide(seen) {
+	var ids = parseSeen(seen);
+	if (ids.indexOf(BASIC_GUIDE_ID) >= 0)
+		return true;
+	return PAGE_GUIDE_IDS.some(function(id) { return ids.indexOf(id) >= 0; });
 }
 
 function canPersistGuide() {
 	return !(typeof L !== 'undefined' && L.hasViewPermission && L.hasViewPermission() === false);
 }
 
-function createDismissButton(seenGuides) {
+function createDismissButton(seenGuides, options) {
+	var opts = options || {};
+	var guideId = opts.guideId || BASIC_GUIDE_ID;
 	var button = E('button', {
 		'class': 'btn cbi-button',
 		'type': 'button',
@@ -126,7 +150,10 @@ function createDismissButton(seenGuides) {
 		var original = button.textContent;
 		button.disabled = true;
 		button.textContent = _('Saving...');
-		markSeen(BASIC_GUIDE_ID, seenGuides).then(function() {
+		var saveOptions = opts.preserveReplay
+			? { preserveReplay: true, replay: !!opts.replay }
+			: undefined;
+		markSeen(guideId, seenGuides, saveOptions).then(function() {
 			window.location.reload();
 		}).catch(function(error) {
 			button.disabled = false;
@@ -139,11 +166,14 @@ function createDismissButton(seenGuides) {
 
 return baseclass.extend({
 	BASIC_GUIDE_ID: BASIC_GUIDE_ID,
+	SITES_GUIDE_ID: SITES_GUIDE_ID,
+	CERTIFICATES_GUIDE_ID: CERTIFICATES_GUIDE_ID,
 	parseSeen: parseSeen,
 	isSeen: isSeen,
 	readState: readState,
 	markSeen: markSeen,
 	resetSeen: resetSeen,
+	hasDismissedGuide: hasDismissedGuide,
 	canPersistGuide: canPersistGuide,
 	createDismissButton: createDismissButton
 });

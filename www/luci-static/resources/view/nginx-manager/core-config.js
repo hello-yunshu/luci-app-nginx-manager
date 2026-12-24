@@ -286,7 +286,7 @@ return view.extend({
 		o.rmempty = true;
 		o.placeholder = '/etc/nginx-manager/backups';
 
-		if (onboarding.isSeen(seenGuides, onboarding.BASIC_GUIDE_ID) && onboarding.canPersistGuide()) {
+		if (onboarding.hasDismissedGuide(seenGuides) && onboarding.canPersistGuide()) {
 			var guideReset = s3.option(form.Button, '_beginner_guide', _('Beginner guide'));
 			guideReset.inputtitle = _('Show guide again');
 			guideReset.inputstyle = 'action';

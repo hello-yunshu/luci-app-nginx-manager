@@ -718,7 +718,8 @@ return view.extend({
 
 		container.appendChild(E('h2', { 'name': 'content' }, _('Certificates')));
 
-		if (replayGuide || !onboarding.isSeen(seenGuides, onboarding.BASIC_GUIDE_ID)) {
+		if (!onboarding.isSeen(seenGuides, onboarding.CERTIFICATES_GUIDE_ID) &&
+			(replayGuide || !onboarding.isSeen(seenGuides, onboarding.BASIC_GUIDE_ID))) {
 			var certGuideActions = [
 				E('a', { 'class': 'btn cbi-button', 'href': L.url('admin/services/nginx-manager/overview') }, [ _('Back to overview') ])
 			];
@@ -727,7 +728,11 @@ return view.extend({
 			var certGuideBody = [
 				E('div', { 'class': 'nm-guide-head' }, [
 					E('h3', {}, [ _('HTTPS is optional') ]),
-					onboarding.createDismissButton(seenGuides)
+					onboarding.createDismissButton(seenGuides, {
+						guideId: onboarding.CERTIFICATES_GUIDE_ID,
+						preserveReplay: true,
+						replay: replayGuide
+					})
 				]),
 				E('p', { 'class': 'nm-guide-intro' }, [ _('Plain HTTP sites can work without a certificate. Add a certificate when you want HTTPS or need a secure login page.') ]),
 				E('ol', { 'class': 'nm-guide-list' }, [
