@@ -129,7 +129,7 @@ return view.extend({
 		}
 
 		/* ---- conditional sections ---- */
-		var sslSection, proxySection, staticSection, redirectSection, customSection;
+		var sslSection, proxySection, proxyHeadersSection, proxyTimeoutsSection, staticSection, redirectSection, customSection;
 
 		/* references for visibility updates */
 		var proxyTypeSelect, proxyPassInput, websocketRow, grpcPassthroughRow, grpcPassthroughFields;
@@ -140,6 +140,8 @@ return view.extend({
 			var mode = modeSelect.value;
 			sslSection.style.display      = (mode === 'reverse_proxy' || mode === 'static') ? '' : 'none';
 			proxySection.style.display    = mode === 'reverse_proxy' ? '' : 'none';
+			proxyHeadersSection.style.display = mode === 'reverse_proxy' ? '' : 'none';
+			proxyTimeoutsSection.style.display = mode === 'reverse_proxy' ? '' : 'none';
 			staticSection.style.display   = mode === 'static'        ? '' : 'none';
 			redirectSection.style.display = mode === 'redirect'      ? '' : 'none';
 			customSection.style.display   = mode === 'custom'        ? '' : 'none';
@@ -393,25 +395,28 @@ return view.extend({
 		}
 		grpcPassthroughCb.addEventListener('change', updateGrpcPassthroughVisibility);
 
+		page.appendChild(proxySection);
+
 		/* Common Proxy Headers */
-		proxyHeadersTitle = E('h4', {}, _('Common Proxy Headers'));
-		proxySection.appendChild(proxyHeadersTitle);
+		proxyHeadersSection = E('div', { 'class': 'cbi-section' });
+		proxyHeadersTitle = E('h3', {}, _('Common Proxy Headers'));
+		proxyHeadersSection.appendChild(proxyHeadersTitle);
 
 		proxyHostRow = makeFlag('opt-proxy_host', _('Proxy Host Header'),
 			!isNew && site ? site.proxy_host === '1' : true);
-		proxySection.appendChild(proxyHostRow);
+		proxyHeadersSection.appendChild(proxyHostRow);
 
 		proxyXffRow = makeFlag('opt-proxy_xff', _('X-Forwarded-For'),
 			!isNew && site ? site.proxy_xff === '1' : true);
-		proxySection.appendChild(proxyXffRow);
+		proxyHeadersSection.appendChild(proxyXffRow);
 
 		proxyXfpRow = makeFlag('opt-proxy_xfp', _('X-Forwarded-Proto'),
 			!isNew && site ? site.proxy_xfp === '1' : true);
-		proxySection.appendChild(proxyXfpRow);
+		proxyHeadersSection.appendChild(proxyXfpRow);
 
 		proxyXriRow = makeFlag('opt-proxy_xri', _('X-Real-IP'),
 			!isNew && site ? site.proxy_xri === '1' : true);
-		proxySection.appendChild(proxyXriRow);
+		proxyHeadersSection.appendChild(proxyXriRow);
 
 		/* Persistent custom directives inside the main proxy location */
 		customHeadersInput = E('textarea', {
@@ -424,27 +429,29 @@ return view.extend({
 		customHeadersDesc = E('div', { 'class': 'cbi-value-description' },
 			_('Persistent directives added inside location /. Supports proxy_set_header, sub_filter, and other location directives.'));
 		customHeadersField.querySelector('.cbi-value-field').appendChild(customHeadersDesc);
-		proxySection.appendChild(customHeadersField);
+		proxyHeadersSection.appendChild(customHeadersField);
+		page.appendChild(proxyHeadersSection);
 
 		/* Proxy Timeouts */
-		proxySection.appendChild(E('h4', {}, _('Proxy Timeouts')));
+		proxyTimeoutsSection = E('div', { 'class': 'cbi-section' });
+		proxyTimeoutsSection.appendChild(E('h3', {}, _('Proxy Timeouts')));
 
 		var proxyConnectTimeoutInput = E('input', { 'type': 'text', 'class': 'cbi-input-text', 'placeholder': '60s' });
 		if (!isNew && site && site.proxy_connect_timeout) proxyConnectTimeoutInput.value = site.proxy_connect_timeout;
-		proxySection.appendChild(makeField('opt-proxy_connect_timeout', _('Connect Timeout'), proxyConnectTimeoutInput,
+		proxyTimeoutsSection.appendChild(makeField('opt-proxy_connect_timeout', _('Connect Timeout'), proxyConnectTimeoutInput,
 			_('Timeout for establishing a connection to the backend. Default: 60s.')));
 
 		var proxyReadTimeoutInput = E('input', { 'type': 'text', 'class': 'cbi-input-text', 'placeholder': '60s' });
 		if (!isNew && site && site.proxy_read_timeout) proxyReadTimeoutInput.value = site.proxy_read_timeout;
-		proxySection.appendChild(makeField('opt-proxy_read_timeout', _('Read Timeout'), proxyReadTimeoutInput,
+		proxyTimeoutsSection.appendChild(makeField('opt-proxy_read_timeout', _('Read Timeout'), proxyReadTimeoutInput,
 			_('Timeout for reading a response from the backend. Default: 60s.')));
 
 		var proxySendTimeoutInput = E('input', { 'type': 'text', 'class': 'cbi-input-text', 'placeholder': '60s' });
 		if (!isNew && site && site.proxy_send_timeout) proxySendTimeoutInput.value = site.proxy_send_timeout;
-		proxySection.appendChild(makeField('opt-proxy_send_timeout', _('Send Timeout'), proxySendTimeoutInput,
+		proxyTimeoutsSection.appendChild(makeField('opt-proxy_send_timeout', _('Send Timeout'), proxySendTimeoutInput,
 			_('Timeout for sending a request to the backend. Default: 60s.')));
 
-		page.appendChild(proxySection);
+		page.appendChild(proxyTimeoutsSection);
 
 		/* ========== Static Website ========== */
 		staticSection = E('div', { 'class': 'cbi-section' });

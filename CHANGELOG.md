@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.15-r11
+
+- Site edit: split Reverse Proxy headers and timeouts out of the single long
+  section into separate native `cbi-section` blocks with `h3` headings
+  ("Common Proxy Headers" / "gRPC Headers" and "Proxy Timeouts"). All
+  controls remain visible and save together; mode switching hides/shows all
+  three reverse-proxy sections consistently.
+
 ## 1.8.15-r10
 
 - Clarify the HTTP Redirect Owner description in zh_Hans, es and ru: the

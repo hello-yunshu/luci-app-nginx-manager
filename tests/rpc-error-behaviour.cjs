@@ -118,6 +118,11 @@ function paramsOf(source) {
 	assert.ok(m, 'callSetSite declaration not found');
 	return m[1].split(',').map(s => s.trim().replace(/^'|'$/g, '')).filter(Boolean);
 }
+assert.ok(views.edit.includes("proxyHeadersSection = E('div', { 'class': 'cbi-section' })"),
+	'proxy headers should use a native cbi-section with a visible heading');
+assert.ok(views.edit.includes("proxyTimeoutsSection = E('div', { 'class': 'cbi-section' })"),
+	'proxy timeouts should use a native cbi-section with a visible heading');
+assert.ok(views.edit.includes("proxyHeadersTitle = E('h3'"), 'proxy headers heading should be h3');
 assert.ok(views.sites.includes("redirectStatus === 'active' || redirectStatus === 'same_port'"),
 	'same-port redirect should be shown as active in the Sites table');
 assert.ok(views.sites.includes("}, _('Skipped')));"), 'Skipped badge should show only the short label');
