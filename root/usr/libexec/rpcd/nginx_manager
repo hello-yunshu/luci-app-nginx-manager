@@ -165,6 +165,47 @@ validate_nginx_time() {
 	printf '%s' "$1" | grep -qE '^([0-9]+(ms|[smhdwMy])?)+$'
 }
 
+# Site fields are written verbatim into single-line nginx directives. Reject
+# characters that would end the directive early or start a new one, plus any
+# control character (embedded newline/tab) that could inject extra lines.
+validate_single_line_value() {
+	local value="$1"
+	printf '%s' "${value}" | grep -qE '[;"{}]' && return 1
+	printf '%s' "${value}" | LC_ALL=C grep -q '[[:cntrl:]]' && return 1
+	return 0
+}
+
+# Whole seconds for a plain nginx time value, used for the lower-bound check.
+# Compound values (e.g. 1m30s) and large-unit values pass the floor as long as
+# their syntax was already accepted by validate_nginx_time.
+nginx_time_to_seconds() {
+	local value="$1" number suffix
+	case "${value}" in
+		''|*[!0-9smhdwMy]*) printf '%s' "0"; return ;;
+		*ms) printf '%s' "0"; return ;;
+		*[0-9])
+			# pure digits: unit-less nginx time is seconds
+			number="$(printf '%s' "${value}" | sed 's/^0*//')"
+			printf '%s' "${number:-0}"
+			return
+			;;
+	esac
+	suffix="${value#"${value%?}"}"
+	number="${value%?}"
+	case "${number}" in
+		''|*[!0-9]*) printf '%s' "999999"; return ;;
+	esac
+	number="$(printf '%s' "${number}" | sed 's/^0*//')"
+	number="${number:-0}"
+	case "${suffix}" in
+		s) printf '%s' "${number}" ;;
+		m) printf '%s' $(( number * 60 )) ;;
+		h) printf '%s' $(( number * 3600 )) ;;
+		d) printf '%s' $(( number * 86400 )) ;;
+		*) printf '%s' "999999" ;;
+	esac
+}
+
 validate_proxy_timeout() {
 	local field="$1"
 	local value="$2"
@@ -176,6 +217,15 @@ validate_proxy_timeout() {
 		json_dump
 		return 1
 	}
+	# A bare "1" means one second, which silently breaks long-lived or slow
+	# upstreams (WebSocket handshakes were the field report). Refuse anything
+	# under 5 seconds instead of accepting a typo.
+	if [ "$(nginx_time_to_seconds "${value}")" -lt 5 ]; then
+		json_init
+		json_add_string "error" "invalid ${field}: timeout must be at least 5s"
+		json_dump
+		return 1
+	fi
 	return 0
 }
 
@@ -483,6 +533,57 @@ handle_set_site() {
 		validate_domain "${server_name}" || { json_init; json_add_string "error" "invalid server_name"; json_dump; return; }
 	fi
 
+	# Modes rendered around a server block need a domain; without it the
+	# generator emits `server_name ;` and apply fails with a raw nginx -t error.
+	case "${mode}" in
+		reverse_proxy|static|redirect)
+			[ -n "${server_name}" ] || { json_init; json_add_string "error" "server_name is required"; json_dump; return; }
+			;;
+	esac
+
+	# Values emitted verbatim inside a single-line nginx directive must not be
+	# able to terminate it or inject another line.
+	local checked_field checked_value
+	for checked_field in "proxy_pass:${proxy_pass}" "root:${root}" "index:${index}" \
+		"grpc_path:${grpc_path}" "grpc_pass:${grpc_pass}" \
+		"ssl_protocols:${ssl_protocols}" "ssl_ciphers:${ssl_ciphers}" \
+		"redirect_target:${redirect_target}"; do
+		checked_value="${checked_field#*:}"
+		[ -n "${checked_value}" ] || continue
+		validate_single_line_value "${checked_value}" || {
+			json_init; json_add_string "error" "invalid ${checked_field%%:*}"; json_dump; return
+		}
+	done
+
+	# Addresses/paths are single nginx tokens: whitespace would split them into
+	# extra directives.
+	local token_field token_value
+	for token_field in "proxy_pass:${proxy_pass}" "grpc_pass:${grpc_pass}" "root:${root}" "redirect_target:${redirect_target}"; do
+		token_value="${token_field#*:}"
+		[ -n "${token_value}" ] || continue
+		printf '%s' "${token_value}" | grep -q '[[:space:]]' && {
+			json_init; json_add_string "error" "invalid ${token_field%%:*}"; json_dump; return
+		}
+	done
+
+	if [ -n "${hsts_max_age}" ]; then
+		validate_positive_number "${hsts_max_age}" || { json_init; json_add_string "error" "invalid hsts_max_age"; json_dump; return; }
+	fi
+
+	# Each mode has one required target; reject early instead of letting the
+	# generator emit an empty directive that only nginx -t rejects.
+	case "${mode}" in
+		reverse_proxy)
+			[ -n "${proxy_pass}" ] || { json_init; json_add_string "error" "proxy_pass is required"; json_dump; return; }
+			;;
+		static)
+			[ -n "${root}" ] || { json_init; json_add_string "error" "root is required"; json_dump; return; }
+			;;
+		redirect)
+			[ -n "${redirect_target}" ] || { json_init; json_add_string "error" "redirect_target is required"; json_dump; return; }
+			;;
+	esac
+
 	case "${proxy_type}" in
 		http|grpc|websocket|"") ;;
 		*) { json_init; json_add_string "error" "invalid proxy_type"; json_dump; return; } ;;
@@ -532,7 +633,7 @@ handle_set_site() {
 
 	if [ -n "${redirect_target}" ]; then
 		case "${redirect_target}" in
-			http://*|https://*|//$*) ;;
+			http://*|https://*|//*) ;;
 			*) { json_init; json_add_string "error" "invalid redirect_target"; json_dump; return; } ;;
 		esac
 	fi

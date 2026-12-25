@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.8.15-r3
+
+- Fix WebSocket reverse-proxy sites emitting a stray `proxy_set_header Connection "";`
+  after the upgrade header, which could break WebSocket handshakes; plain HTTP
+  proxies still clear the Connection header.
+- WebSocket sites now default `proxy_read_timeout` to `3600s` when the site does
+  not set its own read timeout, so idle sockets are not cut at nginx's 60s default.
+- Generator: reject sub-5s proxy timeouts in the RPC layer (a bare `1` means one
+  second and breaks long-lived upstreams), require `server_name`, `proxy_pass`,
+  `root` and `redirect_target` per mode, and refuse characters that could end
+  a generator directive or inject extra nginx lines.
+- Fix `redirect_target` validation rejecting protocol-relative (`//host/...`)
+  targets, and validate `hsts_max_age` as numeric.
+- Generator: emit the port-80 HTTP→HTTPS redirect only once when two sites share
+  a domain on different HTTPS ports (was a duplicate `server_name` conflict in
+  nginx), log a warning for reused `server_name` + port pairs, and fall back to
+  the certificate directory when `cert_path`/`key_path` is empty instead of
+  emitting an empty `ssl_certificate ;` directive.
+- Tests: cover the WebSocket header/timeout output, shared-domain redirect
+  deduplication, endpoint conflict warning, empty certificate paths and the new
+  RPC validation errors.
+
 ## 1.8.15-r2
 
 - Align beginner-guide dismissal with the shared LuCI pattern: dismissing on

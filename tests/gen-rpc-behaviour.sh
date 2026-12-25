@@ -148,7 +148,7 @@ STUBS
 	. "$TMP/stubs.sh"
 
 	log_info() { :; }
-	log_warn() { :; }
+	log_warn() { printf 'WARN %s\n' "$1" >> "$TMP/gen.log"; }
 	log_err() { printf 'ERR %s\n' "$1" >> "$TMP/gen.log"; }
 
 	MANAGED_DIR="$TMP/managed"
@@ -249,6 +249,124 @@ STUBS
 	[ ! -e "$MANAGED_DIR/sites/second_site.conf" ] \
 		|| fail "disabled site leaked into sites/"
 	ok "disabled sites use the section-id naming"
+
+	# --- WebSocket reverse proxy must not emit a conflicting Connection "" --
+	reset_world
+	UCI_TYPE[nginx_manager.ws]="site"
+	UCI_STORE[nginx_manager.ws.name]="ws"
+	UCI_STORE[nginx_manager.ws.mode]="reverse_proxy"
+	UCI_STORE[nginx_manager.ws.server_name]="ws.example.com"
+	UCI_STORE[nginx_manager.ws.listen_port]="443"
+	UCI_STORE[nginx_manager.ws.proxy_pass]="http://127.0.0.1:8080/"
+	UCI_STORE[nginx_manager.ws.websocket]="1"
+	UCI_STORE[nginx_manager.ws.proxy_type]="http"
+	UCI_STORE[nginx_manager.ws.proxy_host]="1"
+	UCI_STORE[nginx_manager.ws.proxy_xff]="1"
+	UCI_STORE[nginx_manager.ws.proxy_xfp]="1"
+	UCI_STORE[nginx_manager.ws.proxy_xri]="1"
+	UCI_STORE[nginx_manager.ws.ssl_cert]="cert1"
+	UCI_STORE[nginx_manager.ws.enabled]="1"
+	generate_all || fail "generate_all failed for websocket site"
+	wsconf="$MANAGED_DIR/sites/ws.conf"
+	[ -f "$wsconf" ] || fail "expected websocket site config"
+	grep -q 'proxy_set_header Connection "";' "$wsconf" \
+		&& fail "websocket site emitted Connection \"\" alongside Connection \"upgrade\""
+	[ "$(grep -c 'proxy_set_header Connection "upgrade";' "$wsconf")" = "1" ] \
+		|| fail "websocket site is missing the Connection \"upgrade\" header"
+	grep -q 'proxy_http_version 1.1;' "$wsconf" \
+		|| fail "websocket site is missing proxy_http_version 1.1"
+	ok "low: websocket reverse proxy only sets Connection upgrade"
+
+	# --- WebSocket sites get a long default read timeout -------------------
+	[ "$(grep -c 'proxy_read_timeout' "$wsconf")" = "1" ] \
+		|| fail "websocket site without explicit read timeout has no single default"
+	grep -q 'proxy_read_timeout 3600s;' "$wsconf" \
+		|| fail "websocket site is missing the 3600s default read timeout"
+	UCI_STORE[nginx_manager.ws.proxy_read_timeout]="120s"
+	generate_all || fail "generate_all failed for websocket site with explicit timeout"
+	[ "$(grep -c 'proxy_read_timeout' "$wsconf")" = "1" ] \
+		|| fail "explicit read timeout duplicated the default"
+	grep -q 'proxy_read_timeout 120s;' "$wsconf" \
+		|| fail "explicit websocket read timeout was overwritten"
+	grep -q 'proxy_read_timeout 3600s;' "$wsconf" \
+		&& fail "default read timeout leaked next to explicit value"
+	unset 'UCI_STORE[nginx_manager.ws.proxy_read_timeout]'
+	ok "low: websocket read timeout defaults to 3600s but honours explicit value"
+
+	# --- plain HTTP reverse proxy keeps Connection "" ----------------------
+	UCI_STORE[nginx_manager.ws.websocket]="0"
+	generate_all || fail "generate_all failed for plain proxy site"
+	grep -q 'proxy_set_header Connection "";' "$wsconf" \
+		|| fail "plain HTTP reverse proxy lost Connection \"\""
+	grep -q 'proxy_set_header Upgrade' "$wsconf" \
+		&& fail "plain HTTP reverse proxy emitted Upgrade header"
+	grep -q 'proxy_read_timeout' "$wsconf" \
+		&& fail "plain HTTP reverse proxy should not emit a default read timeout"
+	ok "low: plain HTTP reverse proxy keeps Connection \"\""
+
+	# --- shared domain on two HTTPS ports: port-80 redirect emitted once ----
+	reset_world
+	add_site "first_https" "first" 1
+	UCI_STORE[nginx_manager.first_https.server_name]="shared.example.com"
+	UCI_STORE[nginx_manager.first_https.listen_port]="5686"
+	add_site "second_https" "second" 1
+	UCI_STORE[nginx_manager.second_https.server_name]="shared.example.com"
+	UCI_STORE[nginx_manager.second_https.listen_port]="9083"
+	# A disabled site on the same domain must not claim the redirect endpoint.
+	add_site "shared_disabled" "disabled shared" 0
+	UCI_STORE[nginx_manager.shared_disabled.server_name]="shared.example.com"
+	UCI_STORE[nginx_manager.shared_disabled.listen_port]="9999"
+	generate_all || fail "generate_all failed for shared-domain sites"
+	grep -q 'return 301' "$MANAGED_DIR/disabled/shared_disabled.conf.disabled" \
+		&& fail "disabled site emitted an HTTP redirect block"
+	grep -q 'listen 80;' "$MANAGED_DIR/disabled/shared_disabled.conf.disabled" \
+		&& fail "disabled site emitted an HTTP listen block"
+	# config_foreach walks an unordered set; whichever site is generated first
+	# owns the redirect, so only the totals and per-owner consistency matter.
+	redir_owners="$(grep -l '^    return 301 ' "$MANAGED_DIR/sites/first_https.conf" "$MANAGED_DIR/sites/second_https.conf" | wc -l)"
+	[ "${redir_owners}" = "1" ] \
+		|| fail "shared-domain redirect emitted in ${redir_owners} files (expected 1)"
+	if grep -q '^    return 301 ' "$MANAGED_DIR/sites/first_https.conf"; then
+		grep -q 'return 301 https://\$host:5686' "$MANAGED_DIR/sites/first_https.conf" \
+			|| fail "first shared-domain site redirected to the wrong HTTPS port"
+		grep -q '^    listen 80;' "$MANAGED_DIR/sites/second_https.conf" \
+			&& fail "second shared-domain site emitted a duplicate port-80 redirect block"
+	else
+		grep -q 'return 301 https://\$host:9083' "$MANAGED_DIR/sites/second_https.conf" \
+			|| fail "second shared-domain site redirected to the wrong HTTPS port"
+		grep -q '^    listen 80;' "$MANAGED_DIR/sites/first_https.conf" \
+			&& fail "first shared-domain site emitted a duplicate port-80 redirect block"
+	fi
+	grep -q 'listen 5686 ssl;' "$MANAGED_DIR/sites/first_https.conf" \
+		|| fail "first shared-domain site lost its HTTPS server block"
+	grep -q 'listen 9083 ssl;' "$MANAGED_DIR/sites/second_https.conf" \
+		|| fail "second shared-domain site lost its HTTPS server block"
+	grep -q 'already served by another site' "$TMP/gen.log" \
+		|| fail "duplicate redirect was skipped without a warning"
+	ok "low: duplicate HTTP redirect for a shared domain is emitted once"
+
+	# --- identical listen endpoint + server_name is reported ----------------
+	add_site "third_https" "third" 1
+	UCI_STORE[nginx_manager.third_https.server_name]="shared.example.com"
+	UCI_STORE[nginx_manager.third_https.listen_port]="5686"
+	generate_all || fail "generate_all failed for endpoint conflict site"
+	grep -q 'reuses shared.example.com on port 5686' "$TMP/gen.log" \
+		|| fail "duplicate server_name/listen_port conflict was not logged"
+	ok "low: duplicate server_name on the same port is logged"
+
+	# --- empty cert_path/key_path fall back to the cert directory -----------
+	reset_world
+	UCI_STORE[nginx_manager.cert1.cert_path]=""
+	UCI_STORE[nginx_manager.cert1.key_path]=""
+	add_site "empty_cert_paths" "empty paths" 1
+	generate_all || fail "generate_all failed for empty cert_path/key_path"
+	ecp="$MANAGED_DIR/sites/empty_cert_paths.conf"
+	grep -q 'ssl_certificate ;' "$ecp" && fail "empty cert_path produced an empty ssl_certificate directive"
+	grep -q "ssl_certificate $TMP/certs/cert1/fullchain.pem;" "$ecp" \
+		|| fail "empty cert_path did not fall back to the cert directory"
+	grep -q "ssl_certificate_key $TMP/certs/cert1/privkey.pem;" "$ecp" \
+		|| fail "empty key_path did not fall back to the cert directory"
+	ok "low: empty cert_path/key_path fall back to cert directory defaults"
 
 	# --- B1: failed nginx -t restores the pre-apply state (auto_backup=0) --
 	reset_world
@@ -564,6 +682,13 @@ EOF
 			IN_dir IN_content IN_perms 2>/dev/null || true
 	}
 
+	# handle_set_site mutates the UCI stubs, so it must run in this shell:
+	# $(...) would run it in a subshell and discard the stored values.
+	run_set() {
+		handle_set_site > "$TMP/val.out" 2>&1
+		r="$(cat "$TMP/val.out")"
+	}
+
 	uci_reset
 	set_global managed_dir "$TMP/managed"
 	set_global cert_dir "$TMP/certs"
@@ -678,6 +803,114 @@ EOF
 	esac
 	[ -z "${UCI_TYPE[nginx_manager.newsite]:-}" ] || fail "delete_site left the UCI section behind"
 	ok "RPC: set/update/enable/disable/delete site"
+
+	# --- RPC site validation: clear errors before touching nginx -----------
+	uci_reset
+	set_global managed_dir "$TMP/managed"
+	reset_in
+	IN_id="bad1"; IN_name="bad.example.com"; IN_mode="reverse_proxy"
+	IN_server_name="bad.example.com"; IN_proxy_pass="http://127.0.0.1:8080/"
+	IN_proxy_send_timeout="1"; IN_create="1"
+	run_set
+	case "$r" in
+		*'timeout must be at least 5s'*) ;;
+		*) fail "set_site accepted a 1s proxy timeout: $r" ;;
+	esac
+
+	reset_in
+	IN_id="bad1"; IN_name="bad.example.com"; IN_mode="reverse_proxy"
+	IN_server_name="bad.example.com"; IN_proxy_pass="http://127.0.0.1:8080/"
+	IN_proxy_read_timeout="500ms"; IN_create="1"
+	run_set
+	case "$r" in
+		*'timeout must be at least 5s'*) ;;
+		*) fail "set_site accepted a 500ms proxy timeout: $r" ;;
+	esac
+
+	reset_in
+	IN_id="ok1"; IN_name="ok.example.com"; IN_mode="reverse_proxy"
+	IN_server_name="ok.example.com"; IN_proxy_pass="http://127.0.0.1:8080/"
+	IN_proxy_connect_timeout="10s"; IN_proxy_read_timeout="2m"; IN_proxy_send_timeout="1m30s"
+	IN_create="1"
+	run_set
+	case "$r" in
+		*'result=ok'*) ;;
+		*) fail "set_site rejected valid proxy timeouts: $r" ;;
+	esac
+	[ "${UCI_STORE[nginx_manager.ok1.proxy_read_timeout]:-}" = "2m" ] \
+		|| fail "set_site did not persist proxy_read_timeout"
+
+	reset_in
+	IN_id="bad2"; IN_name="bad2.example.com"; IN_mode="reverse_proxy"
+	IN_server_name=""; IN_proxy_pass="http://127.0.0.1:8080/"; IN_create="1"
+	run_set
+	case "$r" in
+		*'server_name is required'*) ;;
+		*) fail "set_site accepted an empty server_name: $r" ;;
+	esac
+
+	reset_in
+	IN_id="bad3"; IN_name="bad3.example.com"; IN_mode="reverse_proxy"
+	IN_server_name="bad3.example.com"; IN_proxy_pass=""; IN_create="1"
+	run_set
+	case "$r" in
+		*'proxy_pass is required'*) ;;
+		*) fail "set_site accepted an empty proxy_pass: $r" ;;
+	esac
+
+	reset_in
+	IN_id="bad4"; IN_name="bad4.example.com"; IN_mode="reverse_proxy"
+	IN_server_name="bad4.example.com"; IN_proxy_pass="http://127.0.0.1:8080/; include /etc/passwd"
+	IN_create="1"
+	run_set
+	case "$r" in
+		*'invalid proxy_pass'*) ;;
+		*) fail "set_site accepted a directive-injecting proxy_pass: $r" ;;
+	esac
+
+	reset_in
+	IN_id="bad5"; IN_name="bad5.example.com"; IN_mode="reverse_proxy"
+	IN_server_name="bad5.example.com"; IN_proxy_pass="http://127.0.0.1:8080/"
+	IN_hsts_max_age="abc"; IN_create="1"
+	run_set
+	case "$r" in
+		*'invalid hsts_max_age'*) ;;
+		*) fail "set_site accepted a non-numeric hsts_max_age: $r" ;;
+	esac
+
+	reset_in
+	IN_id="bad6"; IN_name="bad6.example.com"; IN_mode="static"
+	IN_server_name="bad6.example.com"; IN_root=""; IN_create="1"
+	run_set
+	case "$r" in
+		*'root is required'*) ;;
+		*) fail "set_site accepted a static site without root: $r" ;;
+	esac
+
+	reset_in
+	IN_id="redir1"; IN_name="redir.example.com"; IN_mode="redirect"
+	IN_server_name="redir.example.com"; IN_redirect_target="//example.com/path"; IN_create="1"
+	run_set
+	case "$r" in
+		*'result=ok'*) ;;
+		*) fail "set_site rejected a protocol-relative redirect_target: $r" ;;
+	esac
+
+	reset_in
+	IN_id="redir2"; IN_name="redir2.example.com"; IN_mode="redirect"
+	IN_server_name="redir2.example.com"; IN_redirect_target="https://example.com/;return 200"; IN_create="1"
+	run_set
+	case "$r" in
+		*'invalid redirect_target'*) ;;
+		*) fail "set_site accepted a directive-injecting redirect_target: $r" ;;
+	esac
+
+	[ "$(nginx_time_to_seconds 1)" = "1" ] || fail "nginx_time_to_seconds 1"
+	[ "$(nginx_time_to_seconds 10s)" = "10" ] || fail "nginx_time_to_seconds 10s"
+	[ "$(nginx_time_to_seconds 500ms)" = "0" ] || fail "nginx_time_to_seconds 500ms"
+	[ "$(nginx_time_to_seconds 2m)" = "120" ] || fail "nginx_time_to_seconds 2m"
+	[ "$(nginx_time_to_seconds 1m30s)" = "999999" ] || fail "nginx_time_to_seconds compound"
+	ok "RPC: site validation rejects short timeouts, empty required fields and directive injection"
 
 	# --- B (issue #16): listen_addr round-trip, legacy migration ----------
 	idx=0

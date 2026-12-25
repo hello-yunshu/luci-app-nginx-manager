@@ -221,7 +221,7 @@ www/luci-static/resources/
 | `proxy_pass` | string | — | 后端地址（反向代理模式） |
 | `root` | path | — | 文件根目录（静态模式） |
 | `index` | string | `index.html` | 默认首页文件 |
-| `websocket` | boolean | 0 | 启用 WebSocket 代理 |
+| `websocket` | boolean | 0 | 启用 WebSocket 代理（自动设置升级头，未配置 `proxy_read_timeout` 时默认 3600s） |
 | `proxy_type` | string | `http` | 代理类型：`http` / `grpc` |
 | `grpc_path` | string | — | gRPC 路径 |
 | `grpc_pass` | string | — | gRPC 后端地址 |
@@ -240,9 +240,16 @@ www/luci-static/resources/
 | `access_log` | boolean | 0 | 启用访问日志 |
 | `error_log` | boolean | 1 | 启用错误日志 |
 | `custom_server_block` | string | — | 自定义 server 块内容（自定义模式） |
-| `proxy_connect_timeout` | string | — | 代理连接超时 |
-| `proxy_read_timeout` | string | — | 代理读取超时 |
-| `proxy_send_timeout` | string | — | 代理发送超时 |
+| `proxy_connect_timeout` | string | — | 代理连接超时（最短 5s，需带单位如 `10s`/`1m`） |
+| `proxy_read_timeout` | string | — | 代理读取超时（最短 5s；WebSocket 站点留空默认 3600s） |
+| `proxy_send_timeout` | string | — | 代理发送超时（最短 5s，不要只填 `1`，无单位按秒计） |
+
+### 多站点共用域名
+
+同一域名可以在不同端口上配置多个 HTTPS 站点，但 80/HTTP 跳转的 `server_name`
+只能由一个站点提供：生成器会只为其中一个站点生成跳转块，并记录一条告警，其余站点
+只生成自己的 HTTPS server 块。若要指定跳转目标端口，请在对应站点里显式设置
+`redirect_http_port`，或关闭另一个站点的自动跳转。
 
 ## 命令行工具
 

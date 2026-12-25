@@ -13,6 +13,9 @@ MAX_BACKUPS=""
 LOCK_FILE="/tmp/nginx-manager-gen.lock"
 NGINX_CONF_PATH=""
 LOG_STATE_DIR="${LOG_STATE_DIR:-/tmp/nginx-manager-log-state}"
+_QUIC_REUSEPORT_PORTS=""
+_REDIRECT_ENDPOINTS=""
+_SITE_ENDPOINTS=""
 
 log_info() {
 	logger -t nginx-manager -p daemon.info "$1"
@@ -488,6 +491,7 @@ generate_redirect_block() {
 	local ssl_cert="${3:-}"
 	local listen_port="${4:-443}"
 	local redirect_http_port="${5:-}"
+	local section="${6:-}"
 
 	# The UI enables HTTP→HTTPS redirect by default and leaves the port empty
 	# for the common case, so an empty value means "listen on 80", not "skip".
@@ -497,6 +501,20 @@ generate_redirect_block() {
 	# server blocks with the same listen/server_name would only make nginx
 	# report a conflicting server name.
 	[ "${redirect_http_port}" = "${listen_port}" ] && return 0
+
+	# Two sites can share a domain name while serving different HTTPS ports
+	# (e.g. example.com:5686 and example.com:9083). Both would emit a port-80
+	# redirect server block for the same server_name; nginx silently keeps the
+	# first one, so http://example.com ends up pointing at whichever site sorts
+	# first. Emit the redirect only once and leave a warning for the other site.
+	local redirect_endpoint="${server_name}|${listen_addr}|${redirect_http_port}"
+	case " ${_REDIRECT_ENDPOINTS} " in
+		*" ${redirect_endpoint} "*)
+			log_warn "Site ${section:-unknown}: HTTP redirect for ${server_name} on port ${redirect_http_port} is already served by another site, skipping duplicate"
+			return 0
+			;;
+	esac
+	_REDIRECT_ENDPOINTS="${_REDIRECT_ENDPOINTS} ${redirect_endpoint}"
 
 	local redirect_target="https://\$host"
 	[ "${listen_port}" != "443" ] && redirect_target="https://\$host:${listen_port}"
@@ -552,9 +570,13 @@ generate_ssl_directives() {
 	if [ "${cert_type}" = "acme" ]; then
 		cert_path="${CERT_DIR}/${cert_name}/fullchain.pem"
 	else
-		cert_path="$(uci -q get "nginx_manager.${cert_name}.cert_path")" || cert_path="${CERT_DIR}/${cert_name}/fullchain.pem"
+		cert_path="$(uci -q get "nginx_manager.${cert_name}.cert_path")" || cert_path=""
+		# An option that exists with an empty value makes `uci get` succeed with
+		# empty output; fall back to the default path just like ssl_protocols.
+		[ -n "${cert_path}" ] || cert_path="${CERT_DIR}/${cert_name}/fullchain.pem"
 	fi
-	key_path="$(uci -q get "nginx_manager.${cert_name}.key_path")" || key_path="${CERT_DIR}/${cert_name}/privkey.pem"
+	key_path="$(uci -q get "nginx_manager.${cert_name}.key_path")" || key_path=""
+	[ -n "${key_path}" ] || key_path="${CERT_DIR}/${cert_name}/privkey.pem"
 
 	cat <<EOF
     ssl_certificate ${cert_path};
@@ -738,8 +760,8 @@ generate_reverse_proxy_site() {
 	{
 		generate_header
 
-		if [ "${redirect_https}" = "1" ] && [ -n "${ssl_cert}" ]; then
-			generate_redirect_block "${server_name}" "${listen_addr}" "${ssl_cert}" "${listen_port}" "${redirect_http_port}"
+		if [ "${enabled}" != "0" ] && [ "${redirect_https}" = "1" ] && [ -n "${ssl_cert}" ]; then
+			generate_redirect_block "${server_name}" "${listen_addr}" "${ssl_cert}" "${listen_port}" "${redirect_http_port}" "${section}"
 			echo ""
 		fi
 
@@ -776,15 +798,19 @@ generate_reverse_proxy_site() {
 		else
 			if [ "${websocket}" != "1" ] && [ "${proxy_type}" != "websocket" ]; then
 				echo "        proxy_http_version 1.1;"
+				echo "        proxy_set_header Connection \"\";"
 			fi
 			echo "        proxy_pass ${proxy_pass};"
 			generate_proxy_headers "${proxy_host}" "${proxy_xff}" "${proxy_xfp}" "${proxy_xri}"
-			echo "        proxy_set_header Connection \"\";"
 			[ -n "${proxy_connect_timeout}" ] && echo "        proxy_connect_timeout ${proxy_connect_timeout};"
 			[ -n "${proxy_read_timeout}" ] && echo "        proxy_read_timeout ${proxy_read_timeout};"
 			[ -n "${proxy_send_timeout}" ] && echo "        proxy_send_timeout ${proxy_send_timeout};"
 
 			if [ "${websocket}" = "1" ] || [ "${proxy_type}" = "websocket" ]; then
+				# WebSocket connections are idle between server pushes; nginx's
+				# default 60s read timeout would drop them. Use an hour unless
+				# the site configured its own value above.
+				[ -n "${proxy_read_timeout}" ] || echo "        proxy_read_timeout 3600s;"
 				generate_websocket_headers
 			fi
 		fi
@@ -916,8 +942,8 @@ generate_static_site() {
 	{
 		generate_header
 
-		if [ "${redirect_https}" = "1" ] && [ -n "${ssl_cert}" ]; then
-			generate_redirect_block "${server_name}" "${listen_addr}" "${ssl_cert}" "${listen_port}" "${redirect_http_port}"
+		if [ "${enabled}" != "0" ] && [ "${redirect_https}" = "1" ] && [ -n "${ssl_cert}" ]; then
+			generate_redirect_block "${server_name}" "${listen_addr}" "${ssl_cert}" "${listen_port}" "${redirect_http_port}" "${section}"
 			echo ""
 		fi
 
@@ -998,8 +1024,8 @@ generate_redirect_site() {
 	{
 		generate_header
 
-		if [ "${redirect_https}" = "1" ] && [ -n "${ssl_cert}" ]; then
-			generate_redirect_block "${server_name}" "${listen_addr}" "${ssl_cert}" "${listen_port}" "${redirect_http_port}"
+		if [ "${enabled}" != "0" ] && [ "${redirect_https}" = "1" ] && [ -n "${ssl_cert}" ]; then
+			generate_redirect_block "${server_name}" "${listen_addr}" "${ssl_cert}" "${listen_port}" "${redirect_http_port}" "${section}"
 			echo ""
 		fi
 
@@ -1043,6 +1069,29 @@ generate_site() {
 	local mode rc=0
 
 	mode="$(uci -q get "nginx_manager.${section}.mode")" || mode="reverse_proxy"
+
+	# Two enabled sites claiming the same listen endpoint and server_name make
+	# nginx keep only the first one (silently for other names). Surface it so
+	# the admin can tell why one site stopped answering.
+	if [ "${mode}" != "custom" ]; then
+		local ep_enabled ep_name ep_addr ep_port ep_key
+		ep_enabled="$(uci -q get "nginx_manager.${section}.enabled")" || ep_enabled="1"
+		ep_name="$(uci -q get "nginx_manager.${section}.server_name")" || ep_name=""
+		ep_addr="$(uci -q get "nginx_manager.${section}.listen_addr")" || ep_addr=""
+		ep_port="$(uci -q get "nginx_manager.${section}.listen_port")" || ep_port="80"
+		ep_port="${ep_port:-80}"
+		if [ "${ep_enabled}" != "0" ] && [ -n "${ep_name}" ]; then
+			ep_key="${ep_name}|${ep_addr}|${ep_port}"
+			case " ${_SITE_ENDPOINTS} " in
+				*" ${ep_key} "*)
+					log_warn "Site ${section} reuses ${ep_name} on port ${ep_port}, which another site already claims; nginx will only serve the first site for that name"
+					;;
+				*)
+					_SITE_ENDPOINTS="${_SITE_ENDPOINTS} ${ep_key}"
+					;;
+			esac
+		fi
+	fi
 
 	case "${mode}" in
 		reverse_proxy)
@@ -1457,6 +1506,11 @@ generate_all() {
 
 	# Track reuseport per port (only one reuseport allowed per port)
 	_QUIC_REUSEPORT_PORTS=""
+	# Track redirect/server endpoints across sites so duplicate server blocks
+	# for the same name are emitted once with a warning instead of silently
+	# letting nginx pick the first one.
+	_REDIRECT_ENDPOINTS=""
+	_SITE_ENDPOINTS=""
 	GENERATE_ERROR=""
 
 	if ! generate_global_conf; then
@@ -1628,6 +1682,9 @@ render_single_site() {
 	. /lib/functions.sh
 	config_load nginx_manager
 
+	_QUIC_REUSEPORT_PORTS=""
+	_REDIRECT_ENDPOINTS=""
+	_SITE_ENDPOINTS=""
 	GENERATE_ERROR=""
 	if ! generate_site "${section}"; then
 		log_err "Failed to render site ${section}"
