@@ -2177,3 +2177,9 @@ msgstr "HTTP redirect is handled by another enabled site: %s"
 
 msgid "Empty = listen on 80. The target uses this site's HTTPS port, and plain HTTP on the HTTPS port is also redirected. Requires an SSL certificate."
 msgstr "Empty = listen on 80. The target uses this site's HTTPS port, and plain HTTP on the HTTPS port is also redirected. Requires an SSL certificate."
+
+msgid "Custom Directives"
+msgstr "Custom Directives"
+
+msgid "Proxy"
+msgstr "Proxy"

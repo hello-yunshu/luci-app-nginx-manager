@@ -804,3 +804,14 @@ body:has(.ys-tool-footer) > footer {
 	#maincontent .nm-guide .nm-guide-next { padding: .9rem 1rem; }
 	#maincontent .nm-guide .nm-guide-next-actions .btn { max-width: 100%; white-space: normal; }
 }
+
+/* === Reverse Proxy Tabs (same native pattern as PM expert tools) === */
+.nm-proxy-tabs { margin-top: 0.75rem; }
+.nm-proxy-tab-nav { margin-bottom: 1rem; }
+#maincontent .nm-proxy-tab-nav > .cbi-tabmenu {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	height: auto;
+}
+.nm-proxy-tab-panel[hidden] { display: none; }

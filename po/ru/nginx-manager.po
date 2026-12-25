@@ -2178,3 +2178,9 @@ msgstr "HTTP-перенаправление предоставляет друг�
 
 msgid "Empty = listen on 80. The target uses this site's HTTPS port, and plain HTTP on the HTTPS port is also redirected. Requires an SSL certificate."
 msgstr "Пусто = прослушивать 80. Цель использует HTTPS-порт этого сайта; открытый HTTP на HTTPS-порту также перенаправляется. Требуется SSL-сертификат."
+
+msgid "Custom Directives"
+msgstr "Пользовательские директивы"
+
+msgid "Proxy"
+msgstr "Прокси"

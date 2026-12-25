@@ -2177,3 +2177,9 @@ msgstr "HTTP 跳转由其他已启用站点提供：%s"
 
 msgid "Empty = listen on 80. The target uses this site's HTTPS port, and plain HTTP on the HTTPS port is also redirected. Requires an SSL certificate."
 msgstr "留空监听 80；跳转目标使用本站点 HTTPS 端口，误发到 HTTPS 端口的明文 HTTP 请求也会被跳转。需要 SSL 证书。"
+
+msgid "Custom Directives"
+msgstr "自定义指令"
+
+msgid "Proxy"
+msgstr "代理"

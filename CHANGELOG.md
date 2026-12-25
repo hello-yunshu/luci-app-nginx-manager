@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.15-r12
+
+- Site edit: convert Reverse Proxy sub-groups into a PM-style native
+  `.cbi-tabmenu` block with tabs for Proxy, Common/gRPC Proxy Headers,
+  Custom Directives and Proxy Timeouts. Panels stay in the same form and
+  save together; gRPC mode updates the headers tab label. Adds accessible
+  tab roles and arrow/Home/End keyboard navigation, plus minimal scoped CSS.
+
 ## 1.8.15-r11
 
 - Site edit: split Reverse Proxy headers and timeouts out of the single long

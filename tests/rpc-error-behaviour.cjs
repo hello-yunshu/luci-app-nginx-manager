@@ -92,7 +92,7 @@ for (const key of [
 	"Empty = listen on 80. The target uses this site's HTTPS port, and plain HTTP on the HTTPS port is also redirected. Requires an SSL certificate.",
 	'Conflict', 'HTTP redirect is handled by another enabled site: %s',
 	'Use this site as the HTTP→HTTPS entry for the domain when several enabled sites share it and the same redirect port. Only one site can own the redirect.',
-	'Domain is required', 'Invalid domain', 'Backend address is required'
+	'Domain is required', 'Invalid domain', 'Backend address is required', 'Proxy', 'Custom Directives'
 ]) {
 	for (const lang of Object.keys(pos)) {
 		assert.ok(pos[lang].has(key), 'missing ' + lang + ' msgid for UI string: ' + key);
@@ -118,11 +118,17 @@ function paramsOf(source) {
 	assert.ok(m, 'callSetSite declaration not found');
 	return m[1].split(',').map(s => s.trim().replace(/^'|'$/g, '')).filter(Boolean);
 }
-assert.ok(views.edit.includes("proxyHeadersSection = E('div', { 'class': 'cbi-section' })"),
-	'proxy headers should use a native cbi-section with a visible heading');
-assert.ok(views.edit.includes("proxyTimeoutsSection = E('div', { 'class': 'cbi-section' })"),
-	'proxy timeouts should use a native cbi-section with a visible heading');
-assert.ok(views.edit.includes("proxyHeadersTitle = E('h3'"), 'proxy headers heading should be h3');
+assert.ok(views.edit.includes("'class': 'cbi-tabmenu', 'role': 'tablist'"),
+	'reverse proxy settings should use the native LuCI tab strip');
+assert.ok(views.edit.includes("[ 'basic', _('Proxy'), proxyBasicPanel ]") &&
+	views.edit.includes("[ 'headers', _('Common Proxy Headers'), proxyHeadersPanel ]") &&
+	views.edit.includes("[ 'custom', _('Custom Directives'), proxyCustomPanel ]") &&
+	views.edit.includes("[ 'timeouts', _('Proxy Timeouts'), proxyTimeoutsPanel ]"),
+	'reverse proxy tabs should cover proxy, headers, custom directives and timeouts');
+assert.ok(views.edit.includes("proxyTabPanels[i].hidden = !active;"),
+	'inactive reverse proxy tab panels should be hidden');
+assert.ok(views.edit.includes("proxyHeadersTabLink.textContent = isGrpc ? _('gRPC Headers') : _('Common Proxy Headers')"),
+	'gRPC mode should update the headers tab label');
 assert.ok(views.sites.includes("redirectStatus === 'active' || redirectStatus === 'same_port'"),
 	'same-port redirect should be shown as active in the Sites table');
 assert.ok(views.sites.includes("}, _('Skipped')));"), 'Skipped badge should show only the short label');
