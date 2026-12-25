@@ -808,6 +808,7 @@ body:has(.ys-tool-footer) > footer {
 /* === Reverse Proxy Tabs (same native pattern as PM expert tools) === */
 .nm-proxy-tabs { margin-top: 0.75rem; }
 .nm-proxy-tab-nav { margin-bottom: 1rem; }
+.nm-proxy-tab-nav > .cbi-tabmenu,
 #maincontent .nm-proxy-tab-nav > .cbi-tabmenu {
 	display: flex;
 	flex-wrap: wrap;
@@ -815,3 +816,7 @@ body:has(.ys-tool-footer) > footer {
 	height: auto;
 }
 .nm-proxy-tab-panel[hidden] { display: none; }
+
+/* === Site edit modal === */
+.nm-site-modal-form .ys-actions { margin-top: 0.75rem; }
+.nm-site-modal-form > .cbi-section:last-of-type { margin-bottom: 0; }

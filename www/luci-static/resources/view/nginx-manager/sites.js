@@ -7,6 +7,7 @@
 'require nginx-manager/utils as utils';
 'require nginx-manager/rpc-error as rpcError';
 'require nginx-manager/onboarding as onboarding';
+'require nginx-manager/site-form as siteForm';
 
 var callListSites = rpc.declare({
 	object: 'nginx_manager',
@@ -112,6 +113,29 @@ function renderBackendLink(site) {
 	return backend;
 }
 
+function openSiteEditModal(siteId) {
+	ui.showModal(_('Edit Site'), [E('p', {}, _('Loading...'))], 'cbi-modal');
+	siteForm.load(siteId).then(function(data) {
+		if (data.certError || (data.site && data.site._loadError)) {
+			ui.hideModal();
+			ui.addNotification(null, E('p', {}, _('Unable to load site')), 'error');
+			return;
+		}
+		var form = siteForm.render(siteId, data.site, data.certs, {
+			inModal: true,
+			onCancel: function() { ui.hideModal(); },
+			onSaved: function() {
+				ui.hideModal();
+				setTimeout(function() { location.reload(); }, 500);
+			}
+		});
+		ui.showModal(_('Edit Site'), [ form ], 'cbi-modal');
+	}).catch(function(err) {
+		ui.hideModal();
+		ui.addNotification(null, E('p', {}, _('Unable to load site') + ': ' + ((err && err.message) || err)), 'error');
+	});
+}
+
 function buildSiteTable(sites) {
 	var table = E('table', { 'class': 'table nm-site-table' });
 	var thead = E('thead');
@@ -174,7 +198,7 @@ function buildSiteTable(sites) {
 		actions.appendChild(E('button', {
 			'class': 'cbi-button',
 			'click': function() {
-				location.href = L.url('admin/services/nginx-manager/sites/edit', site.id);
+				openSiteEditModal(site.id);
 			}
 		}, _('Edit')));
 

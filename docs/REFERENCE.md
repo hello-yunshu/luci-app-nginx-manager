@@ -139,7 +139,8 @@ www/luci-static/resources/
 └── view/nginx-manager/
     ├── overview.js                             # 总览仪表盘
     ├── sites.js                                # 站点列表
-    ├── site-edit.js                            # 站点编辑表单
+    ├── site-edit.js                            # 站点编辑路由（复用 site-form）
+    ├── nginx-manager/site-form.js             # 共享站点表单（页面 + 弹窗）
     ├── certificates.js                         # 证书管理
     ├── files.js                                # 文件管理器
     ├── logs.js                                 # 日志查看器

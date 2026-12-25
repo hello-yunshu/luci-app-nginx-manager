@@ -111,7 +111,8 @@ for (const [actual, expected] of zhOwners)
 
 const views = {
 	sites: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/sites.js'), 'utf8'),
-	edit: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/site-edit.js'), 'utf8')
+	edit: fs.readFileSync(path.join(root, 'www/luci-static/resources/nginx-manager/site-form.js'), 'utf8'),
+	editPage: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/site-edit.js'), 'utf8')
 };
 function paramsOf(source) {
 	const m = source.match(/var callSetSite = rpc\.declare\(\{[\s\S]*?params:\s*\[([\s\S]*?)\],\s*expect/);
@@ -129,6 +130,15 @@ assert.ok(views.edit.includes("proxyTabPanels[i].hidden = !active;"),
 	'inactive reverse proxy tab panels should be hidden');
 assert.ok(views.edit.includes("proxyHeadersTabLink.textContent = isGrpc ? _('gRPC Headers') : _('Common Proxy Headers')"),
 	'gRPC mode should update the headers tab label');
+assert.ok(views.sites.includes("openSiteEditModal(site.id)"),
+	'Edit action should open the site form as a modal');
+assert.ok(views.sites.includes("siteForm.render(siteId, data.site, data.certs, {") &&
+	views.sites.includes("'cbi-modal'"),
+	'site edit modal should reuse the shared site form in a cbi-modal');
+assert.ok(views.editPage.includes("siteForm.render") && views.editPage.includes("siteForm.load"),
+	'direct site edit route should reuse the shared site form');
+assert.ok(views.edit.includes("var inModal = !!options.inModal") && views.edit.includes("options.onSaved"),
+	'shared site form should support modal cancel/saved callbacks');
 assert.ok(views.sites.includes("redirectStatus === 'active' || redirectStatus === 'same_port'"),
 	'same-port redirect should be shown as active in the Sites table');
 assert.ok(views.sites.includes("}, _('Skipped')));"), 'Skipped badge should show only the short label');
@@ -137,7 +147,7 @@ assert.ok(views.sites.includes("_('HTTP redirect is handled by another enabled s
 	'Skipped badge tooltip should expose the owning site');
 const pSites = paramsOf(views.sites);
 const pEdit = paramsOf(views.edit);
-assert.deepEqual(pSites, pEdit, 'sites.js and site-edit.js callSetSite parameter orders drifted');
+assert.deepEqual(pSites, pEdit, 'sites.js and site-form.js callSetSite parameter orders drifted');
 assert.ok(pEdit.includes('redirect_owner'), 'callSetSite params missing redirect_owner');
 
 console.log('rpc-error behaviour and zh_Hans coverage tests passed');

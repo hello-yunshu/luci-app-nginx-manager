@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.15-r13
+
+- Site edit: extract the form into a shared `nginx-manager/site-form` module and
+  open it from the Sites list as a native `cbi-modal`, matching the certificate
+  edit flow. Cancel closes without leaving the list; Save closes the modal,
+  reports success and refreshes the list. The standalone `/sites/edit/:id`
+  route remains available and reuses the same form (including Add Site).
+  Modal footer uses native Cancel/Save `.right` actions and Escape closes via
+  Cancel. Reverse-proxy tabs and modal layout styles are scoped for both page
+  and modal contexts.
 ## 1.8.15-r12
 
 - Site edit: convert Reverse Proxy sub-groups into a PM-style native
