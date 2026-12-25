@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.8.15-r8
+
+- Sites table: the skipped HTTP redirect badge now shows only "Skipped";
+  the owning site is exposed through the native tooltip so long site names
+  never widen or crowd the table cell.
+- Site edit: `get_site` always returns `redirect_owner` (default `0`), so the
+  edit page reflects the unchecked state consistently. The Chinese label is
+  clarified as "由此站点提供 HTTP 跳转" and the redirect-owner option remains
+  next to HTTP Redirect Port, visible when HTTP to HTTPS Redirect is enabled.
+- Translations: added the new skipped-tooltip string and clarified the owner
+  label across zh_Hans, en, es and ru, plus the template.
+
 ## 1.8.15-r7
 
 - Endpoint normalization and reserved endpoints: domain names are lowercased and

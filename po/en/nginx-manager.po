@@ -2171,3 +2171,6 @@ msgstr "Redirect HTTP Port"
 
 msgid "HSTS Max Age"
 msgstr "HSTS Max Age"
+
+msgid "HTTP redirect is handled by another enabled site: %s"
+msgstr "HTTP redirect is handled by another enabled site: %s"

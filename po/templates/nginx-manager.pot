@@ -2171,3 +2171,6 @@ msgstr ""
 
 msgid "HSTS Max Age"
 msgstr ""
+
+msgid "HTTP redirect is handled by another enabled site: %s"
+msgstr ""

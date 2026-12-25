@@ -1810,6 +1810,16 @@ server { listen 127.0.0.1:8181; server_name second.example.com; }'
 		*) fail "set_site accepted an invalid redirect_owner value: $r" ;;
 	esac
 
+	UCI_TYPE[nginx_manager.plain_site]="site"
+	UCI_STORE[nginx_manager.plain_site.name]="plain-site"
+	reset_in
+	IN_id="plain_site"
+	get_out="$(handle_get_site 2>&1)"
+	case "$get_out" in
+		*'redirect_owner=0'*) ;;
+		*) fail "get_site did not default redirect_owner to 0: $get_out" ;;
+	esac
+
 	reset_in
 	IN_id="owner_a"
 	get_out="$(handle_get_site 2>&1)"

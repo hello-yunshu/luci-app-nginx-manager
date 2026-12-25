@@ -2132,7 +2132,7 @@ msgid "HTTP Redirect"
 msgstr "Redirección HTTP"
 
 msgid "HTTP Redirect Owner"
-msgstr "Propietario de la redirección HTTP"
+msgstr "Este sitio proporciona la redirección HTTP"
 
 msgid "Use this site as the HTTP→HTTPS entry for the domain when several enabled sites share it and the same redirect port. Only one site can own the redirect."
 msgstr "Use este sitio como entrada HTTP→HTTPS del dominio cuando varios sitios habilitados lo comparten y usan el mismo puerto de redirección. Solo un sitio puede ser propietario de la redirección."
@@ -2172,3 +2172,6 @@ msgstr "Puerto HTTP de redirección"
 
 msgid "HSTS Max Age"
 msgstr "Edad máxima de HSTS"
+
+msgid "HTTP redirect is handled by another enabled site: %s"
+msgstr "La redirección HTTP la proporciona otro sitio habilitado: %s"

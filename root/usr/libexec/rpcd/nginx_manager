@@ -535,6 +535,7 @@ handle_get_site() {
 	fi
 
 	local opt
+	local has_redirect_owner="0"
 	for opt in name mode server_name listen_addr listen_port proxy_pass root index websocket proxy_type grpc_path grpc_pass custom_proxy_headers redirect_https redirect_http_port redirect_owner \
 		proxy_host proxy_xff proxy_xfp proxy_xri ssl_cert ssl_protocols ssl_ciphers hsts_max_age \
 		access_log error_log \
@@ -542,8 +543,10 @@ handle_get_site() {
 		proxy_connect_timeout proxy_read_timeout proxy_send_timeout; do
 		local val
 		val="$(uci -q get "nginx_manager.${site_id}.${opt}")" || continue
+		[ "${opt}" = "redirect_owner" ] && has_redirect_owner="1"
 		json_add_string "${opt}" "${val}"
 	done
+	[ "${has_redirect_owner}" = "1" ] || json_add_string "redirect_owner" "0"
 
 	# Backward compatibility: migrate old listen list to listen_addr/listen_port
 	local listen_addr_exists listen_port_exists

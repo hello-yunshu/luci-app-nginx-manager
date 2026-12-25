@@ -148,10 +148,13 @@ function buildSiteTable(sites) {
 			var ownerId = site.redirect_skip_owner || '';
 			var ownerSite = sites.find(function(s) { return s.id === ownerId; });
 			var ownerName = ownerSite ? (ownerSite.name || ownerSite.id) : (ownerId || _('another site'));
+			var skipTitle = ownerId
+				? _('HTTP redirect is handled by another enabled site: %s').format(ownerName)
+				: _('Another enabled site owns the HTTP→HTTPS redirect for this domain and port');
 			redirectCell.appendChild(E('span', {
 				'class': 'label',
-				'title': _('Another enabled site owns the HTTP→HTTPS redirect for this domain and port')
-			}, _('Skipped') + ': ' + ownerName));
+				'title': skipTitle
+			}, _('Skipped')));
 		} else if (redirectStatus === 'conflict') {
 			redirectCell.appendChild(E('span', {
 				'class': 'label warning',

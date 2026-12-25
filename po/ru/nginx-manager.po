@@ -2132,7 +2132,7 @@ msgid "HTTP Redirect"
 msgstr "HTTP-перенаправление"
 
 msgid "HTTP Redirect Owner"
-msgstr "Владелец HTTP-перенаправления"
+msgstr "Этот сайт предоставляет HTTP-перенаправление"
 
 msgid "Use this site as the HTTP→HTTPS entry for the domain when several enabled sites share it and the same redirect port. Only one site can own the redirect."
 msgstr "Используйте этот сайт как точку входа HTTP→HTTPS для домена, если несколько включённых сайтов используют его с тем же портом перенаправления. Владельцем перенаправления может быть только один сайт."
@@ -2172,3 +2172,6 @@ msgstr "HTTP-порт перенаправления"
 
 msgid "HSTS Max Age"
 msgstr "Максимальный возраст HSTS"
+
+msgid "HTTP redirect is handled by another enabled site: %s"
+msgstr "HTTP-перенаправление предоставляет другой включённый сайт: %s"

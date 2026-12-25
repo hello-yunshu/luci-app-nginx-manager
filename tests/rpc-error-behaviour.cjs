@@ -7,7 +7,13 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const moduleSource = fs.readFileSync(path.join(root, 'www/luci-static/resources/nginx-manager/rpc-error.js'), 'utf8');
 const rpcSource = fs.readFileSync(path.join(root, 'root/usr/libexec/rpcd/nginx_manager'), 'utf8');
-const poSource = fs.readFileSync(path.join(root, 'po/zh_Hans/nginx-manager.po'), 'utf8');
+const poSources = {
+	zh_Hans: fs.readFileSync(path.join(root, 'po/zh_Hans/nginx-manager.po'), 'utf8'),
+	en: fs.readFileSync(path.join(root, 'po/en/nginx-manager.po'), 'utf8'),
+	es: fs.readFileSync(path.join(root, 'po/es/nginx-manager.po'), 'utf8'),
+	ru: fs.readFileSync(path.join(root, 'po/ru/nginx-manager.po'), 'utf8')
+};
+const poSource = poSources.zh_Hans;
 
 function makeFormatter() {
 	const dict = new Map();
@@ -49,7 +55,8 @@ function poMsgids(source) {
 	}
 	return ids;
 }
-const po = poMsgids(poSource);
+const pos = Object.fromEntries(Object.entries(poSources).map(([lang, src]) => [lang, poMsgids(src)]));
+const po = pos.zh_Hans;
 
 const staticErrors = new Set();
 const errRe = /json_add_string "error" "([^"]*)"/g;
@@ -60,17 +67,44 @@ while ((match = errRe.exec(rpcSource))) {
 	staticErrors.add(value);
 }
 for (const code of staticErrors) {
-	assert.ok(po.has(code), 'missing zh_Hans msgid for RPC error: ' + code);
-	assert.notEqual(po.get(code), '', 'empty zh_Hans msgstr for RPC error: ' + code);
+	for (const lang of Object.keys(pos)) {
+		assert.ok(pos[lang].has(code), 'missing ' + lang + ' msgid for RPC error: ' + code);
+		assert.notEqual(pos[lang].get(code), '', 'empty ' + lang + ' msgstr for RPC error: ' + code);
+	}
 }
 
 const literalRe = /_\('((?:[^'\\]|\\.)*)'\)/g;
 let lmatch;
+const checkedLiterals = new Set();
 while ((lmatch = literalRe.exec(moduleSource))) {
 	const key = lmatch[1].replace(/\\'/g, "'");
-	assert.ok(po.has(key), 'missing zh_Hans msgid for rpc-error UI string: ' + key);
-	assert.notEqual(po.get(key), '', 'empty zh_Hans msgstr for rpc-error UI string: ' + key);
+	checkedLiterals.add(key);
 }
+for (const key of Array.from(checkedLiterals)) {
+	for (const lang of Object.keys(pos)) {
+		assert.ok(pos[lang].has(key), 'missing ' + lang + ' msgid for rpc-error UI string: ' + key);
+		assert.notEqual(pos[lang].get(key), '', 'empty ' + lang + ' msgstr for rpc-error UI string: ' + key);
+	}
+}
+
+for (const key of [
+	'HTTP Redirect', 'HTTP Redirect Owner', 'HTTP Redirect Port', 'Skipped', 'Active',
+	'Conflict', 'HTTP redirect is handled by another enabled site: %s',
+	'Use this site as the HTTP→HTTPS entry for the domain when several enabled sites share it and the same redirect port. Only one site can own the redirect.',
+	'Domain is required', 'Invalid domain', 'Backend address is required'
+]) {
+	for (const lang of Object.keys(pos)) {
+		assert.ok(pos[lang].has(key), 'missing ' + lang + ' msgid for UI string: ' + key);
+		assert.notEqual(pos[lang].get(key), '', 'empty ' + lang + ' msgstr for UI string: ' + key);
+	}
+}
+const zhOwners = [
+	[pos.zh_Hans.get('HTTP Redirect Owner'), '由此站点提供 HTTP 跳转'],
+	[pos.zh_Hans.get('Skipped'), '已跳过'],
+	[pos.zh_Hans.get('HTTP redirect is handled by another enabled site: %s'), 'HTTP 跳转由其他已启用站点提供：%s']
+];
+for (const [actual, expected] of zhOwners)
+	assert.equal(actual, expected, 'unexpected zh_Hans translation: ' + expected);
 
 const views = {
 	sites: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/sites.js'), 'utf8'),
@@ -81,6 +115,10 @@ function paramsOf(source) {
 	assert.ok(m, 'callSetSite declaration not found');
 	return m[1].split(',').map(s => s.trim().replace(/^'|'$/g, '')).filter(Boolean);
 }
+assert.ok(views.sites.includes("}, _('Skipped')));"), 'Skipped badge should show only the short label');
+assert.ok(!views.sites.includes("_('Skipped') + ': '"), 'Skipped badge should not append the owner name');
+assert.ok(views.sites.includes("_('HTTP redirect is handled by another enabled site: %s').format(ownerName)"),
+	'Skipped badge tooltip should expose the owning site');
 const pSites = paramsOf(views.sites);
 const pEdit = paramsOf(views.edit);
 assert.deepEqual(pSites, pEdit, 'sites.js and site-edit.js callSetSite parameter orders drifted');
