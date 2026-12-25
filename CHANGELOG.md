@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.8.15-r6
+
+- ACME HTTP-01 recovery: the temporary challenge config is now paired with an
+  active marker (`/var/run/nginx-manager-acme.active`). `generate_all` removes
+  a leftover challenge config when the marker is absent (crash/SIGKILL/reboot),
+  and prepare/cleanup/error paths clear both the config and the marker, so a
+  stale challenge block can no longer keep port 80 returning 404 for its domain.
+- UI and interaction fixes:
+  - "Add Site" now asks for the required minimal fields for the selected type
+    (domain plus backend address / root / redirect target / custom server
+    block). Previously Create sent empty fields that `set_site` rejected, so
+    creating a site from the list page always failed.
+  - Site save errors distinguish an apply failure (`Apply failed: <detail>`)
+    from validation errors instead of always showing "Configuration test
+    failed".
+  - The HTTP→HTTPS redirect option explains that it needs a certificate and
+    that only one redirect is generated per domain and port.
+  - Core config validates `large_client_header_buffers` in the form before
+    submitting.
+- Tests: ACME stale cleanup/active preservation, port-80 redirect conflict in
+  reverse site order, `_read_nginx_directive` template fallback, and ACME
+  prepare success/failure paths.
+
 ## 1.8.15-r5
 
 - Audit pass for config/validation issues in the same class as the 1KB header

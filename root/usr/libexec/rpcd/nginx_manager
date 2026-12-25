@@ -17,6 +17,10 @@ ACME_CHALLENGE_DIR="/var/run/acme/challenge"
 # name sorts before luci-manager.conf so the challenge block wins port 80 for
 # its server_name.
 ACME_CHALLENGE_CONF="${ACME_CHALLENGE_CONF:-/etc/nginx/conf.d/luci-manager-acme-challenge.conf}"
+# Present while a webroot validation is running; generation only removes the
+# challenge config when this marker is absent (crashed/rebooted run).
+ACME_CHALLENGE_ACTIVE_MARKER="${ACME_CHALLENGE_ACTIVE_MARKER:-/var/run/nginx-manager-acme.active}"
+NGINX_CONF_FILES="${NGINX_CONF_FILES:-/etc/nginx/uci.conf.template /etc/nginx/nginx.conf}"
 ACME_RUN_TIMEOUT=900
 ACME_RUN_POLL_INTERVAL=2
 
@@ -251,6 +255,20 @@ run_apply_or_error() {
 	return 0
 }
 
+_acme_challenge_mark_active() {
+	mkdir -p "$(dirname "${ACME_CHALLENGE_ACTIVE_MARKER}")" || return 1
+	: > "${ACME_CHALLENGE_ACTIVE_MARKER}"
+}
+
+_acme_challenge_clear() {
+	rm -f "${ACME_CHALLENGE_CONF}"
+	rm -f "${ACME_CHALLENGE_ACTIVE_MARKER}"
+}
+
+_acme_reload_nginx() {
+	/etc/init.d/nginx reload 2>&1
+}
+
 prepare_acme_challenge_config() {
 	local cert_id="$1"
 	local domain="$2"
@@ -278,6 +296,10 @@ prepare_acme_challenge_config() {
 		echo "failed to create $(dirname "${challenge_conf}")"
 		return 1
 	}
+	_acme_challenge_mark_active || {
+		echo "failed to mark ACME challenge active"
+		return 1
+	}
 	cat > "${challenge_conf}" <<EOF
 # Generated temporarily by luci-app-nginx-manager for ACME HTTP-01 validation.
 server {
@@ -295,16 +317,21 @@ server {
     }
 }
 EOF
+	if [ ! -s "${challenge_conf}" ]; then
+		_acme_challenge_clear
+		echo "failed to write ${challenge_conf}"
+		return 1
+	fi
 
 	detect_nginx_conf
 	test_output="$(nginx -t -c "${NGINX_CONF_PATH}" 2>&1)" || {
-		rm -f "${challenge_conf}"
+		_acme_challenge_clear
 		echo "${test_output}"
 		return 1
 	}
 
-	reload_output="$(/etc/init.d/nginx reload 2>&1)" || {
-		rm -f "${challenge_conf}"
+	reload_output="$(_acme_reload_nginx)" || {
+		_acme_challenge_clear
 		echo "${reload_output}"
 		return 1
 	}
@@ -313,16 +340,13 @@ EOF
 }
 
 cleanup_acme_challenge_config() {
-	local challenge_conf
-
 	load_global_config
-	challenge_conf="${ACME_CHALLENGE_CONF}"
-	rm -f "${challenge_conf}"
+	_acme_challenge_clear
 	# Older versions kept the temporary block inside the managed tree.
 	rm -f "${MANAGED_DIR}/sites/00-acme-challenge-${1}.conf"
 
 	detect_nginx_conf
-	nginx -t -c "${NGINX_CONF_PATH}" >/dev/null 2>&1 && /etc/init.d/nginx reload >/dev/null 2>&1
+	nginx -t -c "${NGINX_CONF_PATH}" >/dev/null 2>&1 && _acme_reload_nginx >/dev/null 2>&1
 }
 
 get_cert_expiry() {
@@ -1859,7 +1883,7 @@ _read_nginx_directive() {
 
 	# Fallback when nginx -T produced nothing: read the main template files.
 	if [ -z "${value}" ]; then
-		local conf_files="/etc/nginx/uci.conf.template /etc/nginx/nginx.conf"
+		local conf_files="${NGINX_CONF_FILES}"
 		for conf_file in ${conf_files}; do
 			[ -f "${conf_file}" ] || continue
 			value="$(awk -v d="${directive}" '

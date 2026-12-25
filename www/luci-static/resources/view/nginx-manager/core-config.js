@@ -226,6 +226,13 @@ return view.extend({
 			_('Count and size of buffers for large request headers, e.g. 4 8k. Too small a value makes nginx reject requests with a long Cookie header (HTTP 400), which can break WebSocket connections. Default: 4 8k.'));
 		o.placeholder = '4 8k';
 		o.rmempty = true;
+		o.validate = function(section_id, value) {
+			if (!value)
+				return true;
+			return /^[1-9][0-9]*\s+[1-9][0-9]*[kKmMgG]?$/.test(String(value).trim())
+				? true
+				: _('Format: count and size, e.g. 4 8k');
+		};
 
 		o = s1.option(form.Value, 'keepalive_timeout', _('Keepalive Timeout'));
 		o.placeholder = '65';

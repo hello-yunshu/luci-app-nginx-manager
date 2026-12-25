@@ -114,13 +114,15 @@ return view.extend({
 			return row;
 		}
 
-		function makeFlag(id, label, checked) {
+		function makeFlag(id, label, checked, desc) {
 			var row = E('div', { 'class': 'cbi-value' });
 			row.appendChild(E('label', { 'class': 'cbi-value-title', 'for': id }, label));
 			var field = E('div', { 'class': 'cbi-value-field' });
 			var cb = E('input', { 'type': 'checkbox', 'id': id, 'class': 'cbi-input-checkbox' });
 			if (checked) cb.checked = true;
 			field.appendChild(cb);
+			if (desc)
+				field.appendChild(E('div', { 'class': 'cbi-value-description' }, desc));
 			row.appendChild(field);
 			return row;
 		}
@@ -259,7 +261,8 @@ return view.extend({
 		updateSslWarning(certs.find(function(c) { return c.id === sslCertSelect.value; }));
 
 		var redirectHttpsRow = makeFlag('opt-redirect_https', _('HTTP to HTTPS Redirect'),
-			!isNew && site ? site.redirect_https === '1' : true);
+			!isNew && site ? site.redirect_https === '1' : true,
+			_('Requires an SSL certificate. Only one HTTP redirect is generated per domain and port; if another enabled site already listens on the same domain and port (80), this redirect is skipped.'));
 		var redirectHttpsCb = redirectHttpsRow.querySelector('input[type="checkbox"]');
 		sslSection.appendChild(redirectHttpsRow);
 
@@ -748,7 +751,10 @@ return view.extend({
 				'0'
 			).then(function(result) {
 				if (result && result.error) {
-					ui.addNotification(null, E('p', {}, _('Configuration test failed') + ': ' + (result.detail || result.error)), 'error');
+					var message = (result.error === 'apply failed')
+						? _('Apply failed') + ': ' + (result.detail || result.error)
+						: String(result.detail || result.error);
+					ui.addNotification(null, E('p', {}, message), 'error');
 				} else {
 					ui.addNotification(null, E('p', {}, _('Site saved successfully')), 'info');
 					setTimeout(function() {

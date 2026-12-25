@@ -390,6 +390,49 @@ return view.extend({
 					E('option', { 'value': 'custom' }, _('Custom Server Block')),
 					E('option', { 'value': 'redirect' }, _('Redirect'))
 				]);
+
+				/* Minimum fields required by set_site, so Create can apply a valid site */
+				var domainInput = E('input', { 'type': 'text', 'id': 'new-site-domain', 'placeholder': 'example.com', 'class': 'cbi-input-text' });
+				var domainRow = E('div', { 'class': 'cbi-value' }, [
+					E('label', { 'class': 'cbi-value-title', 'for': 'new-site-domain' }, _('Domain')),
+					E('div', { 'class': 'cbi-value-field' }, [domainInput])
+				]);
+
+				var proxyPassInput = E('input', { 'type': 'text', 'id': 'new-site-proxy-pass', 'placeholder': 'http://127.0.0.1:3000', 'class': 'cbi-input-text' });
+				var proxyPassRow = E('div', { 'class': 'cbi-value' }, [
+					E('label', { 'class': 'cbi-value-title', 'for': 'new-site-proxy-pass' }, _('Backend Address')),
+					E('div', { 'class': 'cbi-value-field' }, [proxyPassInput])
+				]);
+
+				var rootInput = E('input', { 'type': 'text', 'id': 'new-site-root', 'placeholder': '/www/mysite', 'class': 'cbi-input-text' });
+				var rootRow = E('div', { 'class': 'cbi-value' }, [
+					E('label', { 'class': 'cbi-value-title', 'for': 'new-site-root' }, _('Root Directory')),
+					E('div', { 'class': 'cbi-value-field' }, [rootInput])
+				]);
+
+				var redirectTargetInput = E('input', { 'type': 'text', 'id': 'new-site-redirect-target', 'placeholder': 'https://example.com', 'class': 'cbi-input-text' });
+				var redirectTargetRow = E('div', { 'class': 'cbi-value' }, [
+					E('label', { 'class': 'cbi-value-title', 'for': 'new-site-redirect-target' }, _('Redirect Target')),
+					E('div', { 'class': 'cbi-value-field' }, [redirectTargetInput])
+				]);
+
+				var customBlockInput = E('textarea', { 'id': 'new-site-custom-block', 'class': 'cbi-input-textarea', 'rows': 6, 'placeholder': 'server {\n    listen 8080;\n}' });
+				var customBlockRow = E('div', { 'class': 'cbi-value' }, [
+					E('label', { 'class': 'cbi-value-title', 'for': 'new-site-custom-block' }, _('Custom Server Block Content')),
+					E('div', { 'class': 'cbi-value-field' }, [customBlockInput])
+				]);
+
+				function updateModeFields() {
+					var mode = modeSelect.value;
+					domainRow.style.display = (mode === 'custom') ? 'none' : '';
+					proxyPassRow.style.display = (mode === 'reverse_proxy') ? '' : 'none';
+					rootRow.style.display = (mode === 'static') ? '' : 'none';
+					redirectTargetRow.style.display = (mode === 'redirect') ? '' : 'none';
+					customBlockRow.style.display = (mode === 'custom') ? '' : 'none';
+				}
+				modeSelect.addEventListener('change', updateModeFields);
+				updateModeFields();
+
 				ui.showModal(_('Add Site'), [
 					E('div', { 'class': 'cbi-value' }, [
 						E('label', { 'class': 'cbi-value-title' }, _('Site Name')),
@@ -399,6 +442,11 @@ return view.extend({
 						E('label', { 'class': 'cbi-value-title' }, _('Type')),
 						modeSelect
 					]),
+					domainRow,
+					proxyPassRow,
+					rootRow,
+					redirectTargetRow,
+					customBlockRow,
 					E('div', { 'class': 'right' }, [
 						E('button', { 'class': 'btn', 'click': function() { ui.hideModal(); } }, _('Cancel')),
 						E('button', {
@@ -406,12 +454,44 @@ return view.extend({
 							'click': function() {
 								var name = nameInput.value.trim();
 								var mode = modeSelect.value;
+								var domain = domainInput.value.trim();
+								var proxyPass = proxyPassInput.value.trim();
+								var root = rootInput.value.trim();
+								var redirectTarget = redirectTargetInput.value.trim();
+								var customBlock = customBlockInput.value;
+
 								if (!name) {
 									ui.addNotification(null, E('p', {}, _('Site name is required')), 'error');
 									return;
 								}
 								if (!utils.NAME_PATTERN.test(name)) {
 									ui.addNotification(null, E('p', {}, _('Invalid site name')), 'error');
+									return;
+								}
+								if (mode !== 'custom') {
+									if (!domain) {
+										ui.addNotification(null, E('p', {}, _('Domain is required')), 'error');
+										return;
+									}
+									if (!/^[a-zA-Z0-9._*-]+$/.test(domain)) {
+										ui.addNotification(null, E('p', {}, _('Invalid domain')), 'error');
+										return;
+									}
+								}
+								if (mode === 'reverse_proxy' && !proxyPass) {
+									ui.addNotification(null, E('p', {}, _('Backend address is required')), 'error');
+									return;
+								}
+								if (mode === 'static' && !root) {
+									ui.addNotification(null, E('p', {}, _('Root directory is required')), 'error');
+									return;
+								}
+								if (mode === 'redirect' && !redirectTarget) {
+									ui.addNotification(null, E('p', {}, _('Redirect target is required')), 'error');
+									return;
+								}
+								if (mode === 'custom' && !customBlock.trim()) {
+									ui.addNotification(null, E('p', {}, _('Server block content is required')), 'error');
 									return;
 								}
 								var siteId = name.replace(/[^a-zA-Z0-9_]/g, '_');
@@ -421,10 +501,12 @@ return view.extend({
 								}
 								ui.hideModal();
 								ui.showModal(_('Creating site...'), [E('p', {}, _('Please wait...'))]);
-								callSetSite(siteId, name, mode, '', '', '', '', '', '', '', '', '', '', '', '1', '', '', '', '', '', '', '', '', '', '', '', '', '', '1', '', '', '', '1').then(function(result) {
+								callSetSite(siteId, name, mode, domain, '', '', proxyPass, root, '', '',
+									(mode === 'reverse_proxy' ? 'http' : ''), '', '', '', '1', '', '', '', '', '',
+									'', '', '', '', '', '', '', customBlock, redirectTarget, '1', '', '', '', '1').then(function(result) {
 									ui.hideModal();
 									if (result && result.error) {
-										ui.addNotification(null, E('p', {}, result.error), 'error');
+										ui.addNotification(null, E('p', {}, (result.error === 'apply failed' && result.detail) || result.error), 'error');
 									} else {
 										ui.showModal(_('Redirecting'), [E('p', {}, _('Site created, redirecting to edit page...'))]);
 										setTimeout(function() {

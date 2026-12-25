@@ -138,6 +138,9 @@ msgstr "大请求头缓冲区"
 msgid "Count and size of buffers for large request headers, e.g. 4 8k. Too small a value makes nginx reject requests with a long Cookie header (HTTP 400), which can break WebSocket connections. Default: 4 8k."
 msgstr "大型请求头的缓冲区数量和大小，例如 4 8k。值过小会让 nginx 以 HTTP 400 拒绝带有较长 Cookie 请求头的请求，可能导致 WebSocket 连接失败。默认：4 8k。"
 
+msgid "Format: count and size, e.g. 4 8k"
+msgstr "格式：数量和大小，例如 4 8k"
+
 msgid "Close"
 msgstr "关闭"
 
@@ -410,6 +413,9 @@ msgstr "HTTP"
 
 msgid "HTTP to HTTPS Redirect"
 msgstr "HTTP 跳转 HTTPS"
+
+msgid "Requires an SSL certificate. Only one HTTP redirect is generated per domain and port; if another enabled site already listens on the same domain and port (80), this redirect is skipped."
+msgstr "需要选择 SSL 证书才会生效。同一域名和端口只会生成一个 HTTP 跳转；如果已有其他启用的站点监听相同的域名和端口（80），这里的跳转会被跳过。"
 
 msgid "HTTP Redirect Port"
 msgstr "HTTP 跳转端口"
@@ -1814,3 +1820,18 @@ msgstr "已有站点，但尚未启用。请在站点页启用一个站点。"
 
 msgid "Your sites"
 msgstr "已有站点"
+
+msgid "Invalid domain"
+msgstr "域名格式不正确"
+
+msgid "Backend address is required"
+msgstr "后端地址不能为空"
+
+msgid "Root directory is required"
+msgstr "根目录不能为空"
+
+msgid "Redirect target is required"
+msgstr "跳转目标不能为空"
+
+msgid "Server block content is required"
+msgstr "自定义 server 块内容不能为空"

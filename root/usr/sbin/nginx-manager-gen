@@ -17,6 +17,11 @@ _QUIC_REUSEPORT_PORTS=""
 _REDIRECT_ENDPOINTS=""
 _SITE_ENDPOINTS=""
 _RESERVED_ENDPOINTS=""
+# Must match the rpcd constants: the temporary HTTP-01 challenge block lives
+# outside MANAGED_DIR and an active marker protects it from being treated as
+# stale while issuance is running.
+ACME_CHALLENGE_CONF="${ACME_CHALLENGE_CONF:-/etc/nginx/conf.d/luci-manager-acme-challenge.conf}"
+ACME_CHALLENGE_ACTIVE_MARKER="${ACME_CHALLENGE_ACTIVE_MARKER:-/var/run/nginx-manager-acme.active}"
 
 log_info() {
 	logger -t nginx-manager -p daemon.info "$1"
@@ -1517,6 +1522,13 @@ count_build_site_outputs() {
 
 generate_all() {
 	load_global_config
+
+	# Remove a stale ACME HTTP-01 challenge block left behind by an
+	# interrupted webroot validation. While issuance is active the marker file
+	# exists and the temporary block is kept.
+	if [ -f "${ACME_CHALLENGE_CONF}" ] && [ ! -f "${ACME_CHALLENGE_ACTIVE_MARKER}" ]; then
+		rm -f "${ACME_CHALLENGE_CONF}" 2>/dev/null || true
+	fi
 
 	# Every step must succeed before the managed tree is touched. A partial
 	# build synced as-is used to make sites disappear while apply still

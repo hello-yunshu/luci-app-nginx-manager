@@ -374,6 +374,24 @@ STUBS
 		|| fail "port-80 redirect conflict with a real site was not logged"
 	ok "low: port-80 redirect is skipped when another site already owns that name/port"
 
+	# Same scenario with the TLS site registered first.
+	reset_world
+	add_site "tls_first" "tls_first" 1
+	UCI_STORE[nginx_manager.tls_first.server_name]="both2.example.com"
+	UCI_STORE[nginx_manager.tls_first.listen_port]="8443"
+	UCI_STORE[nginx_manager.tls_first.redirect_https]="1"
+	add_site "plain_second" "plain_second" 1
+	UCI_STORE[nginx_manager.plain_second.server_name]="both2.example.com"
+	UCI_STORE[nginx_manager.plain_second.listen_port]="80"
+	UCI_STORE[nginx_manager.plain_second.ssl_cert]=""
+	UCI_STORE[nginx_manager.plain_second.redirect_https]="0"
+	generate_all || fail "generate_all failed with a TLS site and a plain port-80 site"
+	grep -q '^    listen 80;' "$MANAGED_DIR/sites/plain_second.conf" \
+		|| fail "plain HTTP site on port 80 was not generated (reverse order)"
+	grep -q '^    listen 80;' "$MANAGED_DIR/sites/tls_first.conf" \
+		&& fail "TLS site emitted a port-80 redirect despite an existing plain site (reverse order)"
+	ok "low: port-80 redirect conflict handling is independent of site order"
+
 	# --- empty cert_path/key_path fall back to the cert directory -----------
 	reset_world
 	UCI_STORE[nginx_manager.cert1.cert_path]=""
@@ -664,6 +682,24 @@ EOF
 	[ "$(sed -n '1p' "$template_sample_lchb")" = "$(printf '#managed-by-nginx-manager \tlarge_client_header_buffers 2 1k;')" ] \
 		|| fail "template large_client_header_buffers was not commented: $(cat "$template_sample_lchb")"
 	ok "low: large_client_header_buffers defaults to 4 8k, validates input and overrides the 1k template"
+
+	# --- ACME challenge cleanup: stale removed, active preserved -----------
+	reset_world
+	add_site "acme_site" "acme.example.com" 1
+	ACME_CHALLENGE_CONF="$TMP/acme-challenge.conf"
+	ACME_CHALLENGE_ACTIVE_MARKER="$TMP/acme.active"
+	printf 'server { listen 80; server_name acme.example.com; }\n' > "$ACME_CHALLENGE_CONF"
+	: > "$ACME_CHALLENGE_ACTIVE_MARKER"
+	generate_all || fail "generate_all failed while an ACME challenge was active"
+	[ -f "$ACME_CHALLENGE_CONF" ] \
+		|| fail "generate_all deleted an active ACME challenge config"
+	rm -f "$ACME_CHALLENGE_ACTIVE_MARKER"
+	generate_all || fail "generate_all failed while cleaning a stale ACME challenge"
+	[ ! -e "$ACME_CHALLENGE_CONF" ] \
+		|| fail "generate_all kept a stale ACME challenge config without the active marker"
+	ACME_CHALLENGE_CONF="/etc/nginx/conf.d/luci-manager-acme-challenge.conf"
+	ACME_CHALLENGE_ACTIVE_MARKER="/var/run/nginx-manager-acme.active"
+	ok "low: stale ACME challenge config is cleaned, active one is preserved"
 
 	# --- C: failed restore keeps stale managed files and reports failure ----
 	reset_world
@@ -1135,19 +1171,66 @@ EOF
 	[ "$(_read_nginx_directive error_log)" = "stderr crit" ] \
 		|| fail "global error_log was not read from the http{} block"
 	unset _NGINX_T_CACHE
+	# Fallback path when nginx -T is unavailable: read the template file and
+	# still skip server-level directives.
+	_fallback_tpl="$TMP/uci.conf.template.fallback"
+	printf '%s\n' \
+		'http {' \
+		'	client_max_body_size 2048M;' \
+		'	server {' \
+		'		error_log /var/log/nginx/site.error.log;' \
+		'	}' \
+		'}' > "$_fallback_tpl"
+	_saved_conf_files="$NGINX_CONF_FILES"
+	NGINX_CONF_FILES="$_fallback_tpl"
+	_NGINX_T_CACHE="# nginx -T unavailable"
+	[ "$(_read_nginx_directive client_max_body_size)" = "2048M" ] \
+		|| fail "fallback parser did not read a top-level directive from the template"
+	[ -z "$(_read_nginx_directive error_log)" ] \
+		|| fail "fallback parser leaked a server-level directive from the template"
+	unset _NGINX_T_CACHE
+	NGINX_CONF_FILES="$_saved_conf_files"
+
 	# ACME HTTP-01 challenge file lives outside the managed tree so a concurrent
 	# generate/apply cannot delete it mid-validation, and cleanup removes both
 	# the new location and the legacy in-tree file.
 	ACME_CHALLENGE_CONF="$TMP/acme-challenge.conf"
+	ACME_CHALLENGE_ACTIVE_MARKER="$TMP/acme.active"
+	_acme_saved_dir="$ACME_CHALLENGE_DIR"
+	ACME_CHALLENGE_DIR="$TMP/acme-challenge"
 	mkdir -p "$MANAGED_DIR/sites"
 	printf 'challenge\n' > "$ACME_CHALLENGE_CONF"
 	printf 'legacy\n' > "$MANAGED_DIR/sites/00-acme-challenge-cert1.conf"
 	cleanup_acme_challenge_config "cert1" || true
 	[ ! -e "$ACME_CHALLENGE_CONF" ] || fail "cleanup did not remove the ACME challenge config"
+	[ ! -e "$ACME_CHALLENGE_ACTIVE_MARKER" ] || fail "cleanup did not remove the ACME marker"
 	[ ! -e "$MANAGED_DIR/sites/00-acme-challenge-cert1.conf" ] \
 		|| fail "cleanup did not remove the legacy in-tree ACME challenge config"
-	unset ACME_CHALLENGE_CONF
-	ok "RPC: audit checks reject bad ssl_cert/gRPC/custom/cert input and ignore server-level directives"
+
+	# prepare writes the challenge config + active marker, and removes both on failure.
+	nginx() { return 0; }
+	_acme_reload_nginx() { return 0; }
+	prepare_acme_challenge_config "certx" "challenge.example.com" > "$TMP/acme-prep.out" 2>&1 \
+		|| fail "prepare_acme_challenge_config failed: $(cat "$TMP/acme-prep.out")"
+	grep -q 'server_name challenge.example.com;' "$ACME_CHALLENGE_CONF" 2>/dev/null \
+		|| fail "prepare did not write the ACME challenge server block"
+	[ -f "$ACME_CHALLENGE_ACTIVE_MARKER" ] || fail "prepare did not create the active marker"
+	cleanup_acme_challenge_config "certx" || true
+	[ ! -e "$ACME_CHALLENGE_CONF" ] || fail "cleanup after prepare left the challenge config"
+	[ ! -e "$ACME_CHALLENGE_ACTIVE_MARKER" ] || fail "cleanup after prepare left the marker"
+
+	nginx() { printf 'nginx: [emerg] simulated\n'; return 1; }
+	if prepare_acme_challenge_config "certx" "challenge.example.com" > "$TMP/acme-prep-fail.out" 2>&1; then
+		fail "prepare_acme_challenge_config succeeded although nginx -t failed"
+	fi
+	[ ! -e "$ACME_CHALLENGE_CONF" ] || fail "failed prepare left the challenge config behind"
+	[ ! -e "$ACME_CHALLENGE_ACTIVE_MARKER" ] || fail "failed prepare left the active marker behind"
+	unset -f nginx _acme_reload_nginx
+	ACME_CHALLENGE_DIR="$_acme_saved_dir"
+	unset _acme_saved_dir
+	ACME_CHALLENGE_CONF="/etc/nginx/conf.d/luci-manager-acme-challenge.conf"
+	ACME_CHALLENGE_ACTIVE_MARKER="/var/run/nginx-manager-acme.active"
+	ok "RPC: audit checks reject bad ssl_cert/gRPC/custom/cert input and manage ACME challenge state"
 
 	[ "$(nginx_time_to_seconds 1)" = "1" ] || fail "nginx_time_to_seconds 1"
 	[ "$(nginx_time_to_seconds 10s)" = "10" ] || fail "nginx_time_to_seconds 10s"
