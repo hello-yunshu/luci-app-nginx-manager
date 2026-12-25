@@ -114,6 +114,7 @@ const views = {
 	edit: fs.readFileSync(path.join(root, 'www/luci-static/resources/nginx-manager/site-form.js'), 'utf8'),
 	editPage: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/site-edit.js'), 'utf8'),
 	utils: fs.readFileSync(path.join(root, 'www/luci-static/resources/nginx-manager/utils.js'), 'utf8'),
+	overview: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/overview.js'), 'utf8'),
 	nginxManagerCss: fs.readFileSync(path.join(root, 'www/luci-static/resources/nginx-manager/nginx-manager.css'), 'utf8'),
 	certificates: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/certificates.js'), 'utf8'),
 	backups: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/backups.js'), 'utf8'),
@@ -213,5 +214,9 @@ assert.ok(views.certificates.includes("E('div', { 'class': 'nm-dns-credentials' 
 	views.certificates.includes("'id': 'new-acme-dns-creds-container', 'class': 'nm-dns-credentials'") &&
 	views.nginxManagerCss.includes('.cbi-value-field > .nm-dns-credentials'),
 	'certificate DNS credential containers should stay full-width vertical stacks across themes');
+assert.ok(views.overview.includes("E('details', { 'class': 'cbi-section nm-disclosure' }, [") &&
+	views.overview.includes("E('summary', {}, _('Environment Detection'))") &&
+	views.nginxManagerCss.includes('.cbi-section.nm-disclosure > summary'),
+	'overview environment detection should use a native collapsed disclosure');
 
 console.log('rpc-error behaviour and zh_Hans coverage tests passed');

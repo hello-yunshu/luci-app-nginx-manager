@@ -662,12 +662,12 @@ return view.extend({
 		}
 
 		/* Environment Detection */
-		var envSection = E('div', { 'class': 'cbi-section' });
-		envSection.appendChild(E('h3', {}, _('Environment Detection')));
-
 		var envTable = E('table', { 'class': 'table nm-overview-detail-table' });
 		renderEnvTable({});
-		envSection.appendChild(envTable);
+		var envSection = E('details', { 'class': 'cbi-section nm-disclosure' }, [
+			E('summary', {}, _('Environment Detection')),
+			envTable
+		]);
 		container.appendChild(envSection);
 
 		/* Certificate Expiry Warning */

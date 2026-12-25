@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.15-r23
+
+- Overview: move Environment Detection into a native `<details>/<summary>`
+  disclosure, collapsed by default, matching the secondary-diagnostics pattern
+  used by the other LuCI plugins while keeping the native section card.
+
 ## 1.8.15-r22
 
 - Certificate dialogs: keep the dynamic DNS credential list as a full-width
