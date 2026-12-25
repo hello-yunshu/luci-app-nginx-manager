@@ -2175,3 +2175,6 @@ msgstr "Максимальный возраст HSTS"
 
 msgid "HTTP redirect is handled by another enabled site: %s"
 msgstr "HTTP-перенаправление предоставляет другой включённый сайт: %s"
+
+msgid "Empty = listen on 80. The target uses this site's HTTPS port, and plain HTTP on the HTTPS port is also redirected. Requires an SSL certificate."
+msgstr "Пусто = прослушивать 80. Цель использует HTTPS-порт этого сайта; открытый HTTP на HTTPS-порту также перенаправляется. Требуется SSL-сертификат."

@@ -274,7 +274,7 @@ return view.extend({
 		});
 		if (!isNew && site && site.redirect_http_port) redirectHttpPortInput.value = site.redirect_http_port;
 		var redirectHttpPortRow = makeField('opt-redirect_http_port', _('HTTP Redirect Port'), redirectHttpPortInput,
-			_('Leave empty to redirect requests arriving on port 80. Requires an SSL certificate.'));
+			_('Empty = listen on 80. The target uses this site\'s HTTPS port, and plain HTTP on the HTTPS port is also redirected. Requires an SSL certificate.'));
 		sslSection.appendChild(redirectHttpPortRow);
 
 		var redirectOwnerRow = makeFlag('opt-redirect_owner', _('HTTP Redirect Owner'),

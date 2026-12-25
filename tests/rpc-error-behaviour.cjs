@@ -89,6 +89,7 @@ for (const key of Array.from(checkedLiterals)) {
 
 for (const key of [
 	'HTTP Redirect', 'HTTP Redirect Owner', 'HTTP Redirect Port', 'Skipped', 'Active',
+	"Empty = listen on 80. The target uses this site's HTTPS port, and plain HTTP on the HTTPS port is also redirected. Requires an SSL certificate.",
 	'Conflict', 'HTTP redirect is handled by another enabled site: %s',
 	'Use this site as the HTTP→HTTPS entry for the domain when several enabled sites share it and the same redirect port. Only one site can own the redirect.',
 	'Domain is required', 'Invalid domain', 'Backend address is required'
@@ -115,6 +116,8 @@ function paramsOf(source) {
 	assert.ok(m, 'callSetSite declaration not found');
 	return m[1].split(',').map(s => s.trim().replace(/^'|'$/g, '')).filter(Boolean);
 }
+assert.ok(views.sites.includes("redirectStatus === 'active' || redirectStatus === 'same_port'"),
+	'same-port redirect should be shown as active in the Sites table');
 assert.ok(views.sites.includes("}, _('Skipped')));"), 'Skipped badge should show only the short label');
 assert.ok(!views.sites.includes("_('Skipped') + ': '"), 'Skipped badge should not append the owner name');
 assert.ok(views.sites.includes("_('HTTP redirect is handled by another enabled site: %s').format(ownerName)"),

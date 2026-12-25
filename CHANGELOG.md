@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.8.15-r9
+
+- Same-port HTTP→HTTPS redirect: the `error_page 497` handler is now emitted
+  only when HTTP→HTTPS Redirect is enabled (`redirect_https=1`) for an enabled
+  SSL site, instead of unconditionally for every SSL site. The standalone
+  redirect listener still defaults to port 80; setting `HTTP Redirect Port`
+  equal to the site HTTPS port suppresses the duplicate server block and keeps
+  same-port 497 redirect only. The redirect target always uses the site HTTPS
+  port.
+- Sites table shows `same_port` redirect plans as `Active`.
+- Site edit clarifies the redirect port description across zh_Hans, en, es,
+  ru and the template.
+- Tests cover same-port 497 generation, port-80 target port, and removal of
+  both redirects when `redirect_https` is disabled.
+
 ## 1.8.15-r8
 
 - Sites table: the skipped HTTP redirect badge now shows only "Skipped";

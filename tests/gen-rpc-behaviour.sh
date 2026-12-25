@@ -743,6 +743,39 @@ EOF
 		|| fail "duplicate explicit owners did not log a warning"
 	ok "low: endpoint normalization, explicit redirect ownership and redirect-plan"
 
+	# --- low: same-port HTTP→HTTPS redirect via error_page 497 ------------
+	reset_world
+	add_site "same_port_site" "same-port" 1
+	UCI_STORE[nginx_manager.same_port_site.server_name]="same-port.example.com"
+	UCI_STORE[nginx_manager.same_port_site.listen_port]="5686"
+	UCI_STORE[nginx_manager.same_port_site.redirect_http_port]="5686"
+	generate_all || fail "generate_all failed for same-port redirect site"
+	conf="$MANAGED_DIR/sites/same_port_site.conf"
+	grep -q 'error_page 497 =301 https://\$host:\$server_port\$request_uri;' "$conf" \
+		|| fail "same-port redirect did not emit error_page 497"
+	server_blocks="$(grep -c '^server {' "$conf")"
+	[ "${server_blocks}" = "1" ] || fail "same-port redirect emitted ${server_blocks} server blocks"
+	plan="$(do_redirect_plan)"
+	printf '%s\n' "${plan}" | awk -F '\t' '$1=="same_port_site" && $2=="same_port" { ok=1 } END { exit !ok }' \
+		|| fail "redirect-plan did not mark same-port redirect: ${plan}"
+
+	# Separate port 80 redirect still coexists with the same-port 497 handler.
+	UCI_STORE[nginx_manager.same_port_site.redirect_http_port]=""
+	generate_all || fail "generate_all failed for port-80 redirect site"
+	grep -q 'error_page 497' "$conf" || fail "port-80 redirect site lost same-port 497 redirect"
+	grep -q 'listen 80;' "$conf" || fail "port-80 redirect site missing port-80 listener"
+	grep -q 'return 301 https://\$host:5686\$request_uri;' "$conf" \
+		|| fail "port-80 redirect target did not use the site HTTPS port"
+
+	# Disabling HTTP→HTTPS must remove both redirect behaviours.
+	UCI_STORE[nginx_manager.same_port_site.redirect_https]="0"
+	generate_all || fail "generate_all failed with HTTP redirect disabled"
+	grep -q 'error_page 497' "$conf" \
+		&& fail "same-port redirect stayed enabled after disabling HTTP redirect"
+	grep -q 'return 301' "$conf" \
+		&& fail "HTTP redirect stayed enabled after disabling HTTP redirect"
+	ok "low: same-port redirect uses error_page 497 only when HTTP redirect is enabled"
+
 	# --- low: custom server blocks reserve endpoints -----------------------
 	reset_world
 	add_site "custom_site" "custom-site" 1

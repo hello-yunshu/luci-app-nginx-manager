@@ -261,6 +261,11 @@ www/luci-static/resources/
 - 真实站点（包括普通站点和已启用 custom 站点）已经占用的端点会被预留，跳转候选不会抢占；
   站点间重复的 `server_name` 也会按归一化端点给出告警。
 - 若要指定跳转目标端口，请在对应站点里显式设置 `redirect_http_port`，或关闭其他站点的自动跳转。
+- 开启 `redirect_https` 且配置了 `ssl_cert` 的站点还会在 HTTPS server 块内生成
+  `error_page 497 =301 https://$host:$server_port$request_uri;`，因此误发到 HTTPS 端口的明文
+  HTTP 请求会跳到同一端口的 HTTPS 地址。若 `redirect_http_port` 留空或填其它端口，会额外生成
+  单独的 HTTP 跳转 server 块；若填成与 `listen_port` 相同的端口，则只保留同端口跳转，不再生成
+  重复的 server 块。关闭 `redirect_https` 后两种跳转都会移除。
 
 `nginx-manager-gen redirect-plan` 可输出当前每个站点的跳转计划（`section`、`state`、`owner`），
 状态包括 `active` / `skipped` / `conflict` / `same_port` / `no_ssl` / `missing_cert` / `none`。

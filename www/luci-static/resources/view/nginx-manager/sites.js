@@ -142,7 +142,7 @@ function buildSiteTable(sites) {
 
 		var redirectCell = E('td', { 'class': 'td', 'data-title': _('HTTP Redirect') });
 		var redirectStatus = site.redirect_status || 'none';
-		if (redirectStatus === 'active') {
+		if (redirectStatus === 'active' || redirectStatus === 'same_port') {
 			redirectCell.appendChild(E('span', { 'class': 'label success' }, _('Active')));
 		} else if (redirectStatus === 'skipped') {
 			var ownerId = site.redirect_skip_owner || '';

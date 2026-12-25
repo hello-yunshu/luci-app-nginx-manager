@@ -1180,7 +1180,9 @@ generate_reverse_proxy_site() {
 
 		if [ -n "${ssl_cert}" ]; then
 			generate_ssl_directives "${ssl_cert}" "${section}"
-			echo "    error_page 497 =301 https://\$host:\$server_port\$request_uri;"
+			if [ "${enabled}" != "0" ] && [ "${redirect_https}" = "1" ]; then
+				echo "    error_page 497 =301 https://\$host:\$server_port\$request_uri;"
+			fi
 		fi
 
 		echo "    server_name ${server_name};"
@@ -1362,7 +1364,9 @@ generate_static_site() {
 
 		if [ -n "${ssl_cert}" ]; then
 			generate_ssl_directives "${ssl_cert}" "${section}"
-			echo "    error_page 497 =301 https://\$host:\$server_port\$request_uri;"
+			if [ "${enabled}" != "0" ] && [ "${redirect_https}" = "1" ]; then
+				echo "    error_page 497 =301 https://\$host:\$server_port\$request_uri;"
+			fi
 		fi
 
 		echo "    server_name ${server_name};"
@@ -1444,7 +1448,9 @@ generate_redirect_site() {
 
 		if [ -n "${ssl_cert}" ]; then
 			generate_ssl_directives "${ssl_cert}" "${section}"
-			echo "    error_page 497 =301 https://\$host:\$server_port\$request_uri;"
+			if [ "${enabled}" != "0" ] && [ "${redirect_https}" = "1" ]; then
+				echo "    error_page 497 =301 https://\$host:\$server_port\$request_uri;"
+			fi
 		fi
 
 		echo "    server_name ${server_name};"
