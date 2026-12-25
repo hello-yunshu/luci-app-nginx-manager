@@ -1098,10 +1098,40 @@ EOF
 	esac
 
 	# _read_nginx_directive only reads http{} top-level (depth 1) directives.
-	_NGINX_T_CACHE="$(printf 'http {\n\tserver {\n\t\terror_log /var/log/nginx/site.error.log;\n\t}\n}\n')"
+	# Sample mirrors `nginx -T`: main file first, included files afterwards.
+	_NGINX_T_CACHE="$(printf '%s\n' \
+		'# configuration file /etc/nginx/uci.conf:' \
+		'http {' \
+		'	server {' \
+		'		access_log /var/log/nginx/main.access.log;' \
+		'		large_client_header_buffers 2 1k;' \
+		'	}' \
+		'}' \
+		'# configuration file /etc/nginx/conf.d/log.conf:' \
+		'access_log on;' \
+		'error_log /tmp/log/nginx/error.log;' \
+		'# configuration file /etc/nginx/conf.d/luci-manager/00-global.conf:' \
+		'access_log off;' \
+		'large_client_header_buffers 4 8k;' \
+		'# configuration file /etc/nginx/conf.d/luci-manager/sites/site.conf:' \
+		'server {' \
+		'    access_log /var/log/nginx/site.access.log;' \
+		'    error_log /var/log/nginx/site.error.log;' \
+		'}')"
 	[ -z "$(_read_nginx_directive error_log)" ] \
 		|| fail "server-level error_log leaked into the global directive read"
-	_NGINX_T_CACHE="$(printf 'http {\n\terror_log stderr crit;\n\tserver {\n\t\terror_log /var/log/nginx/site.error.log;\n\t}\n}\n')"
+	[ "$(_read_nginx_directive access_log)" = "off" ] \
+		|| fail "site-level access_log leaked into the global directive read"
+	[ "$(_read_nginx_directive large_client_header_buffers)" = "4 8k" ] \
+		|| fail "included global large_client_header_buffers was not read"
+	_NGINX_T_CACHE="$(printf '%s\n' \
+		'# configuration file /etc/nginx/uci.conf:' \
+		'http {' \
+		'	error_log stderr crit;' \
+		'	server {' \
+		'		error_log /var/log/nginx/site.error.log;' \
+		'	}' \
+		'}')"
 	[ "$(_read_nginx_directive error_log)" = "stderr crit" ] \
 		|| fail "global error_log was not read from the http{} block"
 	unset _NGINX_T_CACHE

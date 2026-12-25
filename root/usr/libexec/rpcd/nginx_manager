@@ -1806,13 +1806,33 @@ _read_nginx_directive() {
 
 	local value=""
 	if [ -n "${_NGINX_T_CACHE}" ]; then
-		# Only accept directives in the http{} top level (brace depth 1).
-		# A plain indentation window picked up per-site server{} lines such as
-		# error_log /var/log/nginx/<site>.error.log when no global value existed.
+		# Only accept directives in the http{} top level (depth 1).
+		# `nginx -T` prints the main file first, then every included file after
+		# its closing brace. Each "# configuration file" section is therefore
+		# tracked separately: the main file starts at depth 0, included files at
+		# depth 1 (their common parent is http{}). A plain indentation window
+		# used to pick up per-site server{} lines such as error_log or access_log
+		# when no global value existed.
 		value="$(printf '%s\n' "${_NGINX_T_CACHE}" | awk -v d="${directive}" '
-			BEGIN { depth = 0 }
+			BEGIN { depth = 0; seen_file = 0; in_scope = 1 }
 			{
 				line = $0
+				if (substr(line, 1, 20) == "# configuration file") {
+					path = line
+					sub(/^# configuration file /, "", path)
+					sub(/:$/, "", path)
+					if (seen_file) {
+						depth = 1
+						in_scope = (path ~ /\/00-global\.conf$/) ? 1 : 0
+					} else {
+						depth = 0
+						in_scope = 1
+						seen_file = 1
+					}
+					next
+				}
+				if (!in_scope)
+					next
 				if (substr(line, 1, 1) != "#") {
 					probe = line
 					gsub(/"[^"]*"/, "\"\"", probe)

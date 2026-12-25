@@ -21,9 +21,11 @@
   - `large_client_header_buffers` rejects a zero buffer size and accepts a bare
     byte size (`<count> <bytes>`), still falling back to `4 8k` with a warning
     on invalid input.
-  - `_read_nginx_directive` reads only `http{}` top-level directives (brace
-    depth 1), so per-site `error_log`/`access_log` lines no longer leak into the
-    global core config when a global value is absent.
+  - `_read_nginx_directive` now parses `nginx -T` per configuration file and
+    reads only the main config's `http{}` top level and the managed
+    `00-global.conf`, so per-site `error_log`/`access_log` lines or unrelated
+    `conf.d` files (e.g. `log.conf`) no longer leak into the global core config
+    when a global value is absent.
   - ACME HTTP-01 challenge server block is written to
     `/etc/nginx/conf.d/luci-manager-acme-challenge.conf` instead of the managed
     tree, so a concurrent `generate`/apply cannot delete it mid-validation;
