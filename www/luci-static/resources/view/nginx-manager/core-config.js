@@ -222,6 +222,11 @@ return view.extend({
 		o.placeholder = '1m';
 		o.rmempty = true;
 
+		o = s1.option(form.Value, 'large_client_header_buffers', _('Large Client Header Buffers'),
+			_('Count and size of buffers for large request headers, e.g. 4 8k. Too small a value makes nginx reject requests with a long Cookie header (HTTP 400), which can break WebSocket connections. Default: 4 8k.'));
+		o.placeholder = '4 8k';
+		o.rmempty = true;
+
 		o = s1.option(form.Value, 'keepalive_timeout', _('Keepalive Timeout'));
 		o.placeholder = '65';
 		o.datatype = 'uinteger';

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.8.15-r4
+
+- Global config: manage `large_client_header_buffers` (default `4 8k`) and
+  strip OpenWrt's `2 1k` template value, fixing HTTP/1.1 requests rejected with
+  400 Bad Request when the Cookie/header block exceeds 1KB. On the fnOS login
+  page this broke WebSocket upgrades (`wss://.../websocket?type=main`) in a
+  normal browser profile that held ~1KB of cookies, while InPrivate/clean
+  profiles and cookie-less probes kept working.
+- Core config UI/RPC: expose `large_client_header_buffers` with a `4 8k`
+  default, validate the value (`<count> <size>`, e.g. `6 16k`), and fall back
+  to `4 8k` with a warning on malformed input.
+- Tests: cover the default/custom/invalid global header buffer values and the
+  template override, plus the `get_core_config` default.
+
 ## 1.8.15-r3
 
 - Fix WebSocket reverse-proxy sites emitting a stray `proxy_set_header Connection "";`

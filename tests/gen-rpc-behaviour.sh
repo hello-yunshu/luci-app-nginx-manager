@@ -595,6 +595,48 @@ EOF
 		|| fail "template restore is not byte-identical"
 	ok "low: template strip/restore preserves original bytes"
 
+	# --- large_client_header_buffers: safe default and validation ----------
+	reset_world
+	add_site "lchb_site" "lchb.example.com" 1
+	generate_all || fail "generate_all failed for global header buffers default"
+	[ -f "$MANAGED_DIR/00-global.conf" ] || fail "global conf was not generated"
+	grep -q '^large_client_header_buffers 4 8k;$' "$MANAGED_DIR/00-global.conf" \
+		|| fail "default large_client_header_buffers 4 8k missing: $(cat "$MANAGED_DIR/00-global.conf")"
+	set_global large_client_header_buffers "6 16k"
+	generate_all || fail "generate_all failed for custom header buffers"
+	grep -q '^large_client_header_buffers 6 16k;$' "$MANAGED_DIR/00-global.conf" \
+		|| fail "custom large_client_header_buffers value not honoured"
+	set_global large_client_header_buffers "bad; include /etc/passwd"
+	generate_all || fail "generate_all failed for invalid header buffers value"
+	grep -q '^large_client_header_buffers 4 8k;$' "$MANAGED_DIR/00-global.conf" \
+		|| fail "invalid large_client_header_buffers did not fall back to 4 8k"
+	grep -q 'Invalid large_client_header_buffers' "$TMP/gen.log" \
+		|| fail "invalid large_client_header_buffers did not log a warning"
+	# OpenWrt's template line must be commented out instead of duplicated
+	template_sample_lchb="$TMP/uci.conf.template.lchb"
+	printf '\tlarge_client_header_buffers 2 1k;\n' > "$template_sample_lchb"
+	max_body=""
+	keepalive=""
+	gzip=""
+	server_tokens=""
+	sendfile=""
+	tcp_nopush=""
+	tcp_nodelay=""
+	access_log=""
+	error_log=""
+	ssl_session_timeout=""
+	ssl_session_cache=""
+	ssl_session_tickets=""
+	ssl_stapling_managed=""
+	ssl_buffer_size=""
+	http2=""
+	http3="0"
+	http3_stream_buffer_size=""
+	_strip_directives_from_file "$template_sample_lchb" || fail "header buffer template strip failed"
+	[ "$(sed -n '1p' "$template_sample_lchb")" = "$(printf '#managed-by-nginx-manager \tlarge_client_header_buffers 2 1k;')" ] \
+		|| fail "template large_client_header_buffers was not commented: $(cat "$template_sample_lchb")"
+	ok "low: large_client_header_buffers defaults to 4 8k, validates input and overrides the 1k template"
+
 	# --- C: failed restore keeps stale managed files and reports failure ----
 	reset_world
 	BACKUP_DIR="$TMP/c-backups"
@@ -693,6 +735,17 @@ EOF
 	set_global managed_dir "$TMP/managed"
 	set_global cert_dir "$TMP/certs"
 	set_global backup_dir "$TMP/backups"
+
+	# --- get_core_config exposes large_client_header_buffers ---------------
+	handle_get_core_config > "$TMP/core.out" 2>&1
+	grep -q '^large_client_header_buffers=4 8k$' "$TMP/core.out" \
+		|| fail "get_core_config missing default large_client_header_buffers: $(cat "$TMP/core.out")"
+	set_global large_client_header_buffers "6 16k"
+	handle_get_core_config > "$TMP/core2.out" 2>&1
+	grep -q '^large_client_header_buffers=6 16k$' "$TMP/core2.out" \
+		|| fail "get_core_config did not return the configured large_client_header_buffers"
+	unset 'UCI_STORE[nginx_manager.global.large_client_header_buffers]'
+	ok "RPC: get_core_config returns large_client_header_buffers with a 4 8k default"
 
 	UCI_TYPE[nginx_manager.web]="site"
 	UCI_STORE[nginx_manager.web.name]="my-site.example.com"

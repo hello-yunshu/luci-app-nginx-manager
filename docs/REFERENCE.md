@@ -63,6 +63,7 @@
 通过可视化界面调整常用参数，无需手动编辑配置文件：
 
 - `client_max_body_size` — 请求体大小限制
+- `large_client_header_buffers` — 大请求头缓冲区数量和大小（默认 `4 8k`），覆盖 OpenWrt 模板的 `2 1k`；过小会导致带长 Cookie 的请求被 nginx 直接返回 400，可能使 WebSocket 连接失败
 - `keepalive_timeout` — 长连接超时
 - `gzip` — 压缩开关，启用时对齐 OpenWrt `uci.conf.template` 的 `gzip_vary on` 与 `gzip_proxied any`
 - `server_tokens` — 版本信息显示
@@ -191,6 +192,7 @@ www/luci-static/resources/
 | `dangerous_core_edit` | boolean | 0 | 危险编辑模式 |
 | `max_backups` | integer | 10 | 最大备份数量 |
 | `client_max_body_size` | string | — | 请求体大小限制 |
+| `large_client_header_buffers` | string | 4 8k | 大请求头缓冲区数量和大小（覆盖模板的 2 1k） |
 | `keepalive_timeout` | string | — | 长连接超时 |
 | `gzip` | boolean | 0 | 压缩开关 |
 | `server_tokens` | string | — | 版本信息显示 |

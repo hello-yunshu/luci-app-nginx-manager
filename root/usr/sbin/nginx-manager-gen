@@ -1189,7 +1189,11 @@ _strip_directives_from_file() {
 	[ -n "${ssl_buffer_size}" ] && directives="${directives} ssl_buffer_size"
 	[ -n "${http2}" ] && directives="${directives} http2"
 	[ "${http3}" = "1" ] && directives="${directives} http3_stream_buffer_size"
-	directives="${directives} ssl_prefer_server_ciphers"
+	# large_client_header_buffers is always emitted into 00-global.conf (with a
+	# safe default), so OpenWrt's 1KB template value must never stay active:
+	# a single long Cookie header would otherwise make nginx answer 400 before
+	# the request reaches the upstream (breaks WebSocket upgrades on login pages).
+	directives="${directives} large_client_header_buffers ssl_prefer_server_ciphers"
 
 	[ -z "${directives}" ] && return 0
 
@@ -1257,6 +1261,7 @@ generate_global_conf() {
 	local ssl_session_timeout ssl_session_cache ssl_buffer_size
 	local ssl_stapling_managed
 	local http2 http3 http3_stream_buffer_size
+	local large_client_header_buffers
 
 	max_body="$(uci -q get nginx_manager.global.client_max_body_size)" || max_body=""
 	keepalive="$(uci -q get nginx_manager.global.keepalive_timeout)" || keepalive=""
@@ -1268,16 +1273,12 @@ generate_global_conf() {
 	access_log="$(uci -q get nginx_manager.global.access_log)" || access_log=""
 	error_log="$(uci -q get nginx_manager.global.error_log)" || error_log=""
 	ssl_session_timeout="$(uci -q get nginx_manager.global.ssl_session_timeout)" || ssl_session_timeout=""
-	local _ssl_session_timeout_set="${ssl_session_timeout}"
 	[ -z "${ssl_session_timeout}" ] && ssl_session_timeout="1d"
 	ssl_session_cache="$(uci -q get nginx_manager.global.ssl_session_cache)" || ssl_session_cache=""
-	local _ssl_session_cache_set="${ssl_session_cache}"
 	[ -z "${ssl_session_cache}" ] && ssl_session_cache="shared:SSL:10m"
 	ssl_session_tickets="$(uci -q get nginx_manager.global.ssl_session_tickets)" || ssl_session_tickets=""
-	local _ssl_session_tickets_set="${ssl_session_tickets}"
 	[ -z "${ssl_session_tickets}" ] && ssl_session_tickets="1"
 	ssl_buffer_size="$(uci -q get nginx_manager.global.ssl_buffer_size)" || ssl_buffer_size=""
-	local _ssl_buffer_size_set="${ssl_buffer_size}"
 	[ -z "${ssl_buffer_size}" ] && ssl_buffer_size="16k"
 	# ssl_stapling is managed per-site in generate_ssl_directives(), but we need to
 	# know if it's enabled globally so _strip_directives_from_file can comment out
@@ -1286,25 +1287,24 @@ generate_global_conf() {
 	http2="$(uci -q get nginx_manager.global.http2)" || http2="1"
 	http3="$(uci -q get nginx_manager.global.http3)" || http3=""
 	http3_stream_buffer_size="$(uci -q get nginx_manager.global.http3_stream_buffer_size)" || http3_stream_buffer_size=""
-	local _http3_stream_buffer_size_set="${http3_stream_buffer_size}"
 	[ -z "${http3_stream_buffer_size}" ] && http3_stream_buffer_size="256k"
-
-	[ -z "${max_body}" ] && [ -z "${keepalive}" ] && [ -z "${gzip}" ] && \
-	[ -z "${server_tokens}" ] && [ -z "${sendfile}" ] && \
-	[ -z "${tcp_nopush}" ] && [ -z "${tcp_nodelay}" ] && \
-	[ -z "${access_log}" ] && [ -z "${error_log}" ] && \
-	[ -z "${_ssl_session_timeout_set}" ] && [ -z "${_ssl_session_cache_set}" ] && [ -z "${_ssl_session_tickets_set}" ] && [ -z "${_ssl_buffer_size_set}" ] && \
-	[ -z "${_http3_stream_buffer_size_set}" ] && [ "${http3}" != "1" ] && \
-	{
-		# No directives to generate, restore any previously commented lines
-		_restore_template_directives || return 1
-		return 0
-	}
+	large_client_header_buffers="$(uci -q get nginx_manager.global.large_client_header_buffers)" || large_client_header_buffers=""
+	# Default 4 x 8k (the nginx default). OpenWrt's uci.conf.template ships
+	# "2 1k", which makes nginx reject any HTTP/1.1 request whose Cookie or
+	# header block exceeds 1KB with 400 Bad Request before it reaches the
+	# upstream — long-lived browsers with a ~1KB session cookie could then no
+	# longer open WebSocket connections (e.g. fnOS login page).
+	[ -z "${large_client_header_buffers}" ] && large_client_header_buffers="4 8k"
+	if ! printf '%s' "${large_client_header_buffers}" | grep -Eq '^[1-9][0-9]*[[:space:]]+[0-9]+[kKmMgG]$'; then
+		log_warn "Invalid large_client_header_buffers '${large_client_header_buffers}', falling back to 4 8k"
+		large_client_header_buffers="4 8k"
+	fi
 
 	{
 		generate_header
 
 		[ -n "${max_body}" ] && echo "client_max_body_size ${max_body};"
+		echo "large_client_header_buffers ${large_client_header_buffers};"
 		[ -n "${keepalive}" ] && echo "keepalive_timeout ${keepalive};"
 
 		if [ "${gzip}" = "1" ]; then

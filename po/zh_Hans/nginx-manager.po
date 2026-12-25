@@ -132,6 +132,12 @@ msgstr "清除"
 msgid "Client Max Body Size"
 msgstr "客户端最大请求体大小"
 
+msgid "Large Client Header Buffers"
+msgstr "大请求头缓冲区"
+
+msgid "Count and size of buffers for large request headers, e.g. 4 8k. Too small a value makes nginx reject requests with a long Cookie header (HTTP 400), which can break WebSocket connections. Default: 4 8k."
+msgstr "大型请求头的缓冲区数量和大小，例如 4 8k。值过小会让 nginx 以 HTTP 400 拒绝带有较长 Cookie 请求头的请求，可能导致 WebSocket 连接失败。默认：4 8k。"
+
 msgid "Close"
 msgstr "关闭"
 
