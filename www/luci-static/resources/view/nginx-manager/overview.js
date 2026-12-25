@@ -5,6 +5,7 @@
 'require ui';
 'require rpc';
 'require nginx-manager/utils as utils';
+'require nginx-manager/rpc-error as rpcError';
 'require nginx-manager/onboarding as onboarding';
 
 var callStatus = rpc.declare({
@@ -153,7 +154,7 @@ return view.extend({
 				button.textContent = _('Loading...');
 				callStartNginx().then(function(result) {
 					if (result && result.error)
-						throw new Error(result.detail || result.error);
+						throw new Error(rpcError.formatRpcError(result));
 					window.location.reload();
 				}).catch(function(error) {
 					button.disabled = false;

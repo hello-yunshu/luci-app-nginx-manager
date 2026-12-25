@@ -5,6 +5,7 @@
 'require ui';
 'require rpc';
 'require nginx-manager/utils as utils';
+'require nginx-manager/rpc-error as rpcError';
 'require nginx-manager/onboarding as onboarding';
 
 var DNS_API_INFO = {
@@ -351,9 +352,7 @@ function requestAcmeRenew(cert) {
 		callAcmeRenew(cert.id, disableAutoRenew ? '1' : '0').then(function(result) {
 			ui.hideModal();
 			if (result && result.error) {
-				var errMsg = _(result.error);
-				if (result.detail) errMsg += ': ' + result.detail;
-				ui.addNotification(null, E('p', {}, _('Failed to renew ACME certificate') + ': ' + errMsg), 'error');
+				ui.addNotification(null, E('p', {}, _('Failed to renew ACME certificate') + ': ' + rpcError.formatRpcError(result)), 'error');
 				return;
 			}
 			ui.addNotification(null, E('p', {}, _('ACME certificate requested')), 'info');
@@ -387,7 +386,7 @@ function requestAcmeRenew(cert) {
 function setCertAutoRenew(cert, enabled) {
 	callSetCertAutoRenew(cert.id, enabled ? '1' : '0').then(function(result) {
 		if (result && result.error) {
-			ui.addNotification(null, E('p', {}, _(result.error)), 'error');
+			ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
 			return;
 		}
 		ui.addNotification(null, E('p', {}, enabled ? _('Automatic renewal enabled') : _('Automatic renewal disabled')), 'info');
@@ -649,7 +648,7 @@ function showEditCertModal(cert) {
 					callAcmeUpdate(cert.id, newDomain, newEmail, newMethod, newDnsApi, newCredentials, newDnsWait, autoRenewInput.checked ? '1' : '0').then(function(result) {
 						ui.hideModal();
 						if (result && result.error) {
-							ui.addNotification(null, E('p', {}, _(result.error)), 'error');
+							ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
 							return;
 						}
 
@@ -993,7 +992,7 @@ return view.extend({
 									callIssueSelfSigned(certName, certName, certDomain).then(function(result) {
 										ui.hideModal();
 										if (result && result.error) {
-											ui.addNotification(null, E('p', {}, result.error), 'error');
+											ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
 										} else {
 											ui.addNotification(null, E('p', {}, _('Self-signed certificate generated')), 'info');
 											setTimeout(function() { location.reload(); }, 500);
@@ -1033,9 +1032,7 @@ return view.extend({
 									callAcmeIssue(certName, certDomain, acmeAccountEmail, acmeMethod, dnsApi, dnsCredentials, dnsWait, acmeAutoRenew).then(function(result) {
 										ui.hideModal();
 										if (result && result.error) {
-											var errMsg = _(result.error);
-											if (result.detail) errMsg += ': ' + result.detail;
-											ui.addNotification(null, E('p', {}, _('Failed to issue ACME certificate') + ': ' + errMsg), 'error');
+											ui.addNotification(null, E('p', {}, _('Failed to issue ACME certificate') + ': ' + rpcError.formatRpcError(result)), 'error');
 											return;
 										}
 										ui.addNotification(null, E('p', {}, _('ACME certificate requested')), 'info');
@@ -1070,7 +1067,7 @@ return view.extend({
 													ui.hideModal();
 													callUploadCert({ id: certName, name: certName, cert_content: certPem, key_content: keyPem, domain: certDomain }).then(function(result) {
 														if (result && result.error) {
-															ui.addNotification(null, E('p', {}, result.error), 'error');
+															ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
 														} else {
 															ui.addNotification(null, E('p', {}, _('Certificate uploaded')), 'info');
 															setTimeout(function() { location.reload(); }, 500);
@@ -1156,7 +1153,7 @@ return view.extend({
 									ui.hideModal();
 									callDeleteCert(cert.id).then(function(result) {
 										if (result && result.error) {
-											ui.addNotification(null, E('p', {}, result.error), 'error');
+											ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
 										} else {
 											ui.addNotification(null, E('p', {}, _('Certificate deleted')), 'info');
 											setTimeout(function() { location.reload(); }, 500);

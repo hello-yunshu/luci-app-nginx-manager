@@ -7,6 +7,7 @@
 'require uci';
 'require rpc';
 'require nginx-manager/utils as utils';
+'require nginx-manager/rpc-error as rpcError';
 'require nginx-manager/onboarding as onboarding';
 
 var callSyncCoreFromNginx = rpc.declare({
@@ -454,7 +455,7 @@ return view.extend({
 					return callSetDangerousCoreEdit(newVal).then(function(result) {
 						if (result && result.error) {
 							button.disabled = false;
-							ui.addNotification(null, E('p', {}, _('Save failed') + ': ' + (result.detail || result.error)), 'error');
+							ui.addNotification(null, E('p', {}, _('Save failed') + ': ' + rpcError.formatRpcError(result)), 'error');
 							return;
 						}
 						ui.addNotification(null, E('p', {}, newVal === '1' ? _('Dangerous edit mode enabled') : _('Dangerous edit mode disabled')), newVal === '1' ? 'warning' : 'info');
@@ -507,7 +508,7 @@ return view.extend({
 											ui.hideModal();
 											callSetFileDangerous(file.path, editorWidget.textarea.value).then(function(result) {
 												if (result && result.error) {
-													ui.addNotification(null, E('p', {}, _('Save failed') + ': ' + (result.detail || result.error)), 'error');
+													ui.addNotification(null, E('p', {}, _('Save failed') + ': ' + rpcError.formatRpcError(result)), 'error');
 												} else {
 													ui.addNotification(null, E('p', {}, _('File saved successfully')), 'info');
 												}
@@ -564,7 +565,7 @@ return view.extend({
 					if (result.error === 'custom_ssl_directives_conflict')
 						view.showCustomSslConflictModal(String(result.detail || '').split(/\n+/).filter(Boolean));
 					else
-						ui.addNotification(null, E('p', {}, _('Apply failed') + ': ' + (result.detail || result.error)), 'error');
+						ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
 				} else {
 					ui.addNotification(null, E('p', {}, _('Core config saved and applied')), 'info');
 				}

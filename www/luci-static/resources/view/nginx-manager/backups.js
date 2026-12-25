@@ -5,6 +5,7 @@
 'require ui';
 'require rpc';
 'require nginx-manager/utils as utils';
+'require nginx-manager/rpc-error as rpcError';
 
 var callListBackups = rpc.declare({
 	object: 'nginx_manager',
@@ -102,7 +103,7 @@ return view.extend({
 
 						callSetBackupSettings(value).then(function(result) {
 							if (result && result.error) {
-								ui.addNotification(null, E('p', {}, result.error), 'error');
+								ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
 							} else {
 								ui.addNotification(null, E('p', {}, _('Backup settings saved')), 'info');
 							}
@@ -117,7 +118,7 @@ return view.extend({
 			'click': function() {
 				callCreateBackup().then(function(result) {
 					if (result && result.error) {
-						ui.addNotification(null, E('p', {}, result.error), 'error');
+						ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
 					} else {
 						ui.addNotification(null, E('p', {}, _('Backup created')), 'info');
 						setTimeout(function() { location.reload(); }, 500);
@@ -185,7 +186,7 @@ return view.extend({
 									callRestoreBackup(backup.id).then(function(result) {
 										ui.hideModal();
 										if (result && result.error) {
-											ui.addNotification(null, E('p', {}, _('Restore failed') + ': ' + (result.detail || result.error)), 'error');
+											ui.addNotification(null, E('p', {}, _('Restore failed') + ': ' + rpcError.formatRpcError(result)), 'error');
 										} else {
 											ui.addNotification(null, E('p', {}, _('Backup restored')), 'info');
 											setTimeout(function() { location.reload(); }, 500);
@@ -211,7 +212,7 @@ return view.extend({
 									ui.hideModal();
 									callDeleteBackup(backup.id).then(function(result) {
 										if (result && result.error) {
-											ui.addNotification(null, E('p', {}, result.error), 'error');
+											ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
 										} else {
 											ui.addNotification(null, E('p', {}, _('Backup deleted')), 'info');
 											setTimeout(function() { location.reload(); }, 500);

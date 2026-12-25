@@ -1835,3 +1835,339 @@ msgstr "跳转目标不能为空"
 
 msgid "Server block content is required"
 msgstr "自定义 server 块内容不能为空"
+
+msgid "access denied: system directory"
+msgstr "拒绝访问：系统目录"
+
+msgid "acme config not found"
+msgstr "未找到 ACME 配置"
+
+msgid "acme dns api package not installed"
+msgstr "未安装对应的 ACME DNS API 软件包"
+
+msgid "ACME operation already in progress for this certificate"
+msgstr "该证书的 ACME 操作正在进行中"
+
+msgid "acme package not installed"
+msgstr "未安装 ACME 软件包"
+
+msgid "apply failed"
+msgstr "应用失败"
+
+msgid "backup failed"
+msgstr "备份失败"
+
+msgid "backup not found"
+msgstr "备份不存在"
+
+msgid "cert not found"
+msgstr "证书不存在"
+
+msgid "certificate path must be absolute"
+msgstr "证书路径必须是绝对路径"
+
+msgid "custom_server_block is required"
+msgstr "自定义 server 块不能为空"
+
+msgid "custom_ssl_directives_conflict"
+msgstr "自定义 SSL 指令冲突"
+
+msgid "dangerous_core_edit is enabled, use advanced editor instead"
+msgstr "已启用核心配置危险编辑，请改用高级编辑器"
+
+msgid "dangerous_core_edit not enabled"
+msgstr "未启用核心配置危险编辑"
+
+msgid "directory already exists"
+msgstr "目录已存在"
+
+msgid "failed to change permissions"
+msgstr "修改权限失败"
+
+msgid "failed to clear log file"
+msgstr "清空日志文件失败"
+
+msgid "failed to create directory"
+msgstr "创建目录失败"
+
+msgid "failed to delete"
+msgstr "删除失败"
+
+msgid "failed to delete backup"
+msgstr "删除备份失败"
+
+msgid "failed to rename"
+msgstr "重命名失败"
+
+msgid "failed to snapshot current state before restore"
+msgstr "恢复前保存当前状态快照失败"
+
+msgid "failed to write file"
+msgstr "写入文件失败"
+
+msgid "file not found"
+msgstr "文件不存在"
+
+msgid "grpc_pass is required when grpc_path is set"
+msgstr "配置 gRPC 路径时必须填写 gRPC 后端"
+
+msgid "grpc_path is required when grpc_pass is set"
+msgstr "配置 gRPC 后端时必须填写 gRPC 路径"
+
+msgid "grpc_path must be more specific than /"
+msgstr "gRPC 路径不能只是 /"
+
+msgid "invalid acme account email"
+msgstr "ACME 账户邮箱无效"
+
+msgid "invalid acme validation method"
+msgstr "ACME 验证方式无效"
+
+msgid "invalid auto renew"
+msgstr "自动续期取值无效"
+
+msgid "invalid certificate path"
+msgstr "证书路径无效"
+
+msgid "invalid certificate type"
+msgstr "证书类型无效"
+
+msgid "invalid create flag"
+msgstr "创建标志无效"
+
+msgid "invalid dns api"
+msgstr "DNS API 无效"
+
+msgid "invalid dns credentials"
+msgstr "DNS 凭据无效"
+
+msgid "invalid dns wait seconds"
+msgstr "DNS 等待时间无效"
+
+msgid "invalid domain"
+msgstr "域名无效"
+
+msgid "invalid enabled value"
+msgstr "启用状态取值无效"
+
+msgid "invalid grpc_pass, must use grpc:// or grpcs://"
+msgstr "gRPC 后端必须使用 grpc:// 或 grpcs://"
+
+msgid "invalid grpc_path"
+msgstr "gRPC 路径无效"
+
+msgid "invalid hsts_max_age"
+msgstr "HSTS 有效期无效"
+
+msgid "invalid id"
+msgstr "ID 无效"
+
+msgid "invalid listen_addr"
+msgstr "监听地址无效"
+
+msgid "invalid listen_port"
+msgstr "监听端口无效"
+
+msgid "invalid log request"
+msgstr "日志请求无效"
+
+msgid "invalid max_backups"
+msgstr "最大备份数无效"
+
+msgid "invalid mode"
+msgstr "模式无效"
+
+msgid "invalid name"
+msgstr "名称无效"
+
+msgid "invalid permissions"
+msgstr "权限值无效"
+
+msgid "invalid proxy_pass"
+msgstr "后端地址无效"
+
+msgid "invalid proxy_pass: gRPC sites require a grpc:// or grpcs:// backend"
+msgstr "gRPC 站点后端必须使用 grpc:// 或 grpcs://"
+
+msgid "invalid proxy_type"
+msgstr "代理类型无效"
+
+msgid "invalid redirect_http_port"
+msgstr "HTTP 跳转端口无效"
+
+msgid "invalid redirect_owner"
+msgstr "HTTP 跳转归属取值无效"
+
+msgid "invalid redirect_target"
+msgstr "跳转目标无效"
+
+msgid "invalid root path"
+msgstr "根目录路径无效"
+
+msgid "invalid server_name"
+msgstr "域名无效"
+
+msgid "invalid site id"
+msgstr "站点 ID 无效"
+
+msgid "invalid ssl_cert"
+msgstr "SSL 证书引用无效"
+
+msgid "invalid task_id"
+msgstr "任务 ID 无效"
+
+msgid "listen_port out of range"
+msgstr "监听端口超出范围"
+
+msgid "log file not found"
+msgstr "日志文件不存在"
+
+msgid "max_backups must be between 1 and 100"
+msgstr "最大备份数必须在 1 到 100 之间"
+
+msgid "missing acme account email"
+msgstr "缺少 ACME 账户邮箱"
+
+msgid "missing cert_content"
+msgstr "缺少证书内容"
+
+msgid "missing content"
+msgstr "缺少内容"
+
+msgid "missing dns api"
+msgstr "缺少 DNS API"
+
+msgid "missing dns credentials"
+msgstr "缺少 DNS 凭据"
+
+msgid "missing domain"
+msgstr "缺少域名"
+
+msgid "missing id"
+msgstr "缺少 ID"
+
+msgid "missing key_content"
+msgstr "缺少私钥内容"
+
+msgid "missing path"
+msgstr "缺少路径"
+
+msgid "missing task_id"
+msgstr "缺少任务 ID"
+
+msgid "nginx -t failed after write"
+msgstr "写入后 Nginx 配置测试失败"
+
+msgid "not a certificate"
+msgstr "不是有效的证书"
+
+msgid "not a directory"
+msgstr "不是目录"
+
+msgid "not an acme certificate"
+msgstr "不是 ACME 证书"
+
+msgid "openssl failed"
+msgstr "OpenSSL 操作失败"
+
+msgid "parent directory not found"
+msgstr "上级目录不存在"
+
+msgid "path is required"
+msgstr "路径不能为空"
+
+msgid "path not allowed"
+msgstr "路径不允许"
+
+msgid "proxy_pass is required"
+msgstr "后端地址不能为空"
+
+msgid "redirect_http_port out of range"
+msgstr "HTTP 跳转端口超出范围"
+
+msgid "redirect_owner_conflict"
+msgstr "HTTP 跳转归属冲突"
+
+msgid "redirect_target is required"
+msgstr "跳转目标不能为空"
+
+msgid "refusing to delete a managed root"
+msgstr "拒绝删除受管根目录"
+
+msgid "refusing to move a managed root"
+msgstr "拒绝移动受管根目录"
+
+msgid "render failed"
+msgstr "渲染配置失败"
+
+msgid "root is required"
+msgstr "根目录不能为空"
+
+msgid "server_name is required"
+msgstr "域名不能为空"
+
+msgid "site id already exists"
+msgstr "站点 ID 已存在"
+
+msgid "site not found"
+msgstr "站点不存在"
+
+msgid "ssl_cert not found"
+msgstr "找不到引用的 SSL 证书"
+
+msgid "target already exists"
+msgstr "目标已存在"
+
+msgid "target not allowed"
+msgstr "目标路径不允许"
+
+msgid "unknown method"
+msgstr "未知方法"
+
+msgid "wildcard domains not supported for http acme"
+msgstr "HTTP 验证不支持泛域名"
+
+msgid "HTTP Redirect"
+msgstr "HTTP 跳转"
+
+msgid "HTTP Redirect Owner"
+msgstr "HTTP 跳转归属"
+
+msgid "Use this site as the HTTP→HTTPS entry for the domain when several enabled sites share it and the same redirect port. Only one site can own the redirect."
+msgstr "多个已启用站点共用同一域名和跳转端口时，勾选后由本站点负责 HTTP→HTTPS 跳转入口；同一端口只能有一个站点拥有该跳转。"
+
+msgid "Another enabled site owns the HTTP→HTTPS redirect for this domain and port"
+msgstr "另一个已启用站点已占用该域名和端口的 HTTP→HTTPS 跳转"
+
+msgid "Another enabled site already listens on this domain and port"
+msgstr "另一个已启用站点已监听该域名和端口"
+
+msgid "Active"
+msgstr "生效"
+
+msgid "Skipped"
+msgstr "已跳过"
+
+msgid "Conflict"
+msgstr "冲突"
+
+msgid "another site"
+msgstr "另一个站点"
+
+msgid "Invalid value"
+msgstr "取值无效"
+
+msgid "Timeout must be at least 5 seconds"
+msgstr "超时时间不能少于 5 秒"
+
+msgid "Name conflicts with an existing section"
+msgstr "名称与已有配置节冲突"
+
+msgid "Another site already owns the HTTP redirect for this domain and port"
+msgstr "另一个站点已占用该域名和端口的 HTTP 跳转"
+
+msgid "Redirect HTTP Port"
+msgstr "HTTP 跳转端口"
+
+msgid "HSTS Max Age"
+msgstr "HSTS 有效期"

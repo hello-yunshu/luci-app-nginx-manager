@@ -553,6 +553,139 @@ async function editExistingSiteListenAddrScenario(browser) {
 	return scenario;
 }
 
+
+async function addSiteCreateScenario(browser) {
+	const scenario = { name: 'add-site-create-flow', result: 'FAIL', details: {} };
+	const siteId = 'ui_gate_added';
+	const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+	const page = await context.newPage();
+	function cleanup() {
+		try {
+			shell(`uci -q delete nginx_manager.${siteId} || true; uci commit nginx_manager >/dev/null 2>&1 || true; /usr/sbin/nginx-manager-gen apply >/dev/null 2>&1 || true`);
+		} catch (e) {}
+	}
+	async function notifications() {
+		return page.evaluate(function() {
+			return Array.from(document.querySelectorAll('.alert-message, .notification'))
+				.map(function(el) { return (el.innerText || '').trim(); })
+				.filter(Boolean).slice(-8);
+		}).catch(function() { return []; });
+	}
+	try {
+		cleanup();
+		await login(page);
+		await page.goto(base + '/cgi-bin/luci/admin/services/nginx-manager/sites', { waitUntil: 'domcontentloaded', timeout: 30000 });
+		await page.waitForSelector('#maincontent table', { timeout: 15000 });
+		await page.locator('button').filter({ hasText: /Add Site|添加站点/ }).first().click();
+		await page.waitForSelector('#new-site-name', { timeout: 10000 });
+
+		// Default type is reverse_proxy: domain + backend visible, others hidden.
+		if (!(await page.locator('#new-site-domain').isVisible())) throw new Error('domain input is not visible for reverse_proxy');
+		if (!(await page.locator('#new-site-proxy-pass').isVisible())) throw new Error('backend input is not visible for reverse_proxy');
+		if (await page.locator('#new-site-root').isVisible()) throw new Error('static root input is visible for reverse_proxy');
+		if (await page.locator('#new-site-custom-block').isVisible()) throw new Error('custom block is visible for reverse_proxy');
+
+		await page.locator('#new-site-mode').selectOption('static');
+		if (!(await page.locator('#new-site-root').isVisible())) throw new Error('root input is not visible for static');
+		if (await page.locator('#new-site-proxy-pass').isVisible()) throw new Error('backend input is visible for static');
+
+		await page.locator('#new-site-mode').selectOption('custom');
+		if (!(await page.locator('#new-site-custom-block').isVisible())) throw new Error('custom block is not visible for custom');
+		if (await page.locator('#new-site-domain').isVisible()) throw new Error('domain input is visible for custom');
+
+		await page.locator('#new-site-mode').selectOption('redirect');
+		if (!(await page.locator('#new-site-redirect-target').isVisible())) throw new Error('redirect target is not visible for redirect');
+		if (await page.locator('#new-site-root').isVisible()) throw new Error('root input is visible for redirect');
+
+		await page.locator('#new-site-mode').selectOption('reverse_proxy');
+		await page.locator('#new-site-name').fill('ui-gate-added');
+		const createButton = page.locator('.modal button, .cbi-modal button, dialog button, button').filter({ hasText: /^\s*(Create|创建)\s*$/ }).first();
+		if (!(await createButton.count())) throw new Error('Create button not found');
+		await createButton.click();
+		let emptyError = '';
+		for (let i = 0; i < 15; i++) {
+			const list = await notifications();
+			emptyError = list.find(t => /Domain is required|域名不能为空|域名格式不正确/.test(t)) || '';
+			if (emptyError) break;
+			await page.waitForTimeout(200);
+		}
+		const createdAfterEmpty = shell(`uci -q get nginx_manager.${siteId} || true`);
+		if (createdAfterEmpty) throw new Error('empty Create unexpectedly created the section: ' + createdAfterEmpty);
+		if (!emptyError) throw new Error('empty domain did not show a validation error');
+
+		await page.locator('#new-site-domain').fill('add-gate.example.com');
+		await page.locator('#new-site-proxy-pass').fill('http://127.0.0.1:8080');
+		await createButton.click();
+		await page.waitForURL(new RegExp('/nginx-manager/sites/edit/' + siteId), { timeout: 30000 }).catch(async function() {
+			// Some LuCI versions keep the route without the trailing id in the path.
+			await page.waitForFunction(function(id) {
+				var input = document.getElementById('opt-name');
+				return input && input.value && window.location.href.indexOf('sites/edit') >= 0;
+			}, siteId, { timeout: 30000 });
+		});
+		await page.waitForSelector('#opt-name', { timeout: 15000 });
+		await page.waitForFunction(function() {
+			var input = document.getElementById('opt-name');
+			return input && input.value.trim().length > 0;
+		}, null, { timeout: 15000 });
+		const values = await page.evaluate(function() {
+			var name = document.getElementById('opt-name');
+			var domain = document.getElementById('opt-server_name');
+			var proxy = document.getElementById('opt-proxy_pass');
+			var redirect = document.getElementById('opt-redirect_https');
+			var owner = document.getElementById('opt-redirect_owner');
+			return {
+				url: location.href,
+				name: name ? name.value : '',
+				domain: domain ? domain.value : '',
+				proxy: proxy ? proxy.value : '',
+				redirectChecked: redirect ? redirect.checked : false,
+				ownerExists: !!owner,
+				ownerVisible: owner ? !!(owner.offsetWidth || owner.offsetHeight || owner.getClientRects().length) : false,
+				ownerChecked: owner ? owner.checked : false
+			};
+		});
+		let persisted = '';
+		for (let i = 0; i < 30; i++) {
+			persisted = shell(`uci -q get nginx_manager.${siteId}.server_name || true`);
+			if (persisted === 'add-gate.example.com') break;
+			await page.waitForTimeout(500);
+		}
+		let generated = '';
+		for (let i = 0; i < 20; i++) {
+			generated = shell(`grep -q 'proxy_pass http://127.0.0.1:8080;' /etc/nginx/conf.d/luci-manager/sites/${siteId}.conf 2>/dev/null && echo ok || echo missing`);
+			if (generated === 'ok') break;
+			await page.waitForTimeout(500);
+		}
+		if (values.name !== 'ui-gate-added') throw new Error('edit page did not load the created site: ' + values.name);
+		if (values.domain !== 'add-gate.example.com') throw new Error('edit page domain mismatch: ' + values.domain);
+		if (values.proxy !== 'http://127.0.0.1:8080') throw new Error('edit page backend mismatch: ' + values.proxy);
+		if (!values.redirectChecked) throw new Error('new site did not keep HTTP redirect enabled by default');
+		if (!values.ownerExists || !values.ownerVisible) throw new Error('HTTP redirect owner checkbox is missing or hidden');
+		if (values.ownerChecked) throw new Error('new site unexpectedly claimed redirect ownership');
+		if (persisted !== 'add-gate.example.com') throw new Error('created site was not persisted: ' + persisted);
+		if (generated !== 'ok') throw new Error('created site config was not generated with proxy_pass');
+
+		await page.locator('#opt-redirect_https').uncheck();
+		const ownerHidden = await page.locator('#opt-redirect_owner').evaluate(function(el) { return !el.offsetParent; });
+		if (!ownerHidden) throw new Error('HTTP redirect owner stayed visible after disabling redirects');
+
+		scenario.details = Object.assign({ emptyError, values, persisted, generated, notifications: await notifications() });
+		scenario.result = 'PASS';
+	} catch (error) {
+		scenario.details.error = error.message;
+		scenario.details.notifications = await notifications();
+		report.errors.push({ scenario: scenario.name, error: error.message, details: scenario.details });
+		console.log('SCENARIO_FAIL ' + JSON.stringify(scenario));
+	} finally {
+		cleanup();
+		await context.close();
+	}
+	report.scenarios.push(scenario);
+	if (scenario.result === 'PASS') console.log('SCENARIO_PASS ' + JSON.stringify(scenario));
+	return scenario;
+}
+
 (async () => {
 	const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_EXECUTABLE || undefined });
 	report.browserVersion = browser.version();
@@ -578,6 +711,7 @@ async function editExistingSiteListenAddrScenario(browser) {
 			if (environmentDrift) break;
 		}
 		if (!environmentDrift) await editExistingSiteListenAddrScenario(browser);
+		if (!environmentDrift) await addSiteCreateScenario(browser);
 	} finally { await browser.close(); }
 	if (!environmentDrift) {
 		report.matrixStatus = report.rows.length === expectedRows && !report.errors.length ? 'COMPLETE' : 'COMPLETE_WITH_FAILURES';

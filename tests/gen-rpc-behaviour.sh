@@ -701,6 +701,123 @@ EOF
 	ACME_CHALLENGE_ACTIVE_MARKER="/var/run/nginx-manager-acme.active"
 	ok "low: stale ACME challenge config is cleaned, active one is preserved"
 
+
+	# --- low: normalized endpoints, custom parsing, redirect owner --------
+	reset_world
+	key_a="$(redirect_endpoint_key 'Example.COM.' '[::1]' '080')"
+	key_b="$(redirect_endpoint_key 'example.com' '::1' '80')"
+	[ "${key_a}" = "${key_b}" ] || fail "endpoint key normalization mismatch: ${key_a} vs ${key_b}"
+
+	add_site "v6_auto" "v6-auto" 1
+	UCI_STORE[nginx_manager.v6_auto.server_name]="shared6.example.com"
+	UCI_STORE[nginx_manager.v6_auto.listen_addr]="::1"
+	UCI_STORE[nginx_manager.v6_auto.listen_port]="8443"
+	UCI_STORE[nginx_manager.v6_auto.redirect_http_port]="080"
+	add_site "v6_owner" "v6-owner" 1
+	UCI_STORE[nginx_manager.v6_owner.server_name]="shared6.example.com"
+	UCI_STORE[nginx_manager.v6_owner.listen_addr]="[::1]"
+	UCI_STORE[nginx_manager.v6_owner.listen_port]="9443"
+	UCI_STORE[nginx_manager.v6_owner.redirect_http_port]="80"
+	UCI_STORE[nginx_manager.v6_owner.redirect_owner]="1"
+	generate_all || fail "generate_all failed for normalized IPv6 owner sites"
+	grep -q 'return 301 https://\$host:9443\$request_uri;' "$MANAGED_DIR/sites/v6_owner.conf" \
+		|| fail "explicit redirect_owner did not own the HTTP redirect"
+	grep -q 'return 301' "$MANAGED_DIR/sites/v6_auto.conf" \
+		&& fail "non-owner emitted a duplicate HTTP redirect"
+	grep -q 'listen \[::1\]:80;' "$MANAGED_DIR/sites/v6_owner.conf" \
+		|| fail "redirect port leading zero was not normalized in output"
+	grep -q 'already served by another site (v6_owner)' "$TMP/gen.log" \
+		|| fail "skipped redirect did not name the owning site"
+	plan="$(do_redirect_plan)"
+	printf '%s\n' "${plan}" | awk -F '\t' '$1=="v6_owner" && $2=="active" { ok=1 } END { exit !ok }' \
+		|| fail "redirect-plan did not mark v6_owner active: ${plan}"
+	printf '%s\n' "${plan}" | awk -F '\t' '$1=="v6_auto" && $2=="skipped" && $3=="v6_owner" { ok=1 } END { exit !ok }' \
+		|| fail "redirect-plan did not mark v6_auto skipped by v6_owner: ${plan}"
+
+	# Two explicit owners: deterministic lexical winner + warning.
+	UCI_STORE[nginx_manager.v6_auto.redirect_owner]="1"
+	generate_all || fail "generate_all failed with duplicate explicit owners"
+	redirect_count="$(grep -l '^    return 301 ' "$MANAGED_DIR/sites/v6_auto.conf" "$MANAGED_DIR/sites/v6_owner.conf" | wc -l)"
+	[ "${redirect_count}" = "1" ] || fail "duplicate explicit owners emitted ${redirect_count} redirects"
+	grep -q 'Multiple sites request HTTP redirect ownership' "$TMP/gen.log" \
+		|| fail "duplicate explicit owners did not log a warning"
+	ok "low: endpoint normalization, explicit redirect ownership and redirect-plan"
+
+	# --- low: custom server blocks reserve endpoints -----------------------
+	reset_world
+	add_site "custom_site" "custom-site" 1
+	UCI_STORE[nginx_manager.custom_site.mode]="custom"
+	UCI_STORE[nginx_manager.custom_site.server_name]="custom.example.com"
+	UCI_STORE[nginx_manager.custom_site.custom_server_block]='# listen 80; server_name fake.example.com;
+server {
+    listen 080 default_server;
+    server_name Custom.Example.com custom2.example.com;
+    location / { listen 9999; server_name nested.example.com; }
+}
+server { listen 127.0.0.1:8181; server_name second.example.com; }'
+	custom_eps="$(collect_custom_site_endpoints custom_site)"
+	printf '%s\n' "${custom_eps}" | grep -Fqx 'custom.example.com|*|80' \
+		|| fail "custom parser missed wildcard port 80 endpoint: ${custom_eps}"
+	printf '%s\n' "${custom_eps}" | grep -Fqx 'custom2.example.com|*|80' \
+		|| fail "custom parser missed second server_name: ${custom_eps}"
+	printf '%s\n' "${custom_eps}" | grep -Fqx 'second.example.com|127.0.0.1|8181' \
+		|| fail "custom parser missed explicit address/port: ${custom_eps}"
+	printf '%s\n' "${custom_eps}" | grep -Fq -e 'nested.example.com' -e 'fake.example.com' \
+		&& fail "custom parser read commented or nested directives: ${custom_eps}"
+
+	add_site "custom_tls" "custom-tls" 1
+	UCI_STORE[nginx_manager.custom_tls.server_name]="custom.example.com"
+	UCI_STORE[nginx_manager.custom_tls.listen_port]="5686"
+	generate_all || fail "generate_all failed with custom endpoint collision"
+	grep -q 'return 301' "$MANAGED_DIR/sites/custom_tls.conf" \
+		&& fail "HTTP redirect was emitted although a custom site listens on port 80"
+	grep -q 'conflicts with another site listening on that port' "$TMP/gen.log" \
+		|| fail "custom endpoint conflict did not emit a warning"
+
+	add_site "custom_inc" "custom-inc" 1
+	UCI_STORE[nginx_manager.custom_inc.mode]="custom"
+	UCI_STORE[nginx_manager.custom_inc.server_name]="inc.example.com"
+	UCI_STORE[nginx_manager.custom_inc.custom_server_block]='server { listen 8088; server_name inc.example.com; include /etc/nginx/extra.conf; }'
+	generate_all || fail "generate_all failed for custom site with include"
+	grep -q "custom server block contains include" "$TMP/gen.log" \
+		|| fail "custom block include was not reported as incomplete parsing"
+	ok "low: custom server blocks reserve parsed endpoints and warn on include"
+
+	# --- low: historical invalid cert paths and missing references ---------
+	reset_world
+	UCI_STORE[nginx_manager.cert1.cert_path]="/tmp/evil; return 200;"
+	UCI_STORE[nginx_manager.cert1.key_path]="relative/key.pem"
+	add_site "evilssl" "evil-ssl" 1
+	generate_all || fail "generate_all failed while sanitizing historical cert paths"
+	evil_conf="$MANAGED_DIR/sites/evilssl.conf"
+	grep -q "ssl_certificate $TMP/certs/cert1/fullchain.pem;" "$evil_conf" \
+		|| fail "invalid cert_path did not fall back to the default"
+	grep -q "ssl_certificate_key $TMP/certs/cert1/privkey.pem;" "$evil_conf" \
+		|| fail "relative key_path did not fall back to the default"
+	grep -q 'return 200' "$evil_conf" \
+		&& fail "unsafe cert_path leaked into generated nginx config"
+	grep -q 'not a safe absolute path' "$TMP/gen.log" \
+		|| fail "unsafe cert_path did not log a warning"
+
+	reset_world
+	add_site "gonecert" "gone-cert" 1
+	UCI_STORE[nginx_manager.gonecert.ssl_cert]="ghost"
+	if generate_all; then
+		fail "generate_all accepted a site referencing a deleted certificate"
+	fi
+	grep -q "referenced certificate 'ghost' does not exist" "$TMP/gen.log" \
+		|| fail "missing certificate reference did not log a clear error"
+
+	reset_world
+	add_site "badtype" "bad-type" 1
+	UCI_STORE[nginx_manager.cert1.type]="bogus"
+	if generate_all; then
+		fail "generate_all accepted an unsupported certificate type"
+	fi
+	grep -q "unsupported type 'bogus'" "$TMP/gen.log" \
+		|| fail "unsupported cert type did not log a clear error"
+	ok "low: historical cert paths are sanitized and invalid cert references abort generation"
+
 	# --- C: failed restore keeps stale managed files and reports failure ----
 	reset_world
 	BACKUP_DIR="$TMP/c-backups"
@@ -780,7 +897,7 @@ EOF
 	reset_in() {
 		unset IN_id IN_name IN_mode IN_server_name IN_listen_addr IN_listen_port \
 			IN_proxy_pass IN_root IN_index IN_websocket IN_proxy_type IN_grpc_path \
-			IN_grpc_pass IN_custom_proxy_headers IN_redirect_https IN_redirect_http_port \
+			IN_grpc_pass IN_custom_proxy_headers IN_redirect_https IN_redirect_http_port IN_redirect_owner \
 			IN_proxy_host IN_proxy_xff IN_proxy_xfp IN_proxy_xri IN_ssl_cert \
 			IN_ssl_protocols IN_ssl_ciphers IN_hsts_max_age IN_access_log IN_error_log \
 			IN_custom_server_block IN_redirect_target IN_enabled IN_proxy_connect_timeout \
@@ -1646,6 +1763,104 @@ EOF
 		*) fail "restore_backup omitted the rollback error detail: $restore_rollback_failed" ;;
 	esac
 	ok "RPC: restore failures propagate and rolled_back reflects the real outcome"
+
+
+	# --- redirect_owner validation, conflict and list status ---------------
+	uci_reset
+	set_global managed_dir "$TMP/managed"
+	set_global cert_dir "$TMP/certs"
+	UCI_TYPE[nginx_manager.cert_ok]="cert"
+	UCI_STORE[nginx_manager.cert_ok.type]="manual"
+	UCI_TYPE[nginx_manager.owner_a]="site"
+	UCI_STORE[nginx_manager.owner_a.name]="owner-a"
+	UCI_STORE[nginx_manager.owner_a.mode]="reverse_proxy"
+	UCI_STORE[nginx_manager.owner_a.server_name]="Conflict.Example.com."
+	UCI_STORE[nginx_manager.owner_a.listen_addr]="[::1]"
+	UCI_STORE[nginx_manager.owner_a.listen_port]="5686"
+	UCI_STORE[nginx_manager.owner_a.proxy_pass]="http://127.0.0.1:8080"
+	UCI_STORE[nginx_manager.owner_a.ssl_cert]="cert_ok"
+	UCI_STORE[nginx_manager.owner_a.redirect_https]="1"
+	UCI_STORE[nginx_manager.owner_a.redirect_http_port]="080"
+	UCI_STORE[nginx_manager.owner_a.redirect_owner]="1"
+	UCI_STORE[nginx_manager.owner_a.enabled]="1"
+
+	reset_in
+	IN_id="owner_b"; IN_name="owner-b"; IN_mode="reverse_proxy"
+	IN_server_name="conflict.example.com"; IN_listen_addr="::1"; IN_listen_port="9083"
+	IN_proxy_pass="http://127.0.0.1:9090"; IN_ssl_cert="cert_ok"
+	IN_redirect_https="1"; IN_redirect_owner="1"; IN_enabled="1"; IN_create="1"
+	run_set
+	case "$r" in
+		*'error=redirect_owner_conflict'*) ;;
+		*) fail "set_site accepted a conflicting redirect_owner: $r" ;;
+	esac
+	case "$r" in
+		*'detail=owner_a'*) ;;
+		*) fail "redirect_owner_conflict did not name the owning site: $r" ;;
+	esac
+
+	reset_in
+	IN_id="owner_b"; IN_name="owner-b"; IN_mode="reverse_proxy"
+	IN_server_name="conflict.example.com"; IN_listen_port="9083"
+	IN_proxy_pass="http://127.0.0.1:9090"; IN_ssl_cert="cert_ok"
+	IN_redirect_https="1"; IN_redirect_owner="yes"; IN_enabled="1"; IN_create="1"
+	run_set
+	case "$r" in
+		*'error=invalid redirect_owner'*) ;;
+		*) fail "set_site accepted an invalid redirect_owner value: $r" ;;
+	esac
+
+	reset_in
+	IN_id="owner_a"
+	get_out="$(handle_get_site 2>&1)"
+	case "$get_out" in
+		*'redirect_owner=1'*) ;;
+		*) fail "get_site omitted redirect_owner: $get_out" ;;
+	esac
+
+	cat > "$TMP/plan-gen" <<'SH'
+#!/bin/sh
+if [ "$1" = "redirect-plan" ]; then
+	printf 'owner_a\tactive\t\n'
+fi
+exit 0
+SH
+	chmod +x "$TMP/plan-gen"
+	NGINX_MANAGER_GEN="$TMP/plan-gen"
+	uci_reset
+	UCI_TYPE[nginx_manager.owner_a]="site"
+	UCI_STORE[nginx_manager.owner_a.name]="owner-a"
+	UCI_STORE[nginx_manager.owner_a.redirect_owner]="1"
+	list_out="$(handle_list_sites 2>&1)"
+	case "$list_out" in
+		*'redirect_status=active'*) ;;
+		*) fail "list_sites omitted active redirect plan status: $list_out" ;;
+	esac
+	case "$list_out" in
+		*'redirect_owner=1'*) ;;
+		*) fail "list_sites omitted redirect_owner: $list_out" ;;
+	esac
+	uci_reset
+	UCI_TYPE[nginx_manager.owner_b]="site"
+	UCI_STORE[nginx_manager.owner_b.name]="owner-b"
+	cat > "$TMP/plan-gen" <<'SH'
+#!/bin/sh
+if [ "$1" = "redirect-plan" ]; then
+	printf 'owner_b\tskipped\towner_a\n'
+fi
+exit 0
+SH
+	list_out="$(handle_list_sites 2>&1)"
+	case "$list_out" in
+		*'redirect_status=skipped'*) ;;
+		*) fail "list_sites omitted skipped redirect status: $list_out" ;;
+	esac
+	case "$list_out" in
+		*'redirect_skip_owner=owner_a'*) ;;
+		*) fail "list_sites omitted skipped redirect owner: $list_out" ;;
+	esac
+	NGINX_MANAGER_GEN="$TMP/fake-gen"
+	ok "RPC: redirect_owner validation, conflict detection, get/list reporting"
 
 	# --- ACL: no generic exec and no root-wide read ----------------------
 	acl="$ROOT/root/usr/share/rpcd/acl.d/luci-app-nginx-manager.json"

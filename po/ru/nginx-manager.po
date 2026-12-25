@@ -1809,3 +1809,366 @@ msgstr "Сайты есть, но ни один пока не включён. В
 
 msgid "Your sites"
 msgstr "Ваши сайты"
+
+msgid "Large Client Header Buffers"
+msgstr "Буферы больших заголовков клиента"
+
+msgid "Count and size of buffers for large request headers, e.g. 4 8k. Too small a value makes nginx reject requests with a long Cookie header (HTTP 400), which can break WebSocket connections. Default: 4 8k."
+msgstr "Количество и размер буферов для больших заголовков, например 4 8k. Слишком малое значение заставляет nginx отклонять запросы с длинным заголовком Cookie (HTTP 400), что может нарушить WebSocket-соединения. По умолчанию: 4 8k."
+
+msgid "Format: count and size, e.g. 4 8k"
+msgstr "Формат: количество и размер, например 4 8k"
+
+msgid "Requires an SSL certificate. Only one HTTP redirect is generated per domain and port; if another enabled site already listens on the same domain and port (80), this redirect is skipped."
+msgstr "Требуется SSL-сертификат. Для каждого домена и порта создаётся только одно HTTP-перенаправление; если другой включённый сайт уже слушает тот же домен и порт (80), это перенаправление пропускается."
+
+msgid "Invalid domain"
+msgstr "Недопустимый домен"
+
+msgid "Backend address is required"
+msgstr "Требуется адрес бэкенда"
+
+msgid "Root directory is required"
+msgstr "Требуется корневой каталог"
+
+msgid "Redirect target is required"
+msgstr "Требуется цель перенаправления"
+
+msgid "Server block content is required"
+msgstr "Требуется содержимое блока server"
+
+msgid "access denied: system directory"
+msgstr "доступ запрещён: системный каталог"
+
+msgid "acme config not found"
+msgstr "конфигурация ACME не найдена"
+
+msgid "acme dns api package not installed"
+msgstr "пакет ACME DNS API не установлен"
+
+msgid "ACME operation already in progress for this certificate"
+msgstr "Операция ACME для этого сертификата уже выполняется"
+
+msgid "acme package not installed"
+msgstr "пакет ACME не установлен"
+
+msgid "apply failed"
+msgstr "не удалось применить"
+
+msgid "backup failed"
+msgstr "не удалось создать резервную копию"
+
+msgid "backup not found"
+msgstr "резервная копия не найдена"
+
+msgid "cert not found"
+msgstr "сертификат не найден"
+
+msgid "certificate path must be absolute"
+msgstr "путь к сертификату должен быть абсолютным"
+
+msgid "custom_server_block is required"
+msgstr "требуется custom_server_block"
+
+msgid "custom_ssl_directives_conflict"
+msgstr "конфликт пользовательских директив SSL"
+
+msgid "dangerous_core_edit is enabled, use advanced editor instead"
+msgstr "dangerous_core_edit включён; используйте расширенный редактор"
+
+msgid "dangerous_core_edit not enabled"
+msgstr "dangerous_core_edit не включён"
+
+msgid "directory already exists"
+msgstr "каталог уже существует"
+
+msgid "failed to change permissions"
+msgstr "не удалось изменить права"
+
+msgid "failed to clear log file"
+msgstr "не удалось очистить файл журнала"
+
+msgid "failed to create directory"
+msgstr "не удалось создать каталог"
+
+msgid "failed to delete"
+msgstr "не удалось удалить"
+
+msgid "failed to delete backup"
+msgstr "не удалось удалить резервную копию"
+
+msgid "failed to rename"
+msgstr "не удалось переименовать"
+
+msgid "failed to snapshot current state before restore"
+msgstr "не удалось сохранить текущее состояние перед восстановлением"
+
+msgid "failed to write file"
+msgstr "не удалось записать файл"
+
+msgid "file not found"
+msgstr "файл не найден"
+
+msgid "grpc_pass is required when grpc_path is set"
+msgstr "grpc_pass требуется, если задан grpc_path"
+
+msgid "grpc_path is required when grpc_pass is set"
+msgstr "grpc_path требуется, если задан grpc_pass"
+
+msgid "grpc_path must be more specific than /"
+msgstr "grpc_path должен быть конкретнее /"
+
+msgid "invalid acme account email"
+msgstr "недопустимый email учётной записи ACME"
+
+msgid "invalid acme validation method"
+msgstr "недопустимый метод проверки ACME"
+
+msgid "invalid auto renew"
+msgstr "недопустимое auto renew"
+
+msgid "invalid certificate path"
+msgstr "недопустимый путь к сертификату"
+
+msgid "invalid certificate type"
+msgstr "недопустимый тип сертификата"
+
+msgid "invalid create flag"
+msgstr "недопустимый флаг create"
+
+msgid "invalid dns api"
+msgstr "недопустимый DNS API"
+
+msgid "invalid dns credentials"
+msgstr "недопустимые учётные данные DNS"
+
+msgid "invalid dns wait seconds"
+msgstr "недопустимое время ожидания DNS"
+
+msgid "invalid domain"
+msgstr "недопустимый домен"
+
+msgid "invalid enabled value"
+msgstr "недопустимое значение enabled"
+
+msgid "invalid grpc_pass, must use grpc:// or grpcs://"
+msgstr "недопустимый grpc_pass, используйте grpc:// или grpcs://"
+
+msgid "invalid grpc_path"
+msgstr "недопустимый grpc_path"
+
+msgid "invalid hsts_max_age"
+msgstr "недопустимый hsts_max_age"
+
+msgid "invalid id"
+msgstr "недопустимый id"
+
+msgid "invalid listen_addr"
+msgstr "недопустимый listen_addr"
+
+msgid "invalid listen_port"
+msgstr "недопустимый listen_port"
+
+msgid "invalid log request"
+msgstr "недопустимый log request"
+
+msgid "invalid max_backups"
+msgstr "недопустимый max_backups"
+
+msgid "invalid mode"
+msgstr "недопустимый режим"
+
+msgid "invalid name"
+msgstr "недопустимое имя"
+
+msgid "invalid permissions"
+msgstr "недопустимые права"
+
+msgid "invalid proxy_pass"
+msgstr "недопустимый proxy_pass"
+
+msgid "invalid proxy_pass: gRPC sites require a grpc:// or grpcs:// backend"
+msgstr "недопустимый proxy_pass: сайтам gRPC требуется бэкенд grpc:// или grpcs://"
+
+msgid "invalid proxy_type"
+msgstr "недопустимый proxy_type"
+
+msgid "invalid redirect_http_port"
+msgstr "недопустимый redirect_http_port"
+
+msgid "invalid redirect_owner"
+msgstr "недопустимый redirect_owner"
+
+msgid "invalid redirect_target"
+msgstr "недопустимый redirect_target"
+
+msgid "invalid root path"
+msgstr "недопустимый корневой путь"
+
+msgid "invalid server_name"
+msgstr "недопустимый server_name"
+
+msgid "invalid site id"
+msgstr "недопустимый id сайта"
+
+msgid "invalid ssl_cert"
+msgstr "недопустимый ssl_cert"
+
+msgid "invalid task_id"
+msgstr "недопустимый task_id"
+
+msgid "listen_port out of range"
+msgstr "listen_port вне диапазона"
+
+msgid "log file not found"
+msgstr "файл журнала не найден"
+
+msgid "max_backups must be between 1 and 100"
+msgstr "max_backups должен быть от 1 до 100"
+
+msgid "missing acme account email"
+msgstr "отсутствует email учётной записи ACME"
+
+msgid "missing cert_content"
+msgstr "отсутствует cert_content"
+
+msgid "missing content"
+msgstr "отсутствует содержимое"
+
+msgid "missing dns api"
+msgstr "отсутствует DNS API"
+
+msgid "missing dns credentials"
+msgstr "отсутствуют учётные данные DNS"
+
+msgid "missing domain"
+msgstr "отсутствует домен"
+
+msgid "missing id"
+msgstr "отсутствует id"
+
+msgid "missing key_content"
+msgstr "отсутствует key_content"
+
+msgid "missing path"
+msgstr "отсутствует путь"
+
+msgid "missing task_id"
+msgstr "отсутствует task_id"
+
+msgid "nginx -t failed after write"
+msgstr "nginx -t завершился ошибкой после записи"
+
+msgid "not a certificate"
+msgstr "не является сертификатом"
+
+msgid "not a directory"
+msgstr "не является каталогом"
+
+msgid "not an acme certificate"
+msgstr "не является сертификатом ACME"
+
+msgid "openssl failed"
+msgstr "ошибка openssl"
+
+msgid "parent directory not found"
+msgstr "родительский каталог не найден"
+
+msgid "path is required"
+msgstr "требуется путь"
+
+msgid "path not allowed"
+msgstr "путь не разрешён"
+
+msgid "proxy_pass is required"
+msgstr "требуется proxy_pass"
+
+msgid "redirect_http_port out of range"
+msgstr "redirect_http_port вне диапазона"
+
+msgid "redirect_owner_conflict"
+msgstr "конфликт владельца перенаправления"
+
+msgid "redirect_target is required"
+msgstr "требуется redirect_target"
+
+msgid "refusing to delete a managed root"
+msgstr "отказ удалять управляемый корневой каталог"
+
+msgid "refusing to move a managed root"
+msgstr "отказ перемещать управляемый корневой каталог"
+
+msgid "render failed"
+msgstr "не удалось сформировать"
+
+msgid "root is required"
+msgstr "требуется корневой каталог"
+
+msgid "server_name is required"
+msgstr "требуется server_name"
+
+msgid "site id already exists"
+msgstr "id сайта уже существует"
+
+msgid "site not found"
+msgstr "сайт не найден"
+
+msgid "ssl_cert not found"
+msgstr "ssl_cert не найден"
+
+msgid "target already exists"
+msgstr "цель уже существует"
+
+msgid "target not allowed"
+msgstr "цель не разрешена"
+
+msgid "unknown method"
+msgstr "неизвестный метод"
+
+msgid "wildcard domains not supported for http acme"
+msgstr "шаблонные домены не поддерживаются для HTTP ACME"
+
+msgid "HTTP Redirect"
+msgstr "HTTP-перенаправление"
+
+msgid "HTTP Redirect Owner"
+msgstr "Владелец HTTP-перенаправления"
+
+msgid "Use this site as the HTTP→HTTPS entry for the domain when several enabled sites share it and the same redirect port. Only one site can own the redirect."
+msgstr "Используйте этот сайт как точку входа HTTP→HTTPS для домена, если несколько включённых сайтов используют его с тем же портом перенаправления. Владельцем перенаправления может быть только один сайт."
+
+msgid "Another enabled site owns the HTTP→HTTPS redirect for this domain and port"
+msgstr "Другой включённый сайт владеет перенаправлением HTTP→HTTPS для этого домена и порта"
+
+msgid "Another enabled site already listens on this domain and port"
+msgstr "Другой включённый сайт уже слушает этот домен и порт"
+
+msgid "Active"
+msgstr "Активно"
+
+msgid "Skipped"
+msgstr "Пропущено"
+
+msgid "Conflict"
+msgstr "Конфликт"
+
+msgid "another site"
+msgstr "другой сайт"
+
+msgid "Invalid value"
+msgstr "Недопустимое значение"
+
+msgid "Timeout must be at least 5 seconds"
+msgstr "Тайм-аут должен быть не менее 5 секунд"
+
+msgid "Name conflicts with an existing section"
+msgstr "Имя конфликтует с существующим разделом"
+
+msgid "Another site already owns the HTTP redirect for this domain and port"
+msgstr "Другой сайт уже владеет HTTP-перенаправлением для этого домена и порта"
+
+msgid "Redirect HTTP Port"
+msgstr "HTTP-порт перенаправления"
+
+msgid "HSTS Max Age"
+msgstr "Максимальный возраст HSTS"

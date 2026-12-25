@@ -5,6 +5,7 @@
 'require ui';
 'require rpc';
 'require nginx-manager/utils as utils';
+'require nginx-manager/rpc-error as rpcError';
 'require nginx-manager/onboarding as onboarding';
 
 var callListSites = rpc.declare({
@@ -59,7 +60,7 @@ var callSetSite = rpc.declare({
 	object: 'nginx_manager',
 	method: 'set_site',
 	params: ['id', 'name', 'mode', 'server_name', 'listen_addr', 'listen_port', 'proxy_pass', 'root', 'index',
-		'websocket', 'proxy_type', 'grpc_path', 'grpc_pass', 'custom_proxy_headers', 'redirect_https', 'redirect_http_port', 'proxy_host', 'proxy_xff', 'proxy_xfp', 'proxy_xri',
+		'websocket', 'proxy_type', 'grpc_path', 'grpc_pass', 'custom_proxy_headers', 'redirect_https', 'redirect_http_port', 'redirect_owner', 'proxy_host', 'proxy_xff', 'proxy_xfp', 'proxy_xri',
 		'ssl_cert', 'ssl_protocols', 'ssl_ciphers', 'hsts_max_age',
 		'access_log', 'error_log', 'custom_server_block', 'redirect_target', 'enabled',
 		'proxy_connect_timeout', 'proxy_read_timeout', 'proxy_send_timeout', 'create'],
@@ -115,7 +116,7 @@ function buildSiteTable(sites) {
 	var table = E('table', { 'class': 'table nm-site-table' });
 	var thead = E('thead');
 	var headerRow = E('tr', { 'class': 'tr cbi-section-table-titles' });
-	[_('Enabled'), _('Name'), _('Domain'), _('Type'), _('SSL'), _('Backend / Root'), _('Actions')].forEach(function(title) {
+	[_('Enabled'), _('Name'), _('Domain'), _('Type'), _('SSL'), _('HTTP Redirect'), _('Backend / Root'), _('Actions')].forEach(function(title) {
 		headerRow.appendChild(E('th', { 'class': 'th' }, title));
 	});
 	thead.appendChild(headerRow);
@@ -138,6 +139,28 @@ function buildSiteTable(sites) {
 		sslCell.appendChild(E('span', { 'class': (site.has_ssl === '1' ? 'label success' : 'label') },
 			site.has_ssl === '1' ? _('SSL') : '-'));
 		row.appendChild(sslCell);
+
+		var redirectCell = E('td', { 'class': 'td', 'data-title': _('HTTP Redirect') });
+		var redirectStatus = site.redirect_status || 'none';
+		if (redirectStatus === 'active') {
+			redirectCell.appendChild(E('span', { 'class': 'label success' }, _('Active')));
+		} else if (redirectStatus === 'skipped') {
+			var ownerId = site.redirect_skip_owner || '';
+			var ownerSite = sites.find(function(s) { return s.id === ownerId; });
+			var ownerName = ownerSite ? (ownerSite.name || ownerSite.id) : (ownerId || _('another site'));
+			redirectCell.appendChild(E('span', {
+				'class': 'label',
+				'title': _('Another enabled site owns the HTTP→HTTPS redirect for this domain and port')
+			}, _('Skipped') + ': ' + ownerName));
+		} else if (redirectStatus === 'conflict') {
+			redirectCell.appendChild(E('span', {
+				'class': 'label warning',
+				'title': _('Another enabled site already listens on this domain and port')
+			}, _('Conflict')));
+		} else {
+			redirectCell.appendChild(document.createTextNode('-'));
+		}
+		row.appendChild(redirectCell);
 
 		row.appendChild(E('td', { 'class': 'td', 'data-title': _('Backend / Root') },
 			E('div', { 'class': 'nm-cell-wrap' }, renderBackendLink(site))));
@@ -167,7 +190,7 @@ function buildSiteTable(sites) {
 								callDuplicateSite(site.id).then(function(result) {
 									ui.hideModal();
 									if (result && result.error) {
-										ui.addNotification(null, E('p', {}, result.error), 'error');
+										ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
 									} else {
 										ui.showModal(_('Redirecting'), [E('p', {}, _('Site cloned, redirecting to edit page...'))]);
 										setTimeout(function() {
@@ -283,7 +306,7 @@ function buildSiteTable(sites) {
 								ui.hideModal();
 								callDeleteSite(site.id).then(function(result) {
 									if (result && result.error) {
-										ui.addNotification(null, E('p', {}, result.error), 'error');
+										ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
 									} else {
 										ui.addNotification(null, E('p', {}, _('Site deleted successfully')), 'info');
 										setTimeout(function() { location.reload(); }, 500);
@@ -502,11 +525,11 @@ return view.extend({
 								ui.hideModal();
 								ui.showModal(_('Creating site...'), [E('p', {}, _('Please wait...'))]);
 								callSetSite(siteId, name, mode, domain, '', '', proxyPass, root, '', '',
-									(mode === 'reverse_proxy' ? 'http' : ''), '', '', '', '1', '', '', '', '', '',
+									(mode === 'reverse_proxy' ? 'http' : ''), '', '', '', '1', '', '0', '', '', '', '',
 									'', '', '', '', '', '', '', customBlock, redirectTarget, '1', '', '', '', '1').then(function(result) {
 									ui.hideModal();
 									if (result && result.error) {
-										ui.addNotification(null, E('p', {}, (result.error === 'apply failed' && result.detail) || result.error), 'error');
+										ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
 									} else {
 										ui.showModal(_('Redirecting'), [E('p', {}, _('Site created, redirecting to edit page...'))]);
 										setTimeout(function() {

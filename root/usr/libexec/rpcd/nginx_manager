@@ -150,6 +150,68 @@ validate_domain() {
 	echo "$1" | grep -qE '^[a-zA-Z0-9._*-]+$'
 }
 
+# Mirror the generator's endpoint normalization for redirect-owner conflict
+# checks. Keep the semantics in sync with root/usr/sbin/nginx-manager-gen.
+normalize_site_domain_key() {
+	printf '%s' "$1" | tr 'A-Z' 'a-z' | sed 's/\.$//'
+}
+
+normalize_site_port_key() {
+	local port="${1:-80}" digits
+	digits="$(printf '%s' "${port}" | sed 's/^0*//')"
+	[ -n "${digits}" ] || digits="0"
+	printf '%s' "${digits}"
+}
+
+normalize_site_addr_key() {
+	local addr="$1"
+	case "${addr}" in
+		\[*\]) addr="${addr#\[}"; addr="${addr%\]}" ;;
+	esac
+	addr="$(printf '%s' "${addr}" | tr 'A-Z' 'a-z')"
+	case "${addr}" in
+		''|'*'|0.0.0.0|::) printf '%s' '*' ;;
+		*) printf '%s' "${addr}" ;;
+	esac
+}
+
+site_endpoint_key() {
+	printf '%s|%s|%s' \
+		"$(normalize_site_domain_key "$1")" \
+		"$(normalize_site_addr_key "$2")" \
+		"$(normalize_site_port_key "$3")"
+}
+
+_OWNER_CHECK_SECTION=""
+_OWNER_CHECK_ENDPOINT=""
+_OWNER_CHECK_CONFLICT=""
+
+_check_redirect_owner_conflict() {
+	local section="$1" mode enabled redirect_https redirect_owner
+	local name addr listen_port redirect_http_port ep
+
+	[ "${section}" = "${_OWNER_CHECK_SECTION}" ] && return 0
+	[ -n "${_OWNER_CHECK_CONFLICT}" ] && return 0
+	mode="$(uci -q get "nginx_manager.${section}.mode")" || mode="reverse_proxy"
+	[ "${mode}" = "custom" ] && return 0
+	enabled="$(uci -q get "nginx_manager.${section}.enabled")" || enabled="1"
+	[ "${enabled}" = "0" ] && return 0
+	redirect_https="$(uci -q get "nginx_manager.${section}.redirect_https")" || redirect_https="0"
+	[ "${redirect_https}" = "1" ] || return 0
+	redirect_owner="$(uci -q get "nginx_manager.${section}.redirect_owner")" || redirect_owner="0"
+	[ "${redirect_owner}" = "1" ] || return 0
+	name="$(uci -q get "nginx_manager.${section}.server_name")" || name=""
+	[ -n "${name}" ] || return 0
+	addr="$(uci -q get "nginx_manager.${section}.listen_addr")" || addr=""
+	listen_port="$(normalize_site_port_key "$(uci -q get "nginx_manager.${section}.listen_port" 2>/dev/null)" 2>/dev/null)"
+	[ -n "${listen_port}" ] || listen_port="80"
+	redirect_http_port="$(uci -q get "nginx_manager.${section}.redirect_http_port")" || redirect_http_port=""
+	redirect_http_port="$(normalize_site_port_key "${redirect_http_port:-80}")"
+	[ "${redirect_http_port}" = "${listen_port}" ] && return 0
+	ep="$(site_endpoint_key "${name}" "${addr}" "${redirect_http_port}")"
+	[ "${ep}" = "${_OWNER_CHECK_ENDPOINT}" ] && _OWNER_CHECK_CONFLICT="${section}"
+}
+
 validate_acme_dns_api() {
 	echo "$1" | grep -qE '^dns_[A-Za-z0-9_]+$'
 }
@@ -370,8 +432,18 @@ get_cert_expiry() {
 	echo "$(( (end_epoch - now_epoch) / 86400 ))"
 }
 
+_REDIRECT_PLAN=""
+
+_redirect_plan_field() {
+	printf '%s\n' "${_REDIRECT_PLAN}" | awk -F '\t' -v s="$1" -v c="$2" '$1 == s { print $c; exit }'
+}
+
 handle_list_sites() {
 	config_load nginx_manager
+	_REDIRECT_PLAN=""
+	if [ -x "${NGINX_MANAGER_GEN}" ]; then
+		_REDIRECT_PLAN="$("${NGINX_MANAGER_GEN}" redirect-plan 2>/dev/null)" || _REDIRECT_PLAN=""
+	fi
 
 	json_init
 	json_add_array "sites"
@@ -418,6 +490,18 @@ _list_site() {
 	fi
 	json_add_string "has_ssl" "${has_ssl}"
 
+	local redirect_owner redirect_status redirect_skip_owner
+	redirect_owner="$(uci -q get "nginx_manager.${section}.redirect_owner")" || redirect_owner="0"
+	redirect_status="$(_redirect_plan_field "${section}" 2)"
+	[ -n "${redirect_status}" ] || redirect_status="none"
+	redirect_skip_owner=""
+	if [ "${redirect_status}" = "skipped" ]; then
+		redirect_skip_owner="$(_redirect_plan_field "${section}" 3)"
+	fi
+	json_add_string "redirect_owner" "${redirect_owner}"
+	json_add_string "redirect_status" "${redirect_status}"
+	json_add_string "redirect_skip_owner" "${redirect_skip_owner}"
+
 	json_close_object
 }
 
@@ -451,7 +535,7 @@ handle_get_site() {
 	fi
 
 	local opt
-	for opt in name mode server_name listen_addr listen_port proxy_pass root index websocket proxy_type grpc_path grpc_pass custom_proxy_headers redirect_https redirect_http_port \
+	for opt in name mode server_name listen_addr listen_port proxy_pass root index websocket proxy_type grpc_path grpc_pass custom_proxy_headers redirect_https redirect_http_port redirect_owner \
 		proxy_host proxy_xff proxy_xfp proxy_xri ssl_cert ssl_protocols ssl_ciphers hsts_max_age \
 		access_log error_log \
 		custom_server_block redirect_target enabled \
@@ -506,7 +590,7 @@ handle_set_site() {
 	local site_id name mode server_name proxy_pass root index
 	local websocket proxy_type custom_proxy_headers redirect_https redirect_http_port proxy_host proxy_xff proxy_xfp proxy_xri
 	local ssl_cert ssl_protocols ssl_ciphers hsts_max_age access_log error_log custom_server_block redirect_target enabled
-	local listen_addr listen_port grpc_path grpc_pass
+	local redirect_owner listen_addr listen_port grpc_path grpc_pass
 	local proxy_connect_timeout proxy_read_timeout proxy_send_timeout
 
 	json_get_var site_id "id"
@@ -525,6 +609,7 @@ handle_set_site() {
 	json_get_var custom_proxy_headers "custom_proxy_headers"
 	json_get_var redirect_https "redirect_https"
 	json_get_var redirect_http_port "redirect_http_port"
+	json_get_var redirect_owner "redirect_owner"
 	json_get_var proxy_host "proxy_host"
 	json_get_var proxy_xff "proxy_xff"
 	json_get_var proxy_xfp "proxy_xfp"
@@ -709,6 +794,36 @@ handle_set_site() {
 		[ "${redirect_http_port}" -ge 1 ] && [ "${redirect_http_port}" -le 65535 ] || { json_init; json_add_string "error" "redirect_http_port out of range"; json_dump; return; }
 	fi
 
+	case "${redirect_owner}" in
+		''|0|1) ;;
+		*) { json_init; json_add_string "error" "invalid redirect_owner"; json_dump; return; } ;;
+	esac
+
+	# Only one enabled site per domain/listen-addr/redirect-port may explicitly
+	# own the HTTP→HTTPS redirect. The generator also enforces this
+	# deterministically, but rejecting conflicting saves here explains it in the
+	# UI instead of silently skipping one site.
+	if [ "${redirect_owner}" = "1" ] && [ "${mode}" != "custom" ] && [ "${enabled:-1}" != "0" ] \
+		&& [ "${redirect_https}" = "1" ] && [ -n "${ssl_cert}" ] && [ -n "${server_name}" ]; then
+		local effective_listen_port effective_redirect_port
+		effective_listen_port="$(normalize_site_port_key "${listen_port:-80}")"
+		effective_redirect_port="$(normalize_site_port_key "${redirect_http_port:-80}")"
+		if [ "${effective_redirect_port}" != "${effective_listen_port}" ]; then
+			_OWNER_CHECK_SECTION="${site_id}"
+			_OWNER_CHECK_ENDPOINT="$(site_endpoint_key "${server_name}" "${listen_addr}" "${effective_redirect_port}")"
+			_OWNER_CHECK_CONFLICT=""
+			config_load nginx_manager
+			config_foreach _check_redirect_owner_conflict site
+			if [ -n "${_OWNER_CHECK_CONFLICT}" ]; then
+				json_init
+				json_add_string "error" "redirect_owner_conflict"
+				json_add_string "detail" "${_OWNER_CHECK_CONFLICT}"
+				json_dump
+				return
+			fi
+		fi
+	fi
+
 	uci set "nginx_manager.${site_id}=site"
 	uci set "nginx_manager.${site_id}.name=${name}"
 	[ -n "${mode}" ] && uci set "nginx_manager.${site_id}.mode=${mode}"
@@ -729,6 +844,7 @@ handle_set_site() {
 	[ -n "${custom_proxy_headers}" ] && uci set "nginx_manager.${site_id}.custom_proxy_headers=${custom_proxy_headers}" || uci -q delete "nginx_manager.${site_id}.custom_proxy_headers"
 	[ -n "${redirect_https}" ] && uci set "nginx_manager.${site_id}.redirect_https=${redirect_https}"
 	[ -n "${redirect_http_port}" ] && uci set "nginx_manager.${site_id}.redirect_http_port=${redirect_http_port}" || uci -q delete "nginx_manager.${site_id}.redirect_http_port"
+	[ -n "${redirect_owner}" ] && uci set "nginx_manager.${site_id}.redirect_owner=${redirect_owner}" || uci -q delete "nginx_manager.${site_id}.redirect_owner"
 	[ -n "${proxy_host}" ] && uci set "nginx_manager.${site_id}.proxy_host=${proxy_host}"
 	[ -n "${proxy_xff}" ] && uci set "nginx_manager.${site_id}.proxy_xff=${proxy_xff}"
 	[ -n "${proxy_xfp}" ] && uci set "nginx_manager.${site_id}.proxy_xfp=${proxy_xfp}"

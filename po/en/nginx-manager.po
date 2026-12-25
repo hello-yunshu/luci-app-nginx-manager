@@ -1808,3 +1808,366 @@ msgstr "You have sites, but none are enabled yet. Enable one in Sites so Nginx c
 
 msgid "Your sites"
 msgstr "Your sites"
+
+msgid "Large Client Header Buffers"
+msgstr "Large Client Header Buffers"
+
+msgid "Count and size of buffers for large request headers, e.g. 4 8k. Too small a value makes nginx reject requests with a long Cookie header (HTTP 400), which can break WebSocket connections. Default: 4 8k."
+msgstr "Count and size of buffers for large request headers, e.g. 4 8k. Too small a value makes nginx reject requests with a long Cookie header (HTTP 400), which can break WebSocket connections. Default: 4 8k."
+
+msgid "Format: count and size, e.g. 4 8k"
+msgstr "Format: count and size, e.g. 4 8k"
+
+msgid "Requires an SSL certificate. Only one HTTP redirect is generated per domain and port; if another enabled site already listens on the same domain and port (80), this redirect is skipped."
+msgstr "Requires an SSL certificate. Only one HTTP redirect is generated per domain and port; if another enabled site already listens on the same domain and port (80), this redirect is skipped."
+
+msgid "Invalid domain"
+msgstr "Invalid domain"
+
+msgid "Backend address is required"
+msgstr "Backend address is required"
+
+msgid "Root directory is required"
+msgstr "Root directory is required"
+
+msgid "Redirect target is required"
+msgstr "Redirect target is required"
+
+msgid "Server block content is required"
+msgstr "Server block content is required"
+
+msgid "access denied: system directory"
+msgstr "access denied: system directory"
+
+msgid "acme config not found"
+msgstr "acme config not found"
+
+msgid "acme dns api package not installed"
+msgstr "acme dns api package not installed"
+
+msgid "ACME operation already in progress for this certificate"
+msgstr "ACME operation already in progress for this certificate"
+
+msgid "acme package not installed"
+msgstr "acme package not installed"
+
+msgid "apply failed"
+msgstr "apply failed"
+
+msgid "backup failed"
+msgstr "backup failed"
+
+msgid "backup not found"
+msgstr "backup not found"
+
+msgid "cert not found"
+msgstr "cert not found"
+
+msgid "certificate path must be absolute"
+msgstr "certificate path must be absolute"
+
+msgid "custom_server_block is required"
+msgstr "custom_server_block is required"
+
+msgid "custom_ssl_directives_conflict"
+msgstr "custom_ssl_directives_conflict"
+
+msgid "dangerous_core_edit is enabled, use advanced editor instead"
+msgstr "dangerous_core_edit is enabled, use advanced editor instead"
+
+msgid "dangerous_core_edit not enabled"
+msgstr "dangerous_core_edit not enabled"
+
+msgid "directory already exists"
+msgstr "directory already exists"
+
+msgid "failed to change permissions"
+msgstr "failed to change permissions"
+
+msgid "failed to clear log file"
+msgstr "failed to clear log file"
+
+msgid "failed to create directory"
+msgstr "failed to create directory"
+
+msgid "failed to delete"
+msgstr "failed to delete"
+
+msgid "failed to delete backup"
+msgstr "failed to delete backup"
+
+msgid "failed to rename"
+msgstr "failed to rename"
+
+msgid "failed to snapshot current state before restore"
+msgstr "failed to snapshot current state before restore"
+
+msgid "failed to write file"
+msgstr "failed to write file"
+
+msgid "file not found"
+msgstr "file not found"
+
+msgid "grpc_pass is required when grpc_path is set"
+msgstr "grpc_pass is required when grpc_path is set"
+
+msgid "grpc_path is required when grpc_pass is set"
+msgstr "grpc_path is required when grpc_pass is set"
+
+msgid "grpc_path must be more specific than /"
+msgstr "grpc_path must be more specific than /"
+
+msgid "invalid acme account email"
+msgstr "invalid acme account email"
+
+msgid "invalid acme validation method"
+msgstr "invalid acme validation method"
+
+msgid "invalid auto renew"
+msgstr "invalid auto renew"
+
+msgid "invalid certificate path"
+msgstr "invalid certificate path"
+
+msgid "invalid certificate type"
+msgstr "invalid certificate type"
+
+msgid "invalid create flag"
+msgstr "invalid create flag"
+
+msgid "invalid dns api"
+msgstr "invalid dns api"
+
+msgid "invalid dns credentials"
+msgstr "invalid dns credentials"
+
+msgid "invalid dns wait seconds"
+msgstr "invalid dns wait seconds"
+
+msgid "invalid domain"
+msgstr "invalid domain"
+
+msgid "invalid enabled value"
+msgstr "invalid enabled value"
+
+msgid "invalid grpc_pass, must use grpc:// or grpcs://"
+msgstr "invalid grpc_pass, must use grpc:// or grpcs://"
+
+msgid "invalid grpc_path"
+msgstr "invalid grpc_path"
+
+msgid "invalid hsts_max_age"
+msgstr "invalid hsts_max_age"
+
+msgid "invalid id"
+msgstr "invalid id"
+
+msgid "invalid listen_addr"
+msgstr "invalid listen_addr"
+
+msgid "invalid listen_port"
+msgstr "invalid listen_port"
+
+msgid "invalid log request"
+msgstr "invalid log request"
+
+msgid "invalid max_backups"
+msgstr "invalid max_backups"
+
+msgid "invalid mode"
+msgstr "invalid mode"
+
+msgid "invalid name"
+msgstr "invalid name"
+
+msgid "invalid permissions"
+msgstr "invalid permissions"
+
+msgid "invalid proxy_pass"
+msgstr "invalid proxy_pass"
+
+msgid "invalid proxy_pass: gRPC sites require a grpc:// or grpcs:// backend"
+msgstr "invalid proxy_pass: gRPC sites require a grpc:// or grpcs:// backend"
+
+msgid "invalid proxy_type"
+msgstr "invalid proxy_type"
+
+msgid "invalid redirect_http_port"
+msgstr "invalid redirect_http_port"
+
+msgid "invalid redirect_owner"
+msgstr "invalid redirect_owner"
+
+msgid "invalid redirect_target"
+msgstr "invalid redirect_target"
+
+msgid "invalid root path"
+msgstr "invalid root path"
+
+msgid "invalid server_name"
+msgstr "invalid server_name"
+
+msgid "invalid site id"
+msgstr "invalid site id"
+
+msgid "invalid ssl_cert"
+msgstr "invalid ssl_cert"
+
+msgid "invalid task_id"
+msgstr "invalid task_id"
+
+msgid "listen_port out of range"
+msgstr "listen_port out of range"
+
+msgid "log file not found"
+msgstr "log file not found"
+
+msgid "max_backups must be between 1 and 100"
+msgstr "max_backups must be between 1 and 100"
+
+msgid "missing acme account email"
+msgstr "missing acme account email"
+
+msgid "missing cert_content"
+msgstr "missing cert_content"
+
+msgid "missing content"
+msgstr "missing content"
+
+msgid "missing dns api"
+msgstr "missing dns api"
+
+msgid "missing dns credentials"
+msgstr "missing dns credentials"
+
+msgid "missing domain"
+msgstr "missing domain"
+
+msgid "missing id"
+msgstr "missing id"
+
+msgid "missing key_content"
+msgstr "missing key_content"
+
+msgid "missing path"
+msgstr "missing path"
+
+msgid "missing task_id"
+msgstr "missing task_id"
+
+msgid "nginx -t failed after write"
+msgstr "nginx -t failed after write"
+
+msgid "not a certificate"
+msgstr "not a certificate"
+
+msgid "not a directory"
+msgstr "not a directory"
+
+msgid "not an acme certificate"
+msgstr "not an acme certificate"
+
+msgid "openssl failed"
+msgstr "openssl failed"
+
+msgid "parent directory not found"
+msgstr "parent directory not found"
+
+msgid "path is required"
+msgstr "path is required"
+
+msgid "path not allowed"
+msgstr "path not allowed"
+
+msgid "proxy_pass is required"
+msgstr "proxy_pass is required"
+
+msgid "redirect_http_port out of range"
+msgstr "redirect_http_port out of range"
+
+msgid "redirect_owner_conflict"
+msgstr "redirect_owner_conflict"
+
+msgid "redirect_target is required"
+msgstr "redirect_target is required"
+
+msgid "refusing to delete a managed root"
+msgstr "refusing to delete a managed root"
+
+msgid "refusing to move a managed root"
+msgstr "refusing to move a managed root"
+
+msgid "render failed"
+msgstr "render failed"
+
+msgid "root is required"
+msgstr "root is required"
+
+msgid "server_name is required"
+msgstr "server_name is required"
+
+msgid "site id already exists"
+msgstr "site id already exists"
+
+msgid "site not found"
+msgstr "site not found"
+
+msgid "ssl_cert not found"
+msgstr "ssl_cert not found"
+
+msgid "target already exists"
+msgstr "target already exists"
+
+msgid "target not allowed"
+msgstr "target not allowed"
+
+msgid "unknown method"
+msgstr "unknown method"
+
+msgid "wildcard domains not supported for http acme"
+msgstr "wildcard domains not supported for http acme"
+
+msgid "HTTP Redirect"
+msgstr "HTTP Redirect"
+
+msgid "HTTP Redirect Owner"
+msgstr "HTTP Redirect Owner"
+
+msgid "Use this site as the HTTP→HTTPS entry for the domain when several enabled sites share it and the same redirect port. Only one site can own the redirect."
+msgstr "Use this site as the HTTP→HTTPS entry for the domain when several enabled sites share it and the same redirect port. Only one site can own the redirect."
+
+msgid "Another enabled site owns the HTTP→HTTPS redirect for this domain and port"
+msgstr "Another enabled site owns the HTTP→HTTPS redirect for this domain and port"
+
+msgid "Another enabled site already listens on this domain and port"
+msgstr "Another enabled site already listens on this domain and port"
+
+msgid "Active"
+msgstr "Active"
+
+msgid "Skipped"
+msgstr "Skipped"
+
+msgid "Conflict"
+msgstr "Conflict"
+
+msgid "another site"
+msgstr "another site"
+
+msgid "Invalid value"
+msgstr "Invalid value"
+
+msgid "Timeout must be at least 5 seconds"
+msgstr "Timeout must be at least 5 seconds"
+
+msgid "Name conflicts with an existing section"
+msgstr "Name conflicts with an existing section"
+
+msgid "Another site already owns the HTTP redirect for this domain and port"
+msgstr "Another site already owns the HTTP redirect for this domain and port"
+
+msgid "Redirect HTTP Port"
+msgstr "Redirect HTTP Port"
+
+msgid "HSTS Max Age"
+msgstr "HSTS Max Age"

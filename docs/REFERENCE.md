@@ -230,6 +230,7 @@ www/luci-static/resources/
 | `custom_proxy_headers` | string | — | 主 Location 内的持久化自定义指令（保留旧选项名以兼容已有配置） |
 | `redirect_https` | boolean | 0 | HTTP→HTTPS 自动跳转 |
 | `redirect_http_port` | string | — | HTTP 跳转监听端口 |
+| `redirect_owner` | boolean | 0 | 显式指定由本站点提供该域名和端口的 HTTP→HTTPS 跳转（仅 `redirect_https=1` 时生效） |
 | `redirect_target` | string | — | 重定向目标地址（重定向模式） |
 | `proxy_host` | boolean | 1 | 传递 Host 头 |
 | `proxy_xff` | boolean | 1 | 传递 X-Forwarded-For 头 |
@@ -246,12 +247,32 @@ www/luci-static/resources/
 | `proxy_read_timeout` | string | — | 代理读取超时（最短 5s；WebSocket 站点留空默认 3600s） |
 | `proxy_send_timeout` | string | — | 代理发送超时（最短 5s，不要只填 `1`，无单位按秒计） |
 
-### 多站点共用域名
+### 多站点共用域名与 HTTP 跳转归属
 
 同一域名可以在不同端口上配置多个 HTTPS 站点，但 80/HTTP 跳转的 `server_name`
-只能由一个站点提供：生成器会只为其中一个站点生成跳转块，并记录一条告警，其余站点
-只生成自己的 HTTPS server 块。若要指定跳转目标端口，请在对应站点里显式设置
-`redirect_http_port`，或关闭另一个站点的自动跳转。
+只能由一个站点提供。生成器会先归一化端点（域名转小写并去掉末尾点，端口去掉前导零并默认
+80，监听地址中的方括号和通配地址 `''` / `*` / `0.0.0.0` / `::` 统一视为 `*`），再为
+该端点选择唯一的跳转归属：
+
+- 显式勾选 `redirect_owner`（`1`）的启用站点优先；多个站点同时勾选会给出告警。
+- 未显式指定时，由同一端点候选中 section ID 字典序最小的站点提供跳转（因此站点顺序不影响结果）。
+- 其他站点跳过跳转块并记录告警，列表中 HTTP Redirect 列会显示 `Skipped: <归属站点>`，
+  提示已被其他站点占用；显式归属冲突在保存时会被 rpcd 拒绝。
+- 真实站点（包括普通站点和已启用 custom 站点）已经占用的端点会被预留，跳转候选不会抢占；
+  站点间重复的 `server_name` 也会按归一化端点给出告警。
+- 若要指定跳转目标端口，请在对应站点里显式设置 `redirect_http_port`，或关闭其他站点的自动跳转。
+
+`nginx-manager-gen redirect-plan` 可输出当前每个站点的跳转计划（`section`、`state`、`owner`），
+状态包括 `active` / `skipped` / `conflict` / `same_port` / `no_ssl` / `missing_cert` / `none`。
+
+### 生成器边界与证书安全
+
+- custom 站点通过受限解析提取顶层 `server {}` 的直接 `listen` / `server_name` 作为端点预留，
+  不解析注释和嵌套 `location`；若 custom 内容包含 `include` 或无法识别 `server` 块，会记录告警，
+  但不会展开 include 内部声明的端点（属于已知边界）。
+- 站点引用的 `ssl_cert` 必须指向存在的证书节且类型合法，否则生成中止并报错，避免把坏引用留到
+  `nginx -t` 阶段；历史配置中不合法的证书路径（相对路径、含空白、分号、引号、花括号或控制字符）
+  会在生成时回退为默认证书目录并记录告警，不会写入 nginx 配置。
 
 ## 命令行工具
 
@@ -261,6 +282,7 @@ www/luci-static/resources/
 nginx-manager-gen generate              # 从 UCI 生成所有配置文件
 nginx-manager-gen apply                 # 生成 + 测试 + 重载（失败回滚）
 nginx-manager-gen render <section>      # 预览指定站点的生成配置
+nginx-manager-gen redirect-plan         # 显示 HTTP→HTTPS 跳转归属计划（制表符分隔）
 nginx-manager-gen test                  # 执行 nginx -t
 nginx-manager-gen backup                # 手动创建备份
 nginx-manager-gen --status              # 获取 nginx 运行状态（JSON）

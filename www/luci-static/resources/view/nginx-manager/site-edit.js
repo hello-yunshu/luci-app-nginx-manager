@@ -5,6 +5,7 @@
 'require ui';
 'require rpc';
 'require nginx-manager/utils as utils';
+'require nginx-manager/rpc-error as rpcError';
 
 var callGetSite = rpc.declare({
 	object: 'nginx_manager',
@@ -17,7 +18,7 @@ var callSetSite = rpc.declare({
 	object: 'nginx_manager',
 	method: 'set_site',
 	params: ['id', 'name', 'mode', 'server_name', 'listen_addr', 'listen_port', 'proxy_pass', 'root', 'index',
-		'websocket', 'proxy_type', 'grpc_path', 'grpc_pass', 'custom_proxy_headers', 'redirect_https', 'redirect_http_port', 'proxy_host', 'proxy_xff', 'proxy_xfp', 'proxy_xri',
+		'websocket', 'proxy_type', 'grpc_path', 'grpc_pass', 'custom_proxy_headers', 'redirect_https', 'redirect_http_port', 'redirect_owner', 'proxy_host', 'proxy_xff', 'proxy_xfp', 'proxy_xri',
 		'ssl_cert', 'ssl_protocols', 'ssl_ciphers', 'hsts_max_age',
 		'access_log', 'error_log', 'custom_server_block', 'redirect_target', 'enabled',
 		'proxy_connect_timeout', 'proxy_read_timeout', 'proxy_send_timeout', 'create'],
@@ -276,8 +277,15 @@ return view.extend({
 			_('Leave empty to redirect requests arriving on port 80. Requires an SSL certificate.'));
 		sslSection.appendChild(redirectHttpPortRow);
 
+		var redirectOwnerRow = makeFlag('opt-redirect_owner', _('HTTP Redirect Owner'),
+			!isNew && site ? site.redirect_owner === '1' : false,
+			_('Use this site as the HTTP→HTTPS entry for the domain when several enabled sites share it and the same redirect port. Only one site can own the redirect.'));
+		var redirectOwnerCb = redirectOwnerRow.querySelector('input[type="checkbox"]');
+		sslSection.appendChild(redirectOwnerRow);
+
 		function updateRedirectHttpPortVisibility() {
 			redirectHttpPortRow.style.display = redirectHttpsCb.checked ? '' : 'none';
+			redirectOwnerRow.style.display = redirectHttpsCb.checked ? '' : 'none';
 		}
 		redirectHttpsCb.addEventListener('change', updateRedirectHttpPortVisibility);
 		updateRedirectHttpPortVisibility();
@@ -534,7 +542,7 @@ return view.extend({
 					}
 					callSaveFile(configPath, configEditor.textarea.value).then(function(result) {
 						if (result && result.error) {
-							ui.addNotification(null, E('p', {}, _('Save failed') + ': ' + result.error), 'error');
+							ui.addNotification(null, E('p', {}, _('Save failed') + ': ' + rpcError.formatRpcError(result)), 'error');
 						} else {
 							ui.addNotification(null, E('p', {}, _('Config file saved successfully')), 'info');
 						}
@@ -565,8 +573,8 @@ return view.extend({
 			if (configPath) {
 				callGetFileReadonly(configPath).then(function(result) {
 					if (result && result.error) {
-						configEditor.setContent(_('Unable to load config file: ') + result.error);
-						ui.addNotification(null, E('p', {}, _('Unable to load config file') + ': ' + result.error), 'error');
+						configEditor.setContent(_('Unable to load config file: ') + rpcError.formatRpcError(result));
+						ui.addNotification(null, E('p', {}, _('Unable to load config file') + ': ' + rpcError.formatRpcError(result)), 'error');
 						return;
 					}
 					configEditor.setContent((result && result.content) || '');
@@ -694,6 +702,7 @@ return view.extend({
 			data.hsts_max_age        = document.getElementById('opt-hsts_max_age').value.trim();
 			data.redirect_https      = document.getElementById('opt-redirect_https').checked ? '1' : '0';
 			data.redirect_http_port  = document.getElementById('opt-redirect_http_port').value.trim();
+			data.redirect_owner      = (data.redirect_https === '1' && document.getElementById('opt-redirect_owner').checked) ? '1' : '0';
 			data.proxy_pass          = document.getElementById('opt-proxy_pass').value.trim();
 			data.proxy_type          = document.getElementById('opt-proxy_type').value;
 			data.websocket           = document.getElementById('opt-websocket').checked ? '1' : '0';
@@ -732,6 +741,7 @@ return view.extend({
 				data.custom_proxy_headers,
 				data.redirect_https,
 				data.redirect_http_port,
+				data.redirect_owner,
 				data.proxy_host,
 				data.proxy_xff,
 				data.proxy_xfp,
@@ -751,10 +761,7 @@ return view.extend({
 				'0'
 			).then(function(result) {
 				if (result && result.error) {
-					var message = (result.error === 'apply failed')
-						? _('Apply failed') + ': ' + (result.detail || result.error)
-						: String(result.detail || result.error);
-					ui.addNotification(null, E('p', {}, message), 'error');
+					ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
 				} else {
 					ui.addNotification(null, E('p', {}, _('Site saved successfully')), 'info');
 					setTimeout(function() {

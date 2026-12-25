@@ -1808,3 +1808,366 @@ msgstr ""
 
 msgid "Your sites"
 msgstr ""
+
+msgid "Large Client Header Buffers"
+msgstr ""
+
+msgid "Count and size of buffers for large request headers, e.g. 4 8k. Too small a value makes nginx reject requests with a long Cookie header (HTTP 400), which can break WebSocket connections. Default: 4 8k."
+msgstr ""
+
+msgid "Format: count and size, e.g. 4 8k"
+msgstr ""
+
+msgid "Requires an SSL certificate. Only one HTTP redirect is generated per domain and port; if another enabled site already listens on the same domain and port (80), this redirect is skipped."
+msgstr ""
+
+msgid "Invalid domain"
+msgstr ""
+
+msgid "Backend address is required"
+msgstr ""
+
+msgid "Root directory is required"
+msgstr ""
+
+msgid "Redirect target is required"
+msgstr ""
+
+msgid "Server block content is required"
+msgstr ""
+
+msgid "access denied: system directory"
+msgstr ""
+
+msgid "acme config not found"
+msgstr ""
+
+msgid "acme dns api package not installed"
+msgstr ""
+
+msgid "ACME operation already in progress for this certificate"
+msgstr ""
+
+msgid "acme package not installed"
+msgstr ""
+
+msgid "apply failed"
+msgstr ""
+
+msgid "backup failed"
+msgstr ""
+
+msgid "backup not found"
+msgstr ""
+
+msgid "cert not found"
+msgstr ""
+
+msgid "certificate path must be absolute"
+msgstr ""
+
+msgid "custom_server_block is required"
+msgstr ""
+
+msgid "custom_ssl_directives_conflict"
+msgstr ""
+
+msgid "dangerous_core_edit is enabled, use advanced editor instead"
+msgstr ""
+
+msgid "dangerous_core_edit not enabled"
+msgstr ""
+
+msgid "directory already exists"
+msgstr ""
+
+msgid "failed to change permissions"
+msgstr ""
+
+msgid "failed to clear log file"
+msgstr ""
+
+msgid "failed to create directory"
+msgstr ""
+
+msgid "failed to delete"
+msgstr ""
+
+msgid "failed to delete backup"
+msgstr ""
+
+msgid "failed to rename"
+msgstr ""
+
+msgid "failed to snapshot current state before restore"
+msgstr ""
+
+msgid "failed to write file"
+msgstr ""
+
+msgid "file not found"
+msgstr ""
+
+msgid "grpc_pass is required when grpc_path is set"
+msgstr ""
+
+msgid "grpc_path is required when grpc_pass is set"
+msgstr ""
+
+msgid "grpc_path must be more specific than /"
+msgstr ""
+
+msgid "invalid acme account email"
+msgstr ""
+
+msgid "invalid acme validation method"
+msgstr ""
+
+msgid "invalid auto renew"
+msgstr ""
+
+msgid "invalid certificate path"
+msgstr ""
+
+msgid "invalid certificate type"
+msgstr ""
+
+msgid "invalid create flag"
+msgstr ""
+
+msgid "invalid dns api"
+msgstr ""
+
+msgid "invalid dns credentials"
+msgstr ""
+
+msgid "invalid dns wait seconds"
+msgstr ""
+
+msgid "invalid domain"
+msgstr ""
+
+msgid "invalid enabled value"
+msgstr ""
+
+msgid "invalid grpc_pass, must use grpc:// or grpcs://"
+msgstr ""
+
+msgid "invalid grpc_path"
+msgstr ""
+
+msgid "invalid hsts_max_age"
+msgstr ""
+
+msgid "invalid id"
+msgstr ""
+
+msgid "invalid listen_addr"
+msgstr ""
+
+msgid "invalid listen_port"
+msgstr ""
+
+msgid "invalid log request"
+msgstr ""
+
+msgid "invalid max_backups"
+msgstr ""
+
+msgid "invalid mode"
+msgstr ""
+
+msgid "invalid name"
+msgstr ""
+
+msgid "invalid permissions"
+msgstr ""
+
+msgid "invalid proxy_pass"
+msgstr ""
+
+msgid "invalid proxy_pass: gRPC sites require a grpc:// or grpcs:// backend"
+msgstr ""
+
+msgid "invalid proxy_type"
+msgstr ""
+
+msgid "invalid redirect_http_port"
+msgstr ""
+
+msgid "invalid redirect_owner"
+msgstr ""
+
+msgid "invalid redirect_target"
+msgstr ""
+
+msgid "invalid root path"
+msgstr ""
+
+msgid "invalid server_name"
+msgstr ""
+
+msgid "invalid site id"
+msgstr ""
+
+msgid "invalid ssl_cert"
+msgstr ""
+
+msgid "invalid task_id"
+msgstr ""
+
+msgid "listen_port out of range"
+msgstr ""
+
+msgid "log file not found"
+msgstr ""
+
+msgid "max_backups must be between 1 and 100"
+msgstr ""
+
+msgid "missing acme account email"
+msgstr ""
+
+msgid "missing cert_content"
+msgstr ""
+
+msgid "missing content"
+msgstr ""
+
+msgid "missing dns api"
+msgstr ""
+
+msgid "missing dns credentials"
+msgstr ""
+
+msgid "missing domain"
+msgstr ""
+
+msgid "missing id"
+msgstr ""
+
+msgid "missing key_content"
+msgstr ""
+
+msgid "missing path"
+msgstr ""
+
+msgid "missing task_id"
+msgstr ""
+
+msgid "nginx -t failed after write"
+msgstr ""
+
+msgid "not a certificate"
+msgstr ""
+
+msgid "not a directory"
+msgstr ""
+
+msgid "not an acme certificate"
+msgstr ""
+
+msgid "openssl failed"
+msgstr ""
+
+msgid "parent directory not found"
+msgstr ""
+
+msgid "path is required"
+msgstr ""
+
+msgid "path not allowed"
+msgstr ""
+
+msgid "proxy_pass is required"
+msgstr ""
+
+msgid "redirect_http_port out of range"
+msgstr ""
+
+msgid "redirect_owner_conflict"
+msgstr ""
+
+msgid "redirect_target is required"
+msgstr ""
+
+msgid "refusing to delete a managed root"
+msgstr ""
+
+msgid "refusing to move a managed root"
+msgstr ""
+
+msgid "render failed"
+msgstr ""
+
+msgid "root is required"
+msgstr ""
+
+msgid "server_name is required"
+msgstr ""
+
+msgid "site id already exists"
+msgstr ""
+
+msgid "site not found"
+msgstr ""
+
+msgid "ssl_cert not found"
+msgstr ""
+
+msgid "target already exists"
+msgstr ""
+
+msgid "target not allowed"
+msgstr ""
+
+msgid "unknown method"
+msgstr ""
+
+msgid "wildcard domains not supported for http acme"
+msgstr ""
+
+msgid "HTTP Redirect"
+msgstr ""
+
+msgid "HTTP Redirect Owner"
+msgstr ""
+
+msgid "Use this site as the HTTP→HTTPS entry for the domain when several enabled sites share it and the same redirect port. Only one site can own the redirect."
+msgstr ""
+
+msgid "Another enabled site owns the HTTP→HTTPS redirect for this domain and port"
+msgstr ""
+
+msgid "Another enabled site already listens on this domain and port"
+msgstr ""
+
+msgid "Active"
+msgstr ""
+
+msgid "Skipped"
+msgstr ""
+
+msgid "Conflict"
+msgstr ""
+
+msgid "another site"
+msgstr ""
+
+msgid "Invalid value"
+msgstr ""
+
+msgid "Timeout must be at least 5 seconds"
+msgstr ""
+
+msgid "Name conflicts with an existing section"
+msgstr ""
+
+msgid "Another site already owns the HTTP redirect for this domain and port"
+msgstr ""
+
+msgid "Redirect HTTP Port"
+msgstr ""
+
+msgid "HSTS Max Age"
+msgstr ""

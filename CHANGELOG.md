@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.8.15-r7
+
+- Endpoint normalization and reserved endpoints: domain names are lowercased and
+  trailing dots removed, ports lose leading zeroes (default 80), and listen
+  wildcards (`''` / `*` / `0.0.0.0` / `::`) normalize to `*` when checking
+  port-80 redirect conflicts, real-site reservations, duplicate server names,
+  and generated listen ports.
+- Custom sites now reserve the top-level `server {}` `listen` / `server_name`
+  endpoints parsed with a restricted awk parser (comments and nested locations
+  ignored; `include` and unrecognized blocks emit warnings).
+- Explicit HTTP redirect ownership: new `redirect_owner` site option. Owners
+  win over automatic selection, ties fall back deterministically to the
+  lexicographically smallest section ID, multiple owners warn, and rpcd rejects
+  conflicting ownership with `redirect_owner_conflict`. The Sites table shows
+  Active / Skipped (with owning site) / Conflict, and `nginx-manager-gen
+  redirect-plan` exposes the resolved plan.
+- Certificate hardening: generated `ssl_certificate` / `ssl_certificate_key`
+  paths are sanitized (absolute, single-line, no whitespace or directive
+  characters) with fallback warnings; `ssl_cert` references must point to an
+  existing `cert` section of type manual/acme/self_signed or generation aborts
+  with an explicit error.
+- UI and localization: frontend RPC errors are translated through the new
+  `rpc-error` helper (apply failures, owner conflicts, invalid fields, timeout
+  rules, name conflicts); `HTTP Redirect`, `HTTP Redirect Owner`, status badges
+  and all new backend error strings are translated in zh_Hans / en / es / ru
+  and listed in the template. No new custom styles; native LuCI table column
+  and CBI flag/description patterns are used.
+- Tests: generator/RPC behavior for normalization, custom reservation, explicit
+  ownership, certificate fallback/abort, redirect-plan and owner conflicts;
+  Node tests for `rpc-error` formatting, zh_Hans coverage of all RPC errors and
+  `callSetSite` parameter parity; real LuCI UI Add Site modal field switching,
+  empty-domain validation, creation, persistence and generated config checks.
+
 ## 1.8.15-r6
 
 - ACME HTTP-01 recovery: the temporary challenge config is now paired with an

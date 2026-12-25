@@ -5,6 +5,7 @@
 'require ui';
 'require rpc';
 'require nginx-manager/utils as utils';
+'require nginx-manager/rpc-error as rpcError';
 
 var callGetLogs = rpc.declare({
 	object: 'nginx_manager',
@@ -198,7 +199,7 @@ return view.extend({
 				siteSelect.value
 			).then(function(result) {
 				if (result && result.error) {
-					var errorText = result.error;
+					var errorText = rpcError.formatRpcError(result);
 					if (result.path) {
 						errorText += '\n' + _('Path') + ': ' + result.path;
 					}
@@ -239,7 +240,7 @@ return view.extend({
 
 			callClearLogs(typeSelect.value, siteSelect.value).then(function(result) {
 				if (result && result.error) {
-					var errorText = result.error;
+					var errorText = rpcError.formatRpcError(result);
 					if (result.path) {
 						errorText += '\n' + _('Path') + ': ' + result.path;
 					}

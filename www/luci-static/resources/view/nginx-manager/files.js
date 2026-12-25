@@ -6,6 +6,7 @@
 'require ui';
 'require rpc';
 'require nginx-manager/utils as utils';
+'require nginx-manager/rpc-error as rpcError';
 
 var DEFAULT_DIR = '/etc/nginx';
 
@@ -36,7 +37,7 @@ var callChmodFile = rpc.declare({
 
 function runMutation(promise, fallbackMessage) {
 	return promise.then(function(res) {
-		if (res && res.error) throw new Error(res.error || fallbackMessage);
+		if (res && res.error) throw new Error(rpcError.formatRpcError(res, fallbackMessage));
 		return res;
 	});
 }

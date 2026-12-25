@@ -1809,3 +1809,366 @@ msgstr "Tienes sitios, pero ninguno está activado todavía. Activa uno en Sitio
 
 msgid "Your sites"
 msgstr "Tus sitios"
+
+msgid "Large Client Header Buffers"
+msgstr "Búferes de encabezados de cliente grandes"
+
+msgid "Count and size of buffers for large request headers, e.g. 4 8k. Too small a value makes nginx reject requests with a long Cookie header (HTTP 400), which can break WebSocket connections. Default: 4 8k."
+msgstr "Cantidad y tamaño de los búferes para encabezados grandes, p. ej. 4 8k. Un valor demasiado pequeño hace que nginx rechace solicitudes con un encabezado Cookie largo (HTTP 400), lo que puede romper conexiones WebSocket. Predeterminado: 4 8k."
+
+msgid "Format: count and size, e.g. 4 8k"
+msgstr "Formato: cantidad y tamaño, p. ej. 4 8k"
+
+msgid "Requires an SSL certificate. Only one HTTP redirect is generated per domain and port; if another enabled site already listens on the same domain and port (80), this redirect is skipped."
+msgstr "Requiere un certificado SSL. Solo se genera una redirección HTTP por dominio y puerto; si otro sitio habilitado ya escucha en el mismo dominio y puerto (80), esta redirección se omite."
+
+msgid "Invalid domain"
+msgstr "Dominio no válido"
+
+msgid "Backend address is required"
+msgstr "La dirección del backend es obligatoria"
+
+msgid "Root directory is required"
+msgstr "El directorio raíz es obligatorio"
+
+msgid "Redirect target is required"
+msgstr "El destino de redirección es obligatorio"
+
+msgid "Server block content is required"
+msgstr "El contenido del bloque server es obligatorio"
+
+msgid "access denied: system directory"
+msgstr "acceso denegado: directorio del sistema"
+
+msgid "acme config not found"
+msgstr "no se encontró la configuración de ACME"
+
+msgid "acme dns api package not installed"
+msgstr "no está instalado el paquete de API DNS de ACME"
+
+msgid "ACME operation already in progress for this certificate"
+msgstr "Ya hay una operación ACME en curso para este certificado"
+
+msgid "acme package not installed"
+msgstr "el paquete ACME no está instalado"
+
+msgid "apply failed"
+msgstr "error al aplicar"
+
+msgid "backup failed"
+msgstr "error al crear la copia de seguridad"
+
+msgid "backup not found"
+msgstr "copia de seguridad no encontrada"
+
+msgid "cert not found"
+msgstr "certificado no encontrado"
+
+msgid "certificate path must be absolute"
+msgstr "la ruta del certificado debe ser absoluta"
+
+msgid "custom_server_block is required"
+msgstr "custom_server_block es obligatorio"
+
+msgid "custom_ssl_directives_conflict"
+msgstr "conflicto de directivas SSL personalizadas"
+
+msgid "dangerous_core_edit is enabled, use advanced editor instead"
+msgstr "dangerous_core_edit está activado; use el editor avanzado"
+
+msgid "dangerous_core_edit not enabled"
+msgstr "dangerous_core_edit no está activado"
+
+msgid "directory already exists"
+msgstr "el directorio ya existe"
+
+msgid "failed to change permissions"
+msgstr "no se pudieron cambiar los permisos"
+
+msgid "failed to clear log file"
+msgstr "no se pudo vaciar el archivo de registro"
+
+msgid "failed to create directory"
+msgstr "no se pudo crear el directorio"
+
+msgid "failed to delete"
+msgstr "no se pudo eliminar"
+
+msgid "failed to delete backup"
+msgstr "no se pudo eliminar la copia de seguridad"
+
+msgid "failed to rename"
+msgstr "no se pudo renombrar"
+
+msgid "failed to snapshot current state before restore"
+msgstr "no se pudo guardar el estado actual antes de restaurar"
+
+msgid "failed to write file"
+msgstr "no se pudo escribir el archivo"
+
+msgid "file not found"
+msgstr "archivo no encontrado"
+
+msgid "grpc_pass is required when grpc_path is set"
+msgstr "grpc_pass es obligatorio cuando se define grpc_path"
+
+msgid "grpc_path is required when grpc_pass is set"
+msgstr "grpc_path es obligatorio cuando se define grpc_pass"
+
+msgid "grpc_path must be more specific than /"
+msgstr "grpc_path debe ser más específico que /"
+
+msgid "invalid acme account email"
+msgstr "correo de cuenta ACME no válido"
+
+msgid "invalid acme validation method"
+msgstr "método de validación ACME no válido"
+
+msgid "invalid auto renew"
+msgstr "auto renew no válido"
+
+msgid "invalid certificate path"
+msgstr "ruta del certificado no válida"
+
+msgid "invalid certificate type"
+msgstr "tipo de certificado no válido"
+
+msgid "invalid create flag"
+msgstr "indicador create no válido"
+
+msgid "invalid dns api"
+msgstr "API DNS no válida"
+
+msgid "invalid dns credentials"
+msgstr "credenciales DNS no válidas"
+
+msgid "invalid dns wait seconds"
+msgstr "segundos de espera DNS no válidos"
+
+msgid "invalid domain"
+msgstr "dominio no válido"
+
+msgid "invalid enabled value"
+msgstr "valor enabled no válido"
+
+msgid "invalid grpc_pass, must use grpc:// or grpcs://"
+msgstr "grpc_pass no válido, debe usar grpc:// o grpcs://"
+
+msgid "invalid grpc_path"
+msgstr "grpc_path no válido"
+
+msgid "invalid hsts_max_age"
+msgstr "hsts_max_age no válido"
+
+msgid "invalid id"
+msgstr "id no válido"
+
+msgid "invalid listen_addr"
+msgstr "listen_addr no válido"
+
+msgid "invalid listen_port"
+msgstr "listen_port no válido"
+
+msgid "invalid log request"
+msgstr "solicitud de registro no válida"
+
+msgid "invalid max_backups"
+msgstr "max_backups no válido"
+
+msgid "invalid mode"
+msgstr "modo no válido"
+
+msgid "invalid name"
+msgstr "nombre no válido"
+
+msgid "invalid permissions"
+msgstr "permisos no válidos"
+
+msgid "invalid proxy_pass"
+msgstr "proxy_pass no válido"
+
+msgid "invalid proxy_pass: gRPC sites require a grpc:// or grpcs:// backend"
+msgstr "proxy_pass no válido: los sitios gRPC requieren un backend grpc:// o grpcs://"
+
+msgid "invalid proxy_type"
+msgstr "proxy_type no válido"
+
+msgid "invalid redirect_http_port"
+msgstr "redirect_http_port no válido"
+
+msgid "invalid redirect_owner"
+msgstr "redirect_owner no válido"
+
+msgid "invalid redirect_target"
+msgstr "redirect_target no válido"
+
+msgid "invalid root path"
+msgstr "ruta raíz no válida"
+
+msgid "invalid server_name"
+msgstr "server_name no válido"
+
+msgid "invalid site id"
+msgstr "id de sitio no válido"
+
+msgid "invalid ssl_cert"
+msgstr "ssl_cert no válido"
+
+msgid "invalid task_id"
+msgstr "task_id no válido"
+
+msgid "listen_port out of range"
+msgstr "listen_port fuera de rango"
+
+msgid "log file not found"
+msgstr "archivo de registro no encontrado"
+
+msgid "max_backups must be between 1 and 100"
+msgstr "max_backups debe estar entre 1 y 100"
+
+msgid "missing acme account email"
+msgstr "falta el correo de la cuenta ACME"
+
+msgid "missing cert_content"
+msgstr "falta cert_content"
+
+msgid "missing content"
+msgstr "falta contenido"
+
+msgid "missing dns api"
+msgstr "falta la API DNS"
+
+msgid "missing dns credentials"
+msgstr "faltan credenciales DNS"
+
+msgid "missing domain"
+msgstr "falta el dominio"
+
+msgid "missing id"
+msgstr "falta id"
+
+msgid "missing key_content"
+msgstr "falta key_content"
+
+msgid "missing path"
+msgstr "falta la ruta"
+
+msgid "missing task_id"
+msgstr "falta task_id"
+
+msgid "nginx -t failed after write"
+msgstr "nginx -t falló después de escribir"
+
+msgid "not a certificate"
+msgstr "no es un certificado"
+
+msgid "not a directory"
+msgstr "no es un directorio"
+
+msgid "not an acme certificate"
+msgstr "no es un certificado ACME"
+
+msgid "openssl failed"
+msgstr "openssl falló"
+
+msgid "parent directory not found"
+msgstr "directorio superior no encontrado"
+
+msgid "path is required"
+msgstr "la ruta es obligatoria"
+
+msgid "path not allowed"
+msgstr "ruta no permitida"
+
+msgid "proxy_pass is required"
+msgstr "proxy_pass es obligatorio"
+
+msgid "redirect_http_port out of range"
+msgstr "redirect_http_port fuera de rango"
+
+msgid "redirect_owner_conflict"
+msgstr "conflicto de propietario de redirección"
+
+msgid "redirect_target is required"
+msgstr "redirect_target es obligatorio"
+
+msgid "refusing to delete a managed root"
+msgstr "se rechaza eliminar una raíz administrada"
+
+msgid "refusing to move a managed root"
+msgstr "se rechaza mover una raíz administrada"
+
+msgid "render failed"
+msgstr "error al renderizar"
+
+msgid "root is required"
+msgstr "la raíz es obligatoria"
+
+msgid "server_name is required"
+msgstr "server_name es obligatorio"
+
+msgid "site id already exists"
+msgstr "el id de sitio ya existe"
+
+msgid "site not found"
+msgstr "sitio no encontrado"
+
+msgid "ssl_cert not found"
+msgstr "ssl_cert no encontrado"
+
+msgid "target already exists"
+msgstr "el destino ya existe"
+
+msgid "target not allowed"
+msgstr "destino no permitido"
+
+msgid "unknown method"
+msgstr "método desconocido"
+
+msgid "wildcard domains not supported for http acme"
+msgstr "los dominios comodín no son compatibles con ACME HTTP"
+
+msgid "HTTP Redirect"
+msgstr "Redirección HTTP"
+
+msgid "HTTP Redirect Owner"
+msgstr "Propietario de la redirección HTTP"
+
+msgid "Use this site as the HTTP→HTTPS entry for the domain when several enabled sites share it and the same redirect port. Only one site can own the redirect."
+msgstr "Use este sitio como entrada HTTP→HTTPS del dominio cuando varios sitios habilitados lo comparten y usan el mismo puerto de redirección. Solo un sitio puede ser propietario de la redirección."
+
+msgid "Another enabled site owns the HTTP→HTTPS redirect for this domain and port"
+msgstr "Otro sitio habilitado es propietario de la redirección HTTP→HTTPS para este dominio y puerto"
+
+msgid "Another enabled site already listens on this domain and port"
+msgstr "Otro sitio habilitado ya escucha en este dominio y puerto"
+
+msgid "Active"
+msgstr "Activo"
+
+msgid "Skipped"
+msgstr "Omitido"
+
+msgid "Conflict"
+msgstr "Conflicto"
+
+msgid "another site"
+msgstr "otro sitio"
+
+msgid "Invalid value"
+msgstr "Valor no válido"
+
+msgid "Timeout must be at least 5 seconds"
+msgstr "El tiempo de espera debe ser de al menos 5 segundos"
+
+msgid "Name conflicts with an existing section"
+msgstr "El nombre entra en conflicto con una sección existente"
+
+msgid "Another site already owns the HTTP redirect for this domain and port"
+msgstr "Otro sitio ya es propietario de la redirección HTTP para este dominio y puerto"
+
+msgid "Redirect HTTP Port"
+msgstr "Puerto HTTP de redirección"
+
+msgid "HSTS Max Age"
+msgstr "Edad máxima de HSTS"
