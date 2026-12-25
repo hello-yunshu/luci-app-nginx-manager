@@ -155,6 +155,13 @@ assert.ok(views.sites.includes("_('HTTP redirect is handled by another enabled s
 const pSites = paramsOf(views.sites);
 const pEdit = paramsOf(views.edit);
 assert.deepEqual(pSites, pEdit, 'sites.js and site-form.js callSetSite parameter orders drifted');
+const addCallMatch = views.sites.match(/callSetSite\(([\s\S]*?)\)\.then\(/);
+assert.ok(addCallMatch, 'Add Site callSetSite call not found');
+const addCallArgs = addCallMatch[1].split(',').filter(s => s.trim()).length;
+assert.equal(addCallArgs, pSites.length, 'Add Site callSetSite argument count must match its params');
+assert.ok(/new-site-mode[\s\S]*cbi-value-field[\s\S]*modeSelect/.test(views.sites) ||
+	/for': 'new-site-mode'[\s\S]*cbi-value-field[\s\S]*modeSelect/.test(views.sites),
+	'Add Site Type select should use the native cbi-value-field wrapper');
 assert.ok(pEdit.includes('redirect_owner'), 'callSetSite params missing redirect_owner');
 
 console.log('rpc-error behaviour and zh_Hans coverage tests passed');

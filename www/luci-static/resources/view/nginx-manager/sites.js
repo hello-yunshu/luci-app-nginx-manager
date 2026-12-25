@@ -492,8 +492,8 @@ return view.extend({
 						E('div', { 'class': 'cbi-value-field' }, [nameInput, nameDesc])
 					]),
 					E('div', { 'class': 'cbi-value' }, [
-						E('label', { 'class': 'cbi-value-title' }, _('Type')),
-						modeSelect
+						E('label', { 'class': 'cbi-value-title', 'for': 'new-site-mode' }, _('Type')),
+						E('div', { 'class': 'cbi-value-field' }, [modeSelect])
 					]),
 					domainRow,
 					proxyPassRow,
@@ -554,9 +554,18 @@ return view.extend({
 								}
 								ui.hideModal();
 								ui.showModal(_('Creating site...'), [E('p', {}, _('Please wait...'))]);
-								callSetSite(siteId, name, mode, domain, '', '', proxyPass, root, '', '',
-									(mode === 'reverse_proxy' ? 'http' : ''), '', '', '', '1', '', '0', '', '', '', '',
-									'', '', '', '', '', '', '', customBlock, redirectTarget, '1', '', '', '', '1').then(function(result) {
+								callSetSite(
+									siteId, name, mode, domain,
+									'', '80',
+									proxyPass, root, '',
+									'',
+									(mode === 'reverse_proxy' ? 'http' : ''), '', '', '',
+									'0', '', '0', '1', '1', '1', '1',
+									'', '', '', '',
+									'0', '1', customBlock, redirectTarget, '1',
+									'', '', '',
+									'1'
+								).then(function(result) {
 									ui.hideModal();
 									if (result && result.error) {
 										ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');

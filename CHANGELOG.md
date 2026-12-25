@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.15-r15
+
+- Add Site: fix callSetSite argument drift that shifted the `create` flag and
+  caused "invalid create flag"; align new-site defaults with the edit form.
+- Add Site: wrap the Type select in the native `.cbi-value-field` container so
+  it aligns in the field column instead of dropping below the label.
+
 ## 1.8.15-r14
 
 - Site edit modal: restore clear title separation between sections inside the
