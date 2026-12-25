@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.15-r24
+
+- Overview Environment Detection: keep the healthy state collapsed, but surface
+  missing checks and check failures with a native warning badge in the summary,
+  automatically expand the disclosure to show the affected rows, and show an
+  inline error instead of leaving rows stuck on "Loading..." when the check
+  request fails.
+
 ## 1.8.15-r23
 
 - Overview: move Environment Detection into a native `<details>/<summary>`

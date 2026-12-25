@@ -215,8 +215,13 @@ assert.ok(views.certificates.includes("E('div', { 'class': 'nm-dns-credentials' 
 	views.nginxManagerCss.includes('.cbi-value-field > .nm-dns-credentials'),
 	'certificate DNS credential containers should stay full-width vertical stacks across themes');
 assert.ok(views.overview.includes("E('details', { 'class': 'cbi-section nm-disclosure' }, [") &&
-	views.overview.includes("E('summary', {}, _('Environment Detection'))") &&
+	views.overview.includes("E('summary', {}, _('Environment Detection'))") === false &&
+	views.overview.includes("_('Environment Detection'),") &&
+	views.overview.includes('data-nm-env-status') &&
+	views.overview.includes("envSummaryStatus.textContent = _('Missing') + ' (' + missing.length + ')'") &&
+	views.overview.includes('envSection.open = true') &&
+	views.overview.includes('callCheckEnv().then(renderEnvTable).catch(renderEnvError)') &&
 	views.nginxManagerCss.includes('.cbi-section.nm-disclosure > summary'),
-	'overview environment detection should use a native collapsed disclosure');
+	'overview environment detection should use a native collapsed disclosure with failure surfacing');
 
 console.log('rpc-error behaviour and zh_Hans coverage tests passed');

@@ -173,6 +173,13 @@
 .cbi-section.nm-disclosure[open] > summary {
 	margin-bottom: calc(var(--spacing, .25rem) * 3);
 }
+.cbi-section.nm-disclosure > summary > .label {
+	margin-left: 0.5em;
+	vertical-align: middle;
+}
+.cbi-section.nm-disclosure > summary > .label[hidden] {
+	display: none;
+}
 
 /* === File Manager === */
 .nm-file-toolbar { display: flex; flex-direction: column; gap: 0.75em; }

@@ -567,6 +567,16 @@ return view.extend({
 		infoSection.appendChild(infoTable);
 		container.appendChild(infoSection);
 
+		var envDeps = [
+			{ key: 'nginx_ssl', label: _('HTTPS') },
+			{ key: 'openssl_util', label: _('OpenSSL') },
+			{ key: 'acme', label: _('ACME service') },
+			{ key: 'acme_dnsapi', label: _('DNS plugins') },
+			{ key: 'initd_nginx', label: _('Nginx service') },
+			{ key: 'uci_template', label: _('Config template') },
+			{ key: 'nginx_quic', label: _('HTTP/3') }
+		];
+
 		function renderEnvTable(envData) {
 			envData = envData || {};
 			while (envTable.firstChild)
@@ -587,17 +597,7 @@ return view.extend({
 				E('td', { 'class': 'td' }, envData.version || status.version || '-')
 			]));
 
-			var depChecks = [
-				{ key: 'nginx_ssl', label: _('HTTPS') },
-				{ key: 'openssl_util', label: _('OpenSSL') },
-				{ key: 'acme', label: _('ACME service') },
-				{ key: 'acme_dnsapi', label: _('DNS plugins') },
-				{ key: 'initd_nginx', label: _('Nginx service') },
-				{ key: 'uci_template', label: _('Config template') },
-				{ key: 'nginx_quic', label: _('HTTP/3') }
-			];
-
-			depChecks.forEach(function(dep) {
+			envDeps.forEach(function(dep) {
 				var hasValue = envData[dep.key] !== undefined;
 				var passed = envData[dep.key] === 1 || envData[dep.key] === '1';
 				var badge = E('span', {
@@ -608,6 +608,41 @@ return view.extend({
 					E('td', { 'class': 'td' }, badge)
 				]));
 			});
+
+			if (!Object.keys(envData).length)
+				return;
+
+			var missing = envDeps.filter(function(dep) {
+				return !(envData[dep.key] === 1 || envData[dep.key] === '1');
+			});
+			if (missing.length) {
+				envSummaryStatus.className = 'label important';
+				envSummaryStatus.textContent = _('Missing') + ' (' + missing.length + ')';
+				envSummaryStatus.title = missing.map(function(dep) { return dep.label; }).join(', ');
+				envSummaryStatus.removeAttribute('hidden');
+				/* Surface failed checks immediately; the badge remains visible if
+				 * the user collapses the disclosure again. */
+				envSection.open = true;
+			} else {
+				envSummaryStatus.className = 'label important';
+				envSummaryStatus.textContent = '';
+				envSummaryStatus.removeAttribute('title');
+				envSummaryStatus.hidden = true;
+			}
+		}
+
+		function renderEnvError(error) {
+			envTable.style.display = 'none';
+			while (envErrorHost.firstChild)
+				envErrorHost.removeChild(envErrorHost.firstChild);
+			envErrorHost.appendChild(E('div', { 'class': 'alert-message warning' }, [
+				E('p', {}, _('Error:') + ' ' + ((error && error.message) || String(error)))
+			]));
+			envSummaryStatus.className = 'label important';
+			envSummaryStatus.textContent = _('Failed');
+			envSummaryStatus.title = (error && error.message) || String(error);
+			envSummaryStatus.removeAttribute('hidden');
+			envSection.open = true;
 		}
 
 		function renderCertExpiry(certExpiry) {
@@ -663,20 +698,29 @@ return view.extend({
 
 		/* Environment Detection */
 		var envTable = E('table', { 'class': 'table nm-overview-detail-table' });
-		renderEnvTable({});
+		var envErrorHost = E('div', {});
+		var envSummaryStatus = E('span', {
+			'class': 'label important',
+			'data-nm-env-status': '1',
+			'hidden': true
+		});
 		var envSection = E('details', { 'class': 'cbi-section nm-disclosure' }, [
-			E('summary', {}, _('Environment Detection')),
-			envTable
+			E('summary', {}, [
+				_('Environment Detection'),
+				' ',
+				envSummaryStatus
+			]),
+			envTable,
+			envErrorHost
 		]);
+		renderEnvTable({});
 		container.appendChild(envSection);
 
 		/* Certificate Expiry Warning */
 		var certHost = E('div', {});
 		container.appendChild(certHost);
 		window.setTimeout(function() {
-			callCheckEnv().then(renderEnvTable).catch(function() {
-				renderEnvTable({});
-			});
+			callCheckEnv().then(renderEnvTable).catch(renderEnvError);
 			callCheckCertExpiry().then(renderCertExpiry).catch(function() {
 				renderCertExpiry(null);
 			});
