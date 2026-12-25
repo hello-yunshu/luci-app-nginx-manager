@@ -2135,7 +2135,7 @@ msgid "HTTP Redirect Owner"
 msgstr "Этот сайт предоставляет HTTP-перенаправление"
 
 msgid "Use this site as the HTTP→HTTPS entry for the domain when several enabled sites share it and the same redirect port. Only one site can own the redirect."
-msgstr "Используйте этот сайт как точку входа HTTP→HTTPS для домена, если несколько включённых сайтов используют его с тем же портом перенаправления. Владельцем перенаправления может быть только один сайт."
+msgstr "Используйте этот сайт как точку входа HTTP→HTTPS для домена, если несколько включённых сайтов используют его с тем же портом перенаправления. Владельцем перенаправления для этого домена и порта может быть только один сайт."
 
 msgid "Another enabled site owns the HTTP→HTTPS redirect for this domain and port"
 msgstr "Другой включённый сайт владеет перенаправлением HTTP→HTTPS для этого домена и порта"

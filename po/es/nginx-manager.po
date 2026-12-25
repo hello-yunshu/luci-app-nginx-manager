@@ -2135,7 +2135,7 @@ msgid "HTTP Redirect Owner"
 msgstr "Este sitio proporciona la redirección HTTP"
 
 msgid "Use this site as the HTTP→HTTPS entry for the domain when several enabled sites share it and the same redirect port. Only one site can own the redirect."
-msgstr "Use este sitio como entrada HTTP→HTTPS del dominio cuando varios sitios habilitados lo comparten y usan el mismo puerto de redirección. Solo un sitio puede ser propietario de la redirección."
+msgstr "Use este sitio como entrada HTTP→HTTPS del dominio cuando varios sitios habilitados lo comparten y usan el mismo puerto de redirección. Solo un sitio puede ser propietario de la redirección para ese dominio y puerto."
 
 msgid "Another enabled site owns the HTTP→HTTPS redirect for this domain and port"
 msgstr "Otro sitio habilitado es propietario de la redirección HTTP→HTTPS para este dominio y puerto"

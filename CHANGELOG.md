@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.15-r10
+
+- Clarify the HTTP Redirect Owner description in zh_Hans, es and ru: the
+  single-owner restriction applies per domain and redirect port, not globally
+  per port. Multiple domains can each select their own redirect owner.
+
 ## 1.8.15-r9
 
 - Same-port HTTP→HTTPS redirect: the `error_page 497` handler is now emitted

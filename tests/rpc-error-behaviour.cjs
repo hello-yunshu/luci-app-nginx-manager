@@ -102,7 +102,9 @@ for (const key of [
 const zhOwners = [
 	[pos.zh_Hans.get('HTTP Redirect Owner'), '由此站点提供 HTTP 跳转'],
 	[pos.zh_Hans.get('Skipped'), '已跳过'],
-	[pos.zh_Hans.get('HTTP redirect is handled by another enabled site: %s'), 'HTTP 跳转由其他已启用站点提供：%s']
+	[pos.zh_Hans.get('HTTP redirect is handled by another enabled site: %s'), 'HTTP 跳转由其他已启用站点提供：%s'],
+	[pos.zh_Hans.get('Use this site as the HTTP→HTTPS entry for the domain when several enabled sites share it and the same redirect port. Only one site can own the redirect.'),
+		'多个已启用站点共用同一域名和跳转端口时，勾选后由本站点负责 HTTP→HTTPS 跳转入口；同一域名和跳转端口只能有一个站点拥有该跳转。']
 ];
 for (const [actual, expected] of zhOwners)
 	assert.equal(actual, expected, 'unexpected zh_Hans translation: ' + expected);

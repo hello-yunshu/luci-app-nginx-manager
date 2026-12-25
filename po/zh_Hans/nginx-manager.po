@@ -2134,7 +2134,7 @@ msgid "HTTP Redirect Owner"
 msgstr "由此站点提供 HTTP 跳转"
 
 msgid "Use this site as the HTTP→HTTPS entry for the domain when several enabled sites share it and the same redirect port. Only one site can own the redirect."
-msgstr "多个已启用站点共用同一域名和跳转端口时，勾选后由本站点负责 HTTP→HTTPS 跳转入口；同一端口只能有一个站点拥有该跳转。"
+msgstr "多个已启用站点共用同一域名和跳转端口时，勾选后由本站点负责 HTTP→HTTPS 跳转入口；同一域名和跳转端口只能有一个站点拥有该跳转。"
 
 msgid "Another enabled site owns the HTTP→HTTPS redirect for this domain and port"
 msgstr "另一个已启用站点已占用该域名和端口的 HTTP→HTTPS 跳转"
