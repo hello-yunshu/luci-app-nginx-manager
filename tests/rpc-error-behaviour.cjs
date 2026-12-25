@@ -112,7 +112,8 @@ for (const [actual, expected] of zhOwners)
 const views = {
 	sites: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/sites.js'), 'utf8'),
 	edit: fs.readFileSync(path.join(root, 'www/luci-static/resources/nginx-manager/site-form.js'), 'utf8'),
-	editPage: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/site-edit.js'), 'utf8')
+	editPage: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/site-edit.js'), 'utf8'),
+	utils: fs.readFileSync(path.join(root, 'www/luci-static/resources/nginx-manager/utils.js'), 'utf8')
 };
 function paramsOf(source) {
 	const m = source.match(/var callSetSite = rpc\.declare\(\{[\s\S]*?params:\s*\[([\s\S]*?)\],\s*expect/);
@@ -171,5 +172,19 @@ assert.ok(/new-site-mode[\s\S]*cbi-value-field[\s\S]*modeSelect/.test(views.site
 	/for': 'new-site-mode'[\s\S]*cbi-value-field[\s\S]*modeSelect/.test(views.sites),
 	'Add Site Type select should use the native cbi-value-field wrapper');
 assert.ok(pEdit.includes('redirect_owner'), 'callSetSite params missing redirect_owner');
+assert.ok(views.utils.includes('function installModalNotifications()') &&
+	views.utils.includes("document.querySelector('#modal_overlay > .modal')") &&
+	views.utils.includes("'alert-message nm-modal-notification '") &&
+	views.utils.includes("role': 'alert'"),
+	'error notifications should render inside the active modal');
+assert.ok(views.sites.includes('function showSiteLoadFailureModal(') &&
+	views.sites.includes("utils.errorPanel(_('Unable to load site')"),
+	'site load failures should stay inside the edit modal');
+assert.ok(!views.sites.includes("ui.showModal(_('Creating site...')") &&
+	views.sites.includes("createBtn.textContent = _('Creating site...')"),
+	'Add Site should keep the add dialog open while creating and show errors inline');
+assert.ok(views.sites.includes('utils.clearModalNotification()') &&
+	views.edit.includes('utils.clearModalNotification()'),
+	'retried modal actions should clear stale inline notifications');
 
 console.log('rpc-error behaviour and zh_Hans coverage tests passed');

@@ -113,16 +113,29 @@ function renderBackendLink(site) {
 	return backend;
 }
 
+function showSiteLoadFailureModal(reloadOnClose, error) {
+	ui.showModal(_('Edit Site'), [
+		utils.errorPanel(_('Unable to load site'), _('Retry the page; if it keeps failing, check the service log.'), error),
+		E('div', { 'class': 'right' }, [
+			E('button', {
+				'class': 'btn',
+				'click': function() {
+					ui.hideModal();
+					if (reloadOnClose)
+						setTimeout(function() { location.reload(); }, 200);
+				}
+			}, _('Close'))
+		])
+	], 'cbi-modal');
+}
+
 function openSiteEditModal(siteId, options) {
 	options = options || {};
 	var reloadOnClose = !!options.reloadOnClose;
 	ui.showModal(_('Edit Site'), [E('p', {}, _('Loading...'))], 'cbi-modal');
 	siteForm.load(siteId).then(function(data) {
 		if (data.certError || (data.site && data.site._loadError)) {
-			ui.hideModal();
-			ui.addNotification(null, E('p', {}, _('Unable to load site')), 'error');
-			if (reloadOnClose)
-				setTimeout(function() { location.reload(); }, 1200);
+			showSiteLoadFailureModal(reloadOnClose, data.site && data.site._loadError);
 			return;
 		}
 		var form = siteForm.render(siteId, data.site, data.certs, {
@@ -142,10 +155,7 @@ function openSiteEditModal(siteId, options) {
 			form.removeChild(footer);
 		ui.showModal(_('Edit Site'), footer ? [ form, footer ] : [ form ], 'cbi-modal');
 	}).catch(function(err) {
-		ui.hideModal();
-		ui.addNotification(null, E('p', {}, _('Unable to load site') + ': ' + ((err && err.message) || err)), 'error');
-		if (reloadOnClose)
-			setTimeout(function() { location.reload(); }, 1200);
+		showSiteLoadFailureModal(reloadOnClose, err);
 	});
 }
 
@@ -218,25 +228,38 @@ function buildSiteTable(sites) {
 		actions.appendChild(E('button', {
 			'class': 'cbi-button',
 			'click': function() {
+				var cloning = false;
+				var cloneBtn = E('button', {
+					'class': 'cbi-button cbi-button-apply',
+					'click': function() {
+						if (cloning)
+							return;
+						cloning = true;
+						cloneBtn.disabled = true;
+						utils.clearModalNotification();
+						callDuplicateSite(site.id).then(function(result) {
+							if (result && result.error) {
+								cloning = false;
+								cloneBtn.disabled = false;
+								ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
+								return;
+							}
+							cloning = false;
+							cloneBtn.disabled = false;
+							ui.hideModal();
+							openSiteEditModal(result.new_id, { reloadOnClose: true });
+						}).catch(function(err) {
+							cloning = false;
+							cloneBtn.disabled = false;
+							ui.addNotification(null, E('p', {}, rpcError.formatRpcError(null, (err && err.message) || String(err))), 'error');
+						});
+					}
+				}, _('Clone'));
 				ui.showModal(_('Clone Site'), [
 					E('p', {}, _('Clone this site with a new name? The clone will be disabled by default.')),
 					E('div', { 'class': 'right' }, [
 						E('button', { 'class': 'btn', 'click': function() { ui.hideModal(); } }, _('Cancel')),
-						E('button', {
-							'class': 'cbi-button cbi-button-apply',
-							'click': function() {
-								ui.hideModal();
-								ui.showModal(_('Cloning...'), [E('p', {}, _('Please wait...'))]);
-								callDuplicateSite(site.id).then(function(result) {
-									ui.hideModal();
-									if (result && result.error) {
-										ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
-									} else {
-										openSiteEditModal(result.new_id, { reloadOnClose: true });
-									}
-								});
-							}
-						}, _('Clone'))
+						cloneBtn
 					])
 				]);
 			}
@@ -275,15 +298,16 @@ function buildSiteTable(sites) {
 									E('button', {
 										'class': 'cbi-button cbi-button-apply',
 										'click': function() {
-											ui.hideModal();
+											utils.clearModalNotification();
 											callSaveFile(configFilePath, editor.textarea.value).then(function(r) {
 												if (r && r.error) {
 													ui.addNotification(null, E('p', {}, _('Save failed') + ': ' + r.error), 'error');
 												} else {
+													ui.hideModal();
 													ui.addNotification(null, E('p', {}, _('Config file saved successfully')), 'info');
 												}
 											}).catch(function(err) {
-												ui.addNotification(null, E('p', {}, _('Save failed') + ': ' + (err.message || err)), 'error');
+												ui.addNotification(null, E('p', {}, _('Save failed') + ': ' + ((err && err.message) || err)), 'error');
 											});
 										}
 									}, _('Save'))
@@ -332,24 +356,37 @@ function buildSiteTable(sites) {
 		actions.appendChild(E('button', {
 			'class': 'cbi-button cbi-button-reset',
 			'click': function() {
+				var deleting = false;
+				var deleteBtn = E('button', {
+					'class': 'cbi-button cbi-button-reset',
+					'click': function() {
+						if (deleting)
+							return;
+						deleting = true;
+						deleteBtn.disabled = true;
+						utils.clearModalNotification();
+						callDeleteSite(site.id).then(function(result) {
+							if (result && result.error) {
+								deleting = false;
+								deleteBtn.disabled = false;
+								ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
+								return;
+							}
+							ui.hideModal();
+							ui.addNotification(null, E('p', {}, _('Site deleted successfully')), 'info');
+							setTimeout(function() { location.reload(); }, 500);
+						}).catch(function(err) {
+							deleting = false;
+							deleteBtn.disabled = false;
+							ui.addNotification(null, E('p', {}, rpcError.formatRpcError(null, (err && err.message) || String(err))), 'error');
+						});
+					}
+				}, _('Delete'));
 				ui.showModal(_('Confirm Delete'), [
 					E('p', {}, _('Are you sure you want to delete this site?')),
 					E('div', { 'class': 'right' }, [
 						E('button', { 'class': 'btn', 'click': function() { ui.hideModal(); } }, _('Cancel')),
-						E('button', {
-							'class': 'cbi-button cbi-button-reset',
-							'click': function() {
-								ui.hideModal();
-								callDeleteSite(site.id).then(function(result) {
-									if (result && result.error) {
-										ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
-									} else {
-										ui.addNotification(null, E('p', {}, _('Site deleted successfully')), 'info');
-										setTimeout(function() { location.reload(); }, 500);
-									}
-								});
-							}
-						}, _('Delete'))
+						deleteBtn
 					])
 				]);
 			}
@@ -492,6 +529,15 @@ return view.extend({
 				modeSelect.addEventListener('change', updateModeFields);
 				updateModeFields();
 
+				var creating = false;
+				var createBtn;
+				function resetCreateBtn() {
+					creating = false;
+					if (createBtn) {
+						createBtn.disabled = false;
+						createBtn.textContent = _('Create');
+					}
+				}
 				ui.showModal(_('Add Site'), [
 					E('div', { 'class': 'cbi-value' }, [
 						E('label', { 'class': 'cbi-value-title' }, _('Site Name')),
@@ -508,9 +554,12 @@ return view.extend({
 					customBlockRow,
 					E('div', { 'class': 'right' }, [
 						E('button', { 'class': 'btn', 'click': function() { ui.hideModal(); } }, _('Cancel')),
-						E('button', {
+						createBtn = E('button', {
 							'class': 'cbi-button cbi-button-apply',
 							'click': function() {
+								if (creating)
+									return;
+								utils.clearModalNotification();
 								var name = nameInput.value.trim();
 								var mode = modeSelect.value;
 								var domain = domainInput.value.trim();
@@ -558,8 +607,9 @@ return view.extend({
 									ui.addNotification(null, E('p', {}, _('A site with the same normalized ID already exists.')), 'error');
 									return;
 								}
-								ui.hideModal();
-								ui.showModal(_('Creating site...'), [E('p', {}, _('Please wait...'))]);
+								creating = true;
+								createBtn.disabled = true;
+								createBtn.textContent = _('Creating site...');
 								callSetSite(
 									siteId, name, mode, domain,
 									'', '80',
@@ -572,12 +622,17 @@ return view.extend({
 									'', '', '',
 									'1'
 								).then(function(result) {
-									ui.hideModal();
 									if (result && result.error) {
+										resetCreateBtn();
 										ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
-									} else {
-										openSiteEditModal(siteId, { reloadOnClose: true });
+										return;
 									}
+									resetCreateBtn();
+									ui.hideModal();
+									openSiteEditModal(siteId, { reloadOnClose: true });
+								}).catch(function(err) {
+									resetCreateBtn();
+									ui.addNotification(null, E('p', {}, rpcError.formatRpcError(null, (err && err.message) || String(err))), 'error');
 								});
 							}
 						}, _('Create'))

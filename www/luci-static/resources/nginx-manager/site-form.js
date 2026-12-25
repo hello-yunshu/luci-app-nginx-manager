@@ -606,6 +606,7 @@ if (!inModal)
 		var configSaveBtn = E('button', {
 			'class': 'cbi-button cbi-button-apply nm-config-save-btn',
 			'click': function() {
+				utils.clearModalNotification();
 				if (!configPath) {
 					ui.addNotification(null, E('p', {}, _('Config file path not available')), 'error');
 					return;
@@ -696,15 +697,16 @@ if (!inModal)
 									E('button', {
 										'class': 'cbi-button cbi-button-apply',
 										'click': function() {
-											ui.hideModal();
+											utils.clearModalNotification();
 											callSaveFile(configFilePath, editor.textarea.value).then(function(r) {
 												if (r && r.error) {
 													ui.addNotification(null, E('p', {}, _('Save failed') + ': ' + r.error), 'error');
 												} else {
+													ui.hideModal();
 													ui.addNotification(null, E('p', {}, _('Config file saved successfully')), 'info');
 												}
 											}).catch(function(err) {
-												ui.addNotification(null, E('p', {}, _('Save failed') + ': ' + (err.message || err)), 'error');
+												ui.addNotification(null, E('p', {}, _('Save failed') + ': ' + ((err && err.message) || err)), 'error');
 											});
 										}
 									}, _('Save'))
@@ -769,6 +771,7 @@ if (!inModal)
 
 	/* ---- save logic ---- */
 	function saveSite() {
+		utils.clearModalNotification();
 		var data = { id: siteId || document.getElementById('opt-name').value.trim() };
 
 		data.enabled             = document.getElementById('opt-enabled').checked ? '1' : '0';

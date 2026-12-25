@@ -3,6 +3,7 @@
 
 'require baseclass';
 'require uci';
+'require ui';
 
 var FOOTER_VERSION = '@PKG_FULL_VERSION@';
 
@@ -13,6 +14,56 @@ var FOOTER_OPTIONS = {
 
 var responsiveTableSizingInstalled = false;
 var responsiveTableSizingFrame = null;
+var modalNotificationInstalled = false;
+
+function activeModal() {
+	if (!document.body || !document.body.classList.contains('modal-overlay-active'))
+		return null;
+	return document.querySelector('#modal_overlay > .modal');
+}
+
+function clearModalNotification() {
+	var modal = activeModal();
+	var existing = modal ? modal.querySelector('.nm-modal-notification') : null;
+	if (existing && existing.parentNode)
+		existing.parentNode.removeChild(existing);
+}
+
+function installModalNotifications() {
+	if (modalNotificationInstalled || !ui || typeof ui.addNotification !== 'function')
+		return;
+
+	modalNotificationInstalled = true;
+	var originalAddNotification = ui.addNotification;
+
+	ui.addNotification = function(title, message, type) {
+		var modal = activeModal();
+		if (modal && (type === 'error' || type === 'warning' || type === 'danger')) {
+			var existing = modal.querySelector('.nm-modal-notification');
+			if (existing && existing.parentNode)
+				existing.parentNode.removeChild(existing);
+
+			var box = E('div', {
+				'class': 'alert-message nm-modal-notification ' + (type === 'danger' ? 'danger' : type),
+				'role': 'alert',
+				'tabindex': '-1'
+			});
+			if (title)
+				box.appendChild(E('strong', {}, title));
+			if (message)
+				box.appendChild(message);
+			var heading = modal.querySelector('h4');
+			if (heading && heading.parentNode === modal)
+				modal.insertBefore(box, heading.nextSibling);
+			else
+				modal.insertBefore(box, modal.firstChild);
+			if (typeof box.scrollIntoView === 'function')
+				box.scrollIntoView({ block: 'nearest' });
+			return box;
+		}
+		return originalAddNotification.apply(this, arguments);
+	};
+}
 
 function makeScrollableTable(table) {
 	var wrapper = E('div', {
@@ -84,11 +135,12 @@ function updateResponsiveTableSizing() {
 }
 
 function loadSharedCSS() {
+	installModalNotifications();
 	if (!document.getElementById('nm-shared-css')) {
 		var link = E('link', {
 			'id': 'nm-shared-css',
 			'rel': 'stylesheet',
-			'href': L.resource('nginx-manager/nginx-manager.css') + '?v=@PKG_FULL_VERSION@&ui=footer-pm-match-8&credentials=1&files-mobile-cards=6&toolbar-clearance=2&test-panel=4&table-scroll=1&stat-plain=1'
+			'href': L.resource('nginx-manager/nginx-manager.css') + '?v=@PKG_FULL_VERSION@&ui=footer-pm-match-9&credentials=1&files-mobile-cards=6&toolbar-clearance=2&test-panel=4&table-scroll=1&stat-plain=1'
 		});
 		document.head.appendChild(link);
 	}
@@ -1024,6 +1076,7 @@ return baseclass.extend({
 	updateResponsiveTableSizing: updateResponsiveTableSizing,
 	loadSharedCSS: loadSharedCSS,
 	errorPanel: errorPanel,
+	clearModalNotification: clearModalNotification,
 	classifyTestOutput: classifyTestOutput,
 	testOutputPanel: testOutputPanel,
 	testOutputModalBody: testOutputModalBody,

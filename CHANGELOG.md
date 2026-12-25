@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.15-r20
+
+- Show validation and operation errors inside the active modal instead of a
+  page banner hidden behind the modal overlay. Add Site, Clone, Delete and
+  site load failures now stay in their dialogs with inline error messages;
+  config save confirmations keep the dialog open on failure so the error is
+  visible immediately.
+
 ## 1.8.15-r19
 
 - Site edit modal: keep the native section card layout across Bootstrap,
