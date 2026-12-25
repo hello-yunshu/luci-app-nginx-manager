@@ -352,14 +352,14 @@ function requestAcmeRenew(cert) {
 		callAcmeRenew(cert.id, disableAutoRenew ? '1' : '0').then(function(result) {
 			ui.hideModal();
 			if (result && result.error) {
-				ui.addNotification(null, E('p', {}, _('Failed to renew ACME certificate') + ': ' + rpcError.formatRpcError(result)), 'error');
+				utils.showErrorModal(_('Failed to renew ACME certificate'), rpcError.formatRpcError(result));
 				return;
 			}
 			ui.addNotification(null, E('p', {}, _('ACME certificate requested')), 'info');
 			setTimeout(function() { location.reload(); }, 500);
 		}).catch(function(err) {
 			ui.hideModal();
-			ui.addNotification(null, E('p', {}, _('Failed to renew ACME certificate') + ': ' + err), 'error');
+			utils.showErrorModal(_('Failed to renew ACME certificate'), (err && err.message) || String(err));
 		});
 	}
 
@@ -553,6 +553,16 @@ function showEditCertModal(cert) {
 	dnsApiSelect.addEventListener('change', checkReissueNeeded);
 	dnsApiCustomInput.addEventListener('input', checkReissueNeeded);
 
+	var editSaving = false;
+	var editSaveBtn;
+	function resetEditSaveBtn() {
+		editSaving = false;
+		if (editSaveBtn) {
+			editSaveBtn.disabled = false;
+			editSaveBtn.textContent = _('Save');
+		}
+	}
+
 	ui.showModal(_('Edit Certificate'), [
 		E('div', { 'class': 'cbi-value' }, [
 			E('label', { 'class': 'cbi-value-title' }, _('Certificate Name')),
@@ -599,9 +609,12 @@ function showEditCertModal(cert) {
 		reissueNote,
 		E('div', { 'class': 'right' }, [
 			E('button', { 'class': 'btn', 'click': function() { ui.hideModal(); } }, _('Cancel')),
-			E('button', {
+			editSaveBtn = E('button', {
 				'class': 'cbi-button cbi-button-apply',
 				'click': function() {
+					if (editSaving)
+						return;
+					utils.clearModalNotification();
 					var newDomain = domainInput.value.trim();
 					var newEmail = accountEmailInput.value.trim();
 					var newMethod = methodSelect.value;
@@ -642,17 +655,20 @@ function showEditCertModal(cert) {
 						}
 					}
 
-					ui.hideModal();
-					ui.showModal(_('Saving...'), [E('p', {}, _('Please wait...'))]);
+					editSaving = true;
+					editSaveBtn.disabled = true;
+					editSaveBtn.textContent = _('Saving...');
 
 					callAcmeUpdate(cert.id, newDomain, newEmail, newMethod, newDnsApi, newCredentials, newDnsWait, autoRenewInput.checked ? '1' : '0').then(function(result) {
-						ui.hideModal();
 						if (result && result.error) {
-							ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
+							resetEditSaveBtn();
+							ui.addNotification(null, E('p', {}, _('Failed to update certificate') + ': ' + rpcError.formatRpcError(result)), 'error');
 							return;
 						}
+						resetEditSaveBtn();
 
 						if (result && result.needs_reissue === '1') {
+							ui.hideModal();
 							ui.showModal(_('Re-issue Required'), [
 								E('p', {}, _('The changes you made require re-issuing the certificate. Would you like to re-issue now?')),
 								E('div', { 'class': 'right' }, [
@@ -671,12 +687,13 @@ function showEditCertModal(cert) {
 								])
 							]);
 						} else {
+							ui.hideModal();
 							ui.addNotification(null, E('p', {}, _('Certificate settings updated')), 'info');
 							setTimeout(function() { location.reload(); }, 500);
 						}
 					}).catch(function(err) {
-						ui.hideModal();
-						ui.addNotification(null, E('p', {}, _('Failed to update certificate') + ': ' + err), 'error');
+						resetEditSaveBtn();
+						ui.addNotification(null, E('p', {}, _('Failed to update certificate') + ': ' + ((err && err.message) || err)), 'error');
 					});
 				}
 			}, _('Save'))
@@ -942,6 +959,7 @@ return view.extend({
 						E('button', {
 							'class': 'cbi-button cbi-button-apply',
 							'click': function() {
+								utils.clearModalNotification();
 								var certName = certNameInput.value.trim();
 								var certType = certTypeSelect.value;
 								var certDomain = certDomainInput.value.trim();
@@ -980,28 +998,11 @@ return view.extend({
 									ui.addNotification(null, E('p', {}, _('Invalid certificate name')), 'error');
 									return;
 								}
-
-								ui.hideModal();
-
-								if (certType === 'self_signed') {
-									if (!certDomain) {
-										ui.addNotification(null, E('p', {}, _('Domain is required for self-signed certificates')), 'error');
-										return;
-									}
-									ui.showModal(_('Generating...'), [E('p', {}, _('Please wait...'))]);
-									callIssueSelfSigned(certName, certName, certDomain).then(function(result) {
-										ui.hideModal();
-										if (result && result.error) {
-											ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
-										} else {
-											ui.addNotification(null, E('p', {}, _('Self-signed certificate generated')), 'info');
-											setTimeout(function() { location.reload(); }, 500);
-										}
-									}).catch(function(err) {
-										ui.hideModal();
-										ui.addNotification(null, E('p', {}, _('Failed to generate self-signed certificate') + ': ' + err), 'error');
-									});
-								} else if (certType === 'acme') {
+								if (certType === 'self_signed' && !certDomain) {
+									ui.addNotification(null, E('p', {}, _('Domain is required for self-signed certificates')), 'error');
+									return;
+								}
+								if (certType === 'acme') {
 									if (!certDomain) {
 										ui.addNotification(null, E('p', {}, _('Domain is required for ACME certificates')), 'error');
 										return;
@@ -1028,55 +1029,88 @@ return view.extend({
 											return;
 										}
 									}
+								}
+
+								if (certType === 'self_signed') {
+									ui.hideModal();
+									ui.showModal(_('Generating...'), [E('p', {}, _('Please wait...'))]);
+									callIssueSelfSigned(certName, certName, certDomain).then(function(result) {
+										ui.hideModal();
+										if (result && result.error) {
+											utils.showErrorModal(_('Failed to generate self-signed certificate'), rpcError.formatRpcError(result));
+										} else {
+											ui.addNotification(null, E('p', {}, _('Self-signed certificate generated')), 'info');
+											setTimeout(function() { location.reload(); }, 500);
+										}
+									}).catch(function(err) {
+										ui.hideModal();
+										utils.showErrorModal(_('Failed to generate self-signed certificate'), (err && err.message) || String(err));
+									});
+								} else if (certType === 'acme') {
+									ui.hideModal();
 									ui.showModal(_('Requesting...'), [E('p', {}, _('Please wait, ACME certificate issuance may take a while...'))]);
 									callAcmeIssue(certName, certDomain, acmeAccountEmail, acmeMethod, dnsApi, dnsCredentials, dnsWait, acmeAutoRenew).then(function(result) {
 										ui.hideModal();
 										if (result && result.error) {
-											ui.addNotification(null, E('p', {}, _('Failed to issue ACME certificate') + ': ' + rpcError.formatRpcError(result)), 'error');
+											utils.showErrorModal(_('Failed to issue ACME certificate'), rpcError.formatRpcError(result));
 											return;
 										}
 										ui.addNotification(null, E('p', {}, _('ACME certificate requested')), 'info');
 										setTimeout(function() { location.reload(); }, 500);
 									}).catch(function(err) {
 										ui.hideModal();
-										ui.addNotification(null, E('p', {}, _('Failed to issue ACME certificate') + ': ' + err), 'error');
+										utils.showErrorModal(_('Failed to issue ACME certificate'), (err && err.message) || String(err));
 									});
 								} else {
+									ui.hideModal();
 									var certPemInput = E('textarea', { 'id': 'cert-pem', 'class': 'cbi-input-textarea nm-modal-textarea', 'rows': 10 });
 									var keyPemInput = E('textarea', { 'id': 'key-pem', 'class': 'cbi-input-textarea nm-modal-textarea', 'rows': 10 });
+									var uploading = false;
+									var uploadBtn = E('button', {
+										'class': 'cbi-button cbi-button-apply',
+										'click': function() {
+											if (uploading)
+												return;
+											utils.clearModalNotification();
+											var certPem = certPemInput.value;
+											var keyPem = keyPemInput.value;
+											if (!certPem || !keyPem) {
+												ui.addNotification(null, E('p', {}, _('Both certificate and key are required')), 'error');
+												return;
+											}
+											uploading = true;
+											uploadBtn.disabled = true;
+											callUploadCert({ id: certName, name: certName, cert_content: certPem, key_content: keyPem, domain: certDomain }).then(function(result) {
+												if (result && result.error) {
+													uploading = false;
+													uploadBtn.disabled = false;
+													ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
+													return;
+												}
+												uploading = false;
+												uploadBtn.disabled = false;
+												ui.hideModal();
+												ui.addNotification(null, E('p', {}, _('Certificate uploaded')), 'info');
+												setTimeout(function() { location.reload(); }, 500);
+											}).catch(function(err) {
+												uploading = false;
+												uploadBtn.disabled = false;
+												ui.addNotification(null, E('p', {}, _('Failed to upload certificate') + ': ' + ((err && err.message) || err)), 'error');
+											});
+										}
+									}, '\u271A ' + _('Upload'));
 									ui.showModal(_('Upload Certificate'), [
-									E('div', { 'class': 'cbi-value' }, [
-										E('label', { 'class': 'cbi-value-title' }, _('Certificate (PEM)')),
-										E('div', { 'class': 'cbi-value-field' }, certPemInput)
-									]),
-									E('div', { 'class': 'cbi-value' }, [
-										E('label', { 'class': 'cbi-value-title' }, _('Private Key (PEM)')),
-										E('div', { 'class': 'cbi-value-field' }, keyPemInput)
-									]),
+										E('div', { 'class': 'cbi-value' }, [
+											E('label', { 'class': 'cbi-value-title' }, _('Certificate (PEM)')),
+											E('div', { 'class': 'cbi-value-field' }, certPemInput)
+										]),
+										E('div', { 'class': 'cbi-value' }, [
+											E('label', { 'class': 'cbi-value-title' }, _('Private Key (PEM)')),
+											E('div', { 'class': 'cbi-value-field' }, keyPemInput)
+										]),
 										E('div', { 'class': 'right' }, [
 											E('button', { 'class': 'btn', 'click': function() { ui.hideModal(); } }, _('Cancel')),
-											E('button', {
-												'class': 'cbi-button cbi-button-apply',
-												'click': function() {
-													var certPem = certPemInput.value;
-													var keyPem = keyPemInput.value;
-													if (!certPem || !keyPem) {
-														ui.addNotification(null, E('p', {}, _('Both certificate and key are required')), 'error');
-														return;
-													}
-													ui.hideModal();
-													callUploadCert({ id: certName, name: certName, cert_content: certPem, key_content: keyPem, domain: certDomain }).then(function(result) {
-														if (result && result.error) {
-															ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
-														} else {
-															ui.addNotification(null, E('p', {}, _('Certificate uploaded')), 'info');
-															setTimeout(function() { location.reload(); }, 500);
-														}
-													}).catch(function(err) {
-														ui.addNotification(null, E('p', {}, _('Failed to upload certificate') + ': ' + err), 'error');
-													});
-												}
-											}, '\u271A ' + _('Upload'))
+											uploadBtn
 										])
 									]);
 								}
@@ -1143,26 +1177,37 @@ return view.extend({
 			actions.appendChild(E('button', {
 				'class': 'cbi-button cbi-button-reset',
 				'click': function() {
+					var deleting = false;
+					var deleteBtn = E('button', {
+						'class': 'cbi-button cbi-button-reset',
+						'click': function() {
+							if (deleting)
+								return;
+							deleting = true;
+							deleteBtn.disabled = true;
+							utils.clearModalNotification();
+							callDeleteCert(cert.id).then(function(result) {
+								if (result && result.error) {
+									deleting = false;
+									deleteBtn.disabled = false;
+									ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
+									return;
+								}
+								ui.hideModal();
+								ui.addNotification(null, E('p', {}, _('Certificate deleted')), 'info');
+								setTimeout(function() { location.reload(); }, 500);
+							}).catch(function(err) {
+								deleting = false;
+								deleteBtn.disabled = false;
+								ui.addNotification(null, E('p', {}, _('Failed to delete certificate') + ': ' + ((err && err.message) || err)), 'error');
+							});
+						}
+					}, '\u2718 ' + _('Delete'));
 					ui.showModal(_('Confirm Delete'), [
 						E('p', {}, _('Are you sure you want to delete this certificate?')),
 						E('div', { 'class': 'right' }, [
 							E('button', { 'class': 'btn', 'click': function() { ui.hideModal(); } }, _('Cancel')),
-							E('button', {
-								'class': 'cbi-button cbi-button-reset',
-								'click': function() {
-									ui.hideModal();
-									callDeleteCert(cert.id).then(function(result) {
-										if (result && result.error) {
-											ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
-										} else {
-											ui.addNotification(null, E('p', {}, _('Certificate deleted')), 'info');
-											setTimeout(function() { location.reload(); }, 500);
-										}
-									}).catch(function(err) {
-										ui.addNotification(null, E('p', {}, _('Failed to delete certificate') + ': ' + err), 'error');
-									});
-								}
-							}, '\u2718 ' + _('Delete'))
+							deleteBtn
 						])
 					]);
 				}

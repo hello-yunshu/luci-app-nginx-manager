@@ -870,6 +870,8 @@ function triggerUpload() {
 			var performUpload = function() {
 				setStatus(_('Uploading...'));
 				uploadFile(target, file).then(function() {
+					if (document.body.classList.contains('modal-overlay-active'))
+						ui.hideModal();
 					setStatus('');
 					ui.addNotification(null, E('p', {}, _('File uploaded successfully')), 'info');
 					loadDirectory(currentPath);

@@ -166,6 +166,8 @@ return view.extend({
 								E('button', { 'class': 'btn', 'click': function() { ui.hideModal(); } }, _('Close'))
 							])
 						]);
+					}).catch(function(err) {
+						utils.showErrorModal(_('Error:'), rpcError.formatRpcError(null, (err && err.message) || String(err)));
 					});
 				}
 			}, _('Compare')));
@@ -173,53 +175,77 @@ return view.extend({
 			actions.appendChild(E('button', {
 				'class': 'cbi-button cbi-button-apply',
 				'click': function() {
+					var restoring = false;
+					var restoreBtn = E('button', {
+						'class': 'cbi-button cbi-button-apply',
+						'click': function() {
+							if (restoring)
+								return;
+							restoring = true;
+							restoreBtn.disabled = true;
+							utils.clearModalNotification();
+							callRestoreBackup(backup.id).then(function(result) {
+								if (result && result.error) {
+									restoring = false;
+									restoreBtn.disabled = false;
+									ui.addNotification(null, E('p', {}, _('Restore failed') + ': ' + rpcError.formatRpcError(result)), 'error');
+									return;
+								}
+								ui.hideModal();
+								ui.addNotification(null, E('p', {}, _('Backup restored')), 'info');
+								setTimeout(function() { location.reload(); }, 500);
+							}).catch(function(err) {
+								restoring = false;
+								restoreBtn.disabled = false;
+								ui.addNotification(null, E('p', {}, _('Restore failed') + ': ' + ((err && err.message) || err)), 'error');
+							});
+						}
+					}, '\u21A9 ' + _('Restore'));
 					ui.showModal(_('Confirm Restore'), [
 						E('div', { 'class': 'alert-message warning' },
 							_('Are you sure you want to restore this backup? A backup of the current configuration will be created first.')),
 						E('div', { 'class': 'right' }, [
 							E('button', { 'class': 'btn', 'click': function() { ui.hideModal(); } }, _('Cancel')),
-							E('button', {
-								'class': 'cbi-button cbi-button-apply',
-								'click': function() {
-									ui.hideModal();
-									ui.showModal(_('Restoring...'), [E('p', {}, _('Please wait...'))]);
-									callRestoreBackup(backup.id).then(function(result) {
-										ui.hideModal();
-										if (result && result.error) {
-											ui.addNotification(null, E('p', {}, _('Restore failed') + ': ' + rpcError.formatRpcError(result)), 'error');
-										} else {
-											ui.addNotification(null, E('p', {}, _('Backup restored')), 'info');
-											setTimeout(function() { location.reload(); }, 500);
-										}
-									});
-								}
-							}, '\u21A9 ' + _('Restore'))
-					])
-				]);
-			}
-		}, '\u21A9 ' + _('Restore')));
+							restoreBtn
+						])
+					]);
+				}
+			}, '\u21A9 ' + _('Restore')));
 
 			actions.appendChild(E('button', {
 				'class': 'cbi-button cbi-button-reset',
 				'click': function() {
+					var deleting = false;
+					var deleteBtn = E('button', {
+						'class': 'cbi-button cbi-button-reset',
+						'click': function() {
+							if (deleting)
+								return;
+							deleting = true;
+							deleteBtn.disabled = true;
+							utils.clearModalNotification();
+							callDeleteBackup(backup.id).then(function(result) {
+								if (result && result.error) {
+									deleting = false;
+									deleteBtn.disabled = false;
+									ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
+									return;
+								}
+								ui.hideModal();
+								ui.addNotification(null, E('p', {}, _('Backup deleted')), 'info');
+								setTimeout(function() { location.reload(); }, 500);
+							}).catch(function(err) {
+								deleting = false;
+								deleteBtn.disabled = false;
+								ui.addNotification(null, E('p', {}, rpcError.formatRpcError(null, (err && err.message) || String(err))), 'error');
+							});
+						}
+					}, _('Delete'));
 					ui.showModal(_('Confirm Delete'), [
 						E('p', {}, _('Are you sure you want to delete this backup?')),
 						E('div', { 'class': 'right' }, [
 							E('button', { 'class': 'btn', 'click': function() { ui.hideModal(); } }, _('Cancel')),
-							E('button', {
-								'class': 'cbi-button cbi-button-reset',
-								'click': function() {
-									ui.hideModal();
-									callDeleteBackup(backup.id).then(function(result) {
-										if (result && result.error) {
-											ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
-										} else {
-											ui.addNotification(null, E('p', {}, _('Backup deleted')), 'info');
-											setTimeout(function() { location.reload(); }, 500);
-										}
-									});
-								}
-							}, _('Delete'))
+							deleteBtn
 						])
 					]);
 				}

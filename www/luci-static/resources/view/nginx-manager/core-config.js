@@ -497,26 +497,39 @@ return view.extend({
 						'type': 'button',
 						'class': 'cbi-button cbi-button-reset',
 						'click': function() {
+							var saving = false;
+							var saveCoreFileBtn = E('button', {
+								'type': 'button',
+								'class': 'cbi-button cbi-button-reset',
+								'click': function() {
+									if (saving)
+										return;
+									saving = true;
+									saveCoreFileBtn.disabled = true;
+									utils.clearModalNotification();
+									callSetFileDangerous(file.path, editorWidget.textarea.value).then(function(result) {
+										if (result && result.error) {
+											saving = false;
+											saveCoreFileBtn.disabled = false;
+											ui.addNotification(null, E('p', {}, _('Save failed') + ': ' + rpcError.formatRpcError(result)), 'error');
+											return;
+										}
+										saving = false;
+										saveCoreFileBtn.disabled = false;
+										ui.hideModal();
+										ui.addNotification(null, E('p', {}, _('File saved successfully')), 'info');
+									}).catch(function(err) {
+										saving = false;
+										saveCoreFileBtn.disabled = false;
+										ui.addNotification(null, E('p', {}, _('Save failed') + ': ' + ((err && err.message) || err)), 'error');
+									});
+								}
+							}, _('Save'));
 							ui.showModal(_('Confirm Save'), [
 								E('p', {}, _('Saving this file may break Nginx configuration. A backup will be created first. Continue?')),
 								E('div', { 'class': 'right' }, [
 									E('button', { 'type': 'button', 'class': 'btn', 'click': function() { ui.hideModal(); } }, _('Cancel')),
-									E('button', {
-										'type': 'button',
-										'class': 'cbi-button cbi-button-reset',
-										'click': function() {
-											ui.hideModal();
-											callSetFileDangerous(file.path, editorWidget.textarea.value).then(function(result) {
-												if (result && result.error) {
-													ui.addNotification(null, E('p', {}, _('Save failed') + ': ' + rpcError.formatRpcError(result)), 'error');
-												} else {
-													ui.addNotification(null, E('p', {}, _('File saved successfully')), 'info');
-												}
-											}).catch(function(err) {
-												ui.addNotification(null, E('p', {}, _('Save failed') + ': ' + (err.message || err)), 'error');
-											});
-										}
-									}, _('Save'))
+									saveCoreFileBtn
 								])
 							]);
 						}

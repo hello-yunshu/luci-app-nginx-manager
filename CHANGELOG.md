@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.8.15-r21
+
+- Audit all modal flows across certificates, backups, files, logs and core
+  configuration. Validation errors stay in the active form dialog; save,
+  delete, restore, upload and clear-log failures keep their confirmation or
+  form dialog open with an inline error; long certificate operations show
+  failures in a dedicated error dialog instead of a page banner.
+- Fix certificate creation closing the form before certificate-specific
+  validation, and close the overwrite-confirmation dialog after a successful
+  file upload.
+
 ## 1.8.15-r20
 
 - Show validation and operation errors inside the active modal instead of a

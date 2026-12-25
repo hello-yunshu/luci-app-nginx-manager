@@ -113,7 +113,12 @@ const views = {
 	sites: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/sites.js'), 'utf8'),
 	edit: fs.readFileSync(path.join(root, 'www/luci-static/resources/nginx-manager/site-form.js'), 'utf8'),
 	editPage: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/site-edit.js'), 'utf8'),
-	utils: fs.readFileSync(path.join(root, 'www/luci-static/resources/nginx-manager/utils.js'), 'utf8')
+	utils: fs.readFileSync(path.join(root, 'www/luci-static/resources/nginx-manager/utils.js'), 'utf8'),
+	certificates: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/certificates.js'), 'utf8'),
+	backups: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/backups.js'), 'utf8'),
+	coreConfig: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/core-config.js'), 'utf8'),
+	logs: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/logs.js'), 'utf8'),
+	files: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/files.js'), 'utf8')
 };
 function paramsOf(source) {
 	const m = source.match(/var callSetSite = rpc\.declare\(\{[\s\S]*?params:\s*\[([\s\S]*?)\],\s*expect/);
@@ -186,5 +191,22 @@ assert.ok(!views.sites.includes("ui.showModal(_('Creating site...')") &&
 assert.ok(views.sites.includes('utils.clearModalNotification()') &&
 	views.edit.includes('utils.clearModalNotification()'),
 	'retried modal actions should clear stale inline notifications');
+assert.ok(views.utils.includes('function showErrorModal(') &&
+	views.certificates.includes('utils.showErrorModal('),
+	'long certificate actions should show failures in an error dialog');
+assert.ok(views.certificates.indexOf("_('Domain is required for self-signed certificates')") <
+	views.certificates.indexOf("ui.showModal(_('Generating...')") &&
+	views.certificates.indexOf("_('DNS credentials are required for DNS-01 validation')") <
+	views.certificates.indexOf("ui.showModal(_('Requesting...')"),
+	'certificate creation validation should run before closing the add dialog');
+assert.ok(!views.backups.includes("Restoring...\'), [E('p'") &&
+	views.backups.includes("ui.showModal(_('Confirm Restore')"),
+	'backup restore confirmation should stay open until completion');
+assert.ok(views.coreConfig.includes("ui.showModal(_('Confirm Save')") &&
+	views.coreConfig.includes('saveCoreFileBtn.disabled = true'),
+	'core config save confirmation should remain open while saving');
+assert.ok(views.logs.includes('clearAllModalBtn.disabled = true') &&
+	views.files.includes("document.body.classList.contains('modal-overlay-active')"),
+	'clear-all and overwrite-upload dialogs should remain consistent');
 
 console.log('rpc-error behaviour and zh_Hans coverage tests passed');

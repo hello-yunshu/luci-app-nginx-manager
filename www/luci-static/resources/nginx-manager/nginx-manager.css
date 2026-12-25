@@ -852,7 +852,9 @@ body:has(.ys-tool-footer) > footer {
 #modal_overlay > .modal > .nm-modal-notification {
 	margin: 0 0 0.75rem;
 }
-#modal_overlay > .modal > .nm-modal-notification p:last-child { margin-bottom: 0; }
+#modal_overlay > .modal > .nm-modal-notification p:last-child,
+#modal_overlay > .modal > .nm-modal-error p:last-child { margin-bottom: 0; }
+#modal_overlay > .modal > .nm-modal-error { margin-bottom: 0.75rem; }
 .nm-config-save-btn { margin-top: 0.75rem; }
 /* Keep Cancel first in DOM for the native Escape handler while showing the
  * config preview action before Cancel/Save in the native modal footer. */

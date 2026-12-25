@@ -140,7 +140,7 @@ function loadSharedCSS() {
 		var link = E('link', {
 			'id': 'nm-shared-css',
 			'rel': 'stylesheet',
-			'href': L.resource('nginx-manager/nginx-manager.css') + '?v=@PKG_FULL_VERSION@&ui=footer-pm-match-9&credentials=1&files-mobile-cards=6&toolbar-clearance=2&test-panel=4&table-scroll=1&stat-plain=1'
+			'href': L.resource('nginx-manager/nginx-manager.css') + '?v=@PKG_FULL_VERSION@&ui=footer-pm-match-10&credentials=1&files-mobile-cards=6&toolbar-clearance=2&test-panel=4&table-scroll=1&stat-plain=1'
 		});
 		document.head.appendChild(link);
 	}
@@ -253,6 +253,23 @@ function errorPanel(title, message, error) {
 		]));
 
 	return E('div', { 'class': 'alert-message danger', 'role': 'alert' }, children);
+}
+
+function showErrorModal(title, message, details) {
+	var text = getErrorMessage(details);
+	var box = E('div', { 'class': 'alert-message danger nm-modal-error', 'role': 'alert' }, [
+		message ? E('p', {}, message) : '',
+		text ? E('details', {}, [
+			E('summary', {}, _('Technical details')),
+			E('pre', {}, text)
+		]) : ''
+	]);
+	ui.showModal(title, [
+		box,
+		E('div', { 'class': 'right' }, [
+			E('button', { 'class': 'btn', 'click': function() { ui.hideModal(); } }, _('Close'))
+		])
+	]);
 }
 
 function getErrorMessage(err) {
@@ -1076,6 +1093,7 @@ return baseclass.extend({
 	updateResponsiveTableSizing: updateResponsiveTableSizing,
 	loadSharedCSS: loadSharedCSS,
 	errorPanel: errorPanel,
+	showErrorModal: showErrorModal,
 	clearModalNotification: clearModalNotification,
 	classifyTestOutput: classifyTestOutput,
 	testOutputPanel: testOutputPanel,

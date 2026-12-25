@@ -260,26 +260,35 @@ return view.extend({
 		});
 
 		clearAllBtn.addEventListener('click', function() {
+			var clearing = false;
+			var clearAllModalBtn = E('button', {
+				'class': 'cbi-button cbi-button-reset',
+				'click': function() {
+					if (clearing)
+						return;
+					clearing = true;
+					clearAllModalBtn.disabled = true;
+					utils.clearModalNotification();
+					callClearAllLogs().then(function(result) {
+						clearing = false;
+						clearAllModalBtn.disabled = false;
+						ui.hideModal();
+						setReady();
+						var count = (result && result.cleared) || 0;
+						ui.addNotification(null, E('p', {}, _('Cleared') + ' ' + count + ' ' + _('log file(s)')), 'info');
+						loadLogs();
+					}).catch(function(err) {
+						clearing = false;
+						clearAllModalBtn.disabled = false;
+						ui.addNotification(null, E('p', {}, _('Failed to clear logs') + ': ' + ((err && err.message) || err)), 'error');
+					});
+				}
+			}, _('Clear All'));
 			ui.showModal(_('Clear All Logs'), [
 				E('p', {}, _('Are you sure you want to clear ALL access and error logs for all sites? This cannot be undone.')),
 				E('div', { 'class': 'right' }, [
 					E('button', { 'class': 'btn', 'click': function() { ui.hideModal(); } }, _('Cancel')),
-					E('button', {
-						'class': 'cbi-button cbi-button-reset',
-						'click': function() {
-							ui.hideModal();
-							setLoading();
-							callClearAllLogs().then(function(result) {
-								setReady();
-								var count = (result && result.cleared) || 0;
-								ui.addNotification(null, E('p', {}, _('Cleared') + ' ' + count + ' ' + _('log file(s)')), 'info');
-								loadLogs();
-							}).catch(function(err) {
-								setReady();
-								ui.addNotification(null, E('p', {}, _('Failed to clear logs') + ': ' + err), 'error');
-							});
-						}
-					}, _('Clear All'))
+					clearAllModalBtn
 				])
 			]);
 		});
