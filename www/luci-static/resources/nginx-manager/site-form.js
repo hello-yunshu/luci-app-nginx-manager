@@ -587,8 +587,11 @@ if (!inModal)
 		enableEditRow.appendChild(E('label', { 'class': 'cbi-value-title' }, _('Direct Edit')));
 		var enableEditField = E('div', { 'class': 'cbi-value-field' });
 		var enableEditCb = E('input', { 'type': 'checkbox', 'id': 'opt-enable_config_edit', 'class': 'cbi-input-checkbox' });
-		enableEditField.appendChild(enableEditCb);
-		enableEditField.appendChild(E('label', { 'for': 'opt-enable_config_edit' }, _('Enable direct editing of the config file')));
+		var enableEditCheck = E('div', { 'class': 'cbi-checkbox' }, [
+			enableEditCb,
+			E('label', { 'for': 'opt-enable_config_edit' }, _('Enable direct editing of the config file'))
+		]);
+		enableEditField.appendChild(enableEditCheck);
 		enableEditRow.appendChild(enableEditField);
 		configSection.appendChild(enableEditRow);
 

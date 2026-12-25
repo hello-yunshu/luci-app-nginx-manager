@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.15-r17
+
+- Site edit: wrap the "Enable direct editing of the config file" checkbox and
+  its label in the native `.cbi-checkbox` container so the label has the
+  standard spacing instead of sitting flush against the checkbox.
+
 ## 1.8.15-r16
 
 - Unify site editing flows on the shared native modal: Add Site and Clone now

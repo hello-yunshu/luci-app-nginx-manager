@@ -140,6 +140,9 @@ assert.ok(!views.sites.includes("sites/edit', siteId") && !views.sites.includes(
 assert.ok(views.sites.includes("form.querySelector('.nm-site-modal-footer')") &&
 	views.sites.includes("[ form, footer ]"),
 	'site edit modal should hand its footer to the native modal footer slot');
+assert.ok(views.edit.includes("var enableEditCheck = E('div', { 'class': 'cbi-checkbox' }") &&
+	views.edit.includes("E('label', { 'for': 'opt-enable_config_edit' }, _('Enable direct editing of the config file'))"),
+	'direct edit checkbox and its label should use the native .cbi-checkbox spacing wrapper');
 assert.ok(views.edit.includes("'class': 'right nm-site-modal-footer'") &&
 	views.edit.includes("nm-config-save-btn") &&
 	views.edit.includes("configSaveBtn.style.display = 'none'"),
