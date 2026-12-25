@@ -354,6 +354,26 @@ STUBS
 		|| fail "duplicate server_name/listen_port conflict was not logged"
 	ok "low: duplicate server_name on the same port is logged"
 
+	# --- port-80 redirect must not duplicate a real site on the same name/port --
+	reset_world
+	add_site "plain80" "plain80" 1
+	UCI_STORE[nginx_manager.plain80.server_name]="both.example.com"
+	UCI_STORE[nginx_manager.plain80.listen_port]="80"
+	UCI_STORE[nginx_manager.plain80.ssl_cert]=""
+	UCI_STORE[nginx_manager.plain80.redirect_https]="0"
+	add_site "tls8443" "tls8443" 1
+	UCI_STORE[nginx_manager.tls8443.server_name]="both.example.com"
+	UCI_STORE[nginx_manager.tls8443.listen_port]="8443"
+	UCI_STORE[nginx_manager.tls8443.redirect_https]="1"
+	generate_all || fail "generate_all failed with a plain site and a TLS redirect"
+	grep -q '^    listen 80;' "$MANAGED_DIR/sites/plain80.conf" \
+		|| fail "plain HTTP site on port 80 was not generated"
+	grep -q '^    listen 80;' "$MANAGED_DIR/sites/tls8443.conf" \
+		&& fail "TLS site emitted a port-80 redirect that duplicates an existing site"
+	grep -q 'conflicts with another site listening on that port' "$TMP/gen.log" \
+		|| fail "port-80 redirect conflict with a real site was not logged"
+	ok "low: port-80 redirect is skipped when another site already owns that name/port"
+
 	# --- empty cert_path/key_path fall back to the cert directory -----------
 	reset_world
 	UCI_STORE[nginx_manager.cert1.cert_path]=""
@@ -612,6 +632,14 @@ EOF
 		|| fail "invalid large_client_header_buffers did not fall back to 4 8k"
 	grep -q 'Invalid large_client_header_buffers' "$TMP/gen.log" \
 		|| fail "invalid large_client_header_buffers did not log a warning"
+	set_global large_client_header_buffers "4 0k"
+	generate_all || fail "generate_all failed for zero header buffer size"
+	grep -q '^large_client_header_buffers 4 8k;$' "$MANAGED_DIR/00-global.conf" \
+		|| fail "zero header buffer size did not fall back to 4 8k"
+	set_global large_client_header_buffers "4 8192"
+	generate_all || fail "generate_all failed for byte-sized header buffers"
+	grep -q '^large_client_header_buffers 4 8192;$' "$MANAGED_DIR/00-global.conf" \
+		|| fail "byte-sized large_client_header_buffers value was not honoured"
 	# OpenWrt's template line must be commented out instead of duplicated
 	template_sample_lchb="$TMP/uci.conf.template.lchb"
 	printf '\tlarge_client_header_buffers 2 1k;\n' > "$template_sample_lchb"
@@ -721,7 +749,8 @@ EOF
 			IN_ssl_protocols IN_ssl_ciphers IN_hsts_max_age IN_access_log IN_error_log \
 			IN_custom_server_block IN_redirect_target IN_enabled IN_proxy_connect_timeout \
 			IN_proxy_read_timeout IN_proxy_send_timeout IN_create IN_path IN_target \
-			IN_dir IN_content IN_perms 2>/dev/null || true
+			IN_dir IN_content IN_perms IN_type IN_cert_path IN_key_path \
+			IN_domain IN_cert_content IN_key_content 2>/dev/null || true
 	}
 
 	# handle_set_site mutates the UCI stubs, so it must run in this shell:
@@ -957,6 +986,138 @@ EOF
 		*'invalid redirect_target'*) ;;
 		*) fail "set_site accepted a directive-injecting redirect_target: $r" ;;
 	esac
+
+	# --- audit: ssl_cert/grpc/custom-mode/index & global directive reading --
+	uci_reset
+	set_global managed_dir "$TMP/managed"
+	reset_in
+	IN_id="badssl"; IN_name="badssl.example.com"; IN_mode="static"
+	IN_server_name="badssl.example.com"; IN_root="/www/badssl"
+	IN_ssl_cert="missing_cert"; IN_create="1"
+	run_set
+	case "$r" in
+		*'ssl_cert not found'*) ;;
+		*) fail "set_site accepted a missing ssl_cert reference: $r" ;;
+	esac
+
+	UCI_TYPE[nginx_manager.not_a_cert]="site"
+	UCI_STORE[nginx_manager.not_a_cert.name]="not-a-cert"
+	reset_in
+	IN_id="badssl2"; IN_name="badssl2.example.com"; IN_mode="static"
+	IN_server_name="badssl2.example.com"; IN_root="/www/badssl2"
+	IN_ssl_cert="not_a_cert"; IN_create="1"
+	run_set
+	case "$r" in
+		*'ssl_cert not found'*) ;;
+		*) fail "set_site accepted a non-cert ssl_cert section: $r" ;;
+	esac
+
+	UCI_TYPE[nginx_manager.cert_ok]="cert"
+	UCI_STORE[nginx_manager.cert_ok.type]="manual"
+	reset_in
+	IN_id="goodssl"; IN_name="goodssl.example.com"; IN_mode="static"
+	IN_server_name="goodssl.example.com"; IN_root="/www/goodssl"
+	IN_ssl_cert="cert_ok"; IN_create="1"
+	run_set
+	case "$r" in
+		*'result=ok'*) ;;
+		*) fail "set_site rejected an existing cert section: $r" ;;
+	esac
+
+	reset_in
+	IN_id="badgrpc"; IN_name="badgrpc.example.com"; IN_mode="reverse_proxy"
+	IN_server_name="badgrpc.example.com"; IN_proxy_type="grpc"
+	IN_proxy_pass="http://127.0.0.1:9000"; IN_create="1"
+	run_set
+	case "$r" in
+		*'gRPC sites require a grpc:// or grpcs:// backend'*) ;;
+		*) fail "set_site accepted an http:// backend for a gRPC site: $r" ;;
+	esac
+
+	reset_in
+	IN_id="goodgrpc"; IN_name="goodgrpc.example.com"; IN_mode="reverse_proxy"
+	IN_server_name="goodgrpc.example.com"; IN_proxy_type="grpc"
+	IN_proxy_pass="grpc://127.0.0.1:9000"; IN_create="1"
+	run_set
+	case "$r" in
+		*'result=ok'*) ;;
+		*) fail "set_site rejected a grpc:// gRPC backend: $r" ;;
+	esac
+
+	reset_in
+	IN_id="badcustom"; IN_name="badcustom.example.com"; IN_mode="custom"
+	IN_server_name="badcustom.example.com"; IN_custom_server_block=""; IN_create="1"
+	run_set
+	case "$r" in
+		*'custom_server_block is required'*) ;;
+		*) fail "set_site accepted a custom site without a server block: $r" ;;
+	esac
+
+	reset_in
+	IN_id="goodcustom"; IN_name="goodcustom.example.com"; IN_mode="custom"
+	IN_server_name="goodcustom.example.com"; IN_custom_server_block="server { listen 8080; }"; IN_create="1"
+	run_set
+	case "$r" in
+		*'result=ok'*) ;;
+		*) fail "set_site rejected a custom site with a server block: $r" ;;
+	esac
+
+	reset_in
+	IN_id="cert_bad_type"; IN_type="bogus"; IN_cert_path=""; IN_key_path=""; IN_domain=""
+	handle_set_cert > "$TMP/cert.out" 2>&1
+	case "$(cat "$TMP/cert.out")" in
+		*'invalid certificate type'*) ;;
+		*) fail "set_cert accepted an unknown certificate type: $(cat "$TMP/cert.out")" ;;
+	esac
+
+	reset_in
+	IN_id="cert_bad_path"; IN_type="manual"
+	IN_cert_path="/etc/ssl/cert.pem; include /etc/passwd"; IN_key_path="/etc/ssl/key.pem"; IN_domain=""
+	handle_set_cert > "$TMP/cert.out" 2>&1
+	case "$(cat "$TMP/cert.out")" in
+		*'invalid certificate path'*) ;;
+		*) fail "set_cert accepted a directive-injecting cert_path: $(cat "$TMP/cert.out")" ;;
+	esac
+
+	reset_in
+	IN_id="cert_rel_path"; IN_type="manual"
+	IN_cert_path="relative/cert.pem"; IN_key_path=""; IN_domain=""
+	handle_set_cert > "$TMP/cert.out" 2>&1
+	case "$(cat "$TMP/cert.out")" in
+		*'certificate path must be absolute'*) ;;
+		*) fail "set_cert accepted a relative cert_path: $(cat "$TMP/cert.out")" ;;
+	esac
+
+	reset_in
+	IN_id="cert_good"; IN_name="good cert"; IN_type="manual"
+	IN_cert_path="/etc/ssl/good.pem"; IN_key_path="/etc/ssl/good.key"; IN_domain="*.example.com"
+	handle_set_cert > "$TMP/cert.out" 2>&1
+	case "$(cat "$TMP/cert.out")" in
+		*'result=ok'*) ;;
+		*) fail "set_cert rejected valid certificate input: $(cat "$TMP/cert.out")" ;;
+	esac
+
+	# _read_nginx_directive only reads http{} top-level (depth 1) directives.
+	_NGINX_T_CACHE="$(printf 'http {\n\tserver {\n\t\terror_log /var/log/nginx/site.error.log;\n\t}\n}\n')"
+	[ -z "$(_read_nginx_directive error_log)" ] \
+		|| fail "server-level error_log leaked into the global directive read"
+	_NGINX_T_CACHE="$(printf 'http {\n\terror_log stderr crit;\n\tserver {\n\t\terror_log /var/log/nginx/site.error.log;\n\t}\n}\n')"
+	[ "$(_read_nginx_directive error_log)" = "stderr crit" ] \
+		|| fail "global error_log was not read from the http{} block"
+	unset _NGINX_T_CACHE
+	# ACME HTTP-01 challenge file lives outside the managed tree so a concurrent
+	# generate/apply cannot delete it mid-validation, and cleanup removes both
+	# the new location and the legacy in-tree file.
+	ACME_CHALLENGE_CONF="$TMP/acme-challenge.conf"
+	mkdir -p "$MANAGED_DIR/sites"
+	printf 'challenge\n' > "$ACME_CHALLENGE_CONF"
+	printf 'legacy\n' > "$MANAGED_DIR/sites/00-acme-challenge-cert1.conf"
+	cleanup_acme_challenge_config "cert1" || true
+	[ ! -e "$ACME_CHALLENGE_CONF" ] || fail "cleanup did not remove the ACME challenge config"
+	[ ! -e "$MANAGED_DIR/sites/00-acme-challenge-cert1.conf" ] \
+		|| fail "cleanup did not remove the legacy in-tree ACME challenge config"
+	unset ACME_CHALLENGE_CONF
+	ok "RPC: audit checks reject bad ssl_cert/gRPC/custom/cert input and ignore server-level directives"
 
 	[ "$(nginx_time_to_seconds 1)" = "1" ] || fail "nginx_time_to_seconds 1"
 	[ "$(nginx_time_to_seconds 10s)" = "10" ] || fail "nginx_time_to_seconds 10s"

@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.8.15-r5
+
+- Audit pass for config/validation issues in the same class as the 1KB header
+  buffer bug:
+  - `set_site` rejects an `ssl_cert` that does not reference an existing `cert`
+    section (previously generated `ssl_certificate` paths to missing files and
+    only failed later with a raw `nginx -t` error).
+  - `set_site` rejects `proxy_type=grpc` with an `http(s)://` backend; nginx
+    requires `grpc://` or `grpcs://` for `grpc_pass`.
+  - `set_site` requires a non-empty `custom_server_block` for `mode=custom`
+    instead of failing at apply time.
+  - `set_cert` validates the certificate type (`manual|acme|self_signed`),
+    requires absolute single-line paths without whitespace or directive
+    characters, and validates `domain`; `issue_self_signed` and `upload_cert`
+    validate their `domain` as well.
+  - Global HTTP→HTTPS redirect blocks no longer duplicate a real site that
+    already listens on the same `server_name` and port (checked against all
+    enabled sites, independent of iteration order).
+  - `large_client_header_buffers` rejects a zero buffer size and accepts a bare
+    byte size (`<count> <bytes>`), still falling back to `4 8k` with a warning
+    on invalid input.
+  - `_read_nginx_directive` reads only `http{}` top-level directives (brace
+    depth 1), so per-site `error_log`/`access_log` lines no longer leak into the
+    global core config when a global value is absent.
+  - ACME HTTP-01 challenge server block is written to
+    `/etc/nginx/conf.d/luci-manager-acme-challenge.conf` instead of the managed
+    tree, so a concurrent `generate`/apply cannot delete it mid-validation;
+    cleanup removes both the new file and legacy in-tree copies.
+- Tests: cover the new validations, the port-80 redirect conflict, zero/raw
+  header buffer values, depth-aware directive reading and ACME cleanup.
+
 ## 1.8.15-r4
 
 - Global config: manage `large_client_header_buffers` (default `4 8k`) and

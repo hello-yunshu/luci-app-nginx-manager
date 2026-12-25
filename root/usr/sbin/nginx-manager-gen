@@ -16,6 +16,7 @@ LOG_STATE_DIR="${LOG_STATE_DIR:-/tmp/nginx-manager-log-state}"
 _QUIC_REUSEPORT_PORTS=""
 _REDIRECT_ENDPOINTS=""
 _SITE_ENDPOINTS=""
+_RESERVED_ENDPOINTS=""
 
 log_info() {
 	logger -t nginx-manager -p daemon.info "$1"
@@ -511,6 +512,15 @@ generate_redirect_block() {
 	case " ${_REDIRECT_ENDPOINTS} " in
 		*" ${redirect_endpoint} "*)
 			log_warn "Site ${section:-unknown}: HTTP redirect for ${server_name} on port ${redirect_http_port} is already served by another site, skipping duplicate"
+			return 0
+			;;
+	esac
+	# A regular enabled site may already own this server_name/listen_port (for
+	# example a plain HTTP site on port 80). Check the pre-collected list of all
+	# real site endpoints so the result does not depend on config_foreach order.
+	case " ${_RESERVED_ENDPOINTS} " in
+		*" ${redirect_endpoint} "*)
+			log_warn "Site ${section:-unknown}: HTTP redirect for ${server_name} on port ${redirect_http_port} conflicts with another site listening on that port, skipping duplicate"
 			return 0
 			;;
 	esac
@@ -1064,6 +1074,25 @@ generate_redirect_site() {
 	finish_site_output "${output_file}" "${section}" "${enabled}" || return 1
 }
 
+# Pre-collect every enabled, non-custom site's listen endpoint. HTTP redirect
+# blocks consult this list so a port-80 redirect never duplicates a real
+# site server block regardless of config_foreach iteration order.
+_collect_reserved_endpoint() {
+	local section="$1"
+	local mode enabled name addr port
+
+	mode="$(uci -q get "nginx_manager.${section}.mode")" || mode="reverse_proxy"
+	[ "${mode}" = "custom" ] && return 0
+	enabled="$(uci -q get "nginx_manager.${section}.enabled")" || enabled="1"
+	[ "${enabled}" = "0" ] && return 0
+	name="$(uci -q get "nginx_manager.${section}.server_name")" || name=""
+	[ -n "${name}" ] || return 0
+	addr="$(uci -q get "nginx_manager.${section}.listen_addr")" || addr=""
+	port="$(uci -q get "nginx_manager.${section}.listen_port")" || port="80"
+	port="${port:-80}"
+	_RESERVED_ENDPOINTS="${_RESERVED_ENDPOINTS} ${name}|${addr}|${port}"
+}
+
 generate_site() {
 	local section="$1"
 	local mode rc=0
@@ -1295,7 +1324,7 @@ generate_global_conf() {
 	# upstream — long-lived browsers with a ~1KB session cookie could then no
 	# longer open WebSocket connections (e.g. fnOS login page).
 	[ -z "${large_client_header_buffers}" ] && large_client_header_buffers="4 8k"
-	if ! printf '%s' "${large_client_header_buffers}" | grep -Eq '^[1-9][0-9]*[[:space:]]+[0-9]+[kKmMgG]$'; then
+	if ! printf '%s' "${large_client_header_buffers}" | grep -Eq '^[1-9][0-9]*[[:space:]]+[1-9][0-9]*[kKmMgG]?$'; then
 		log_warn "Invalid large_client_header_buffers '${large_client_header_buffers}', falling back to 4 8k"
 		large_client_header_buffers="4 8k"
 	fi
@@ -1511,7 +1540,10 @@ generate_all() {
 	# letting nginx pick the first one.
 	_REDIRECT_ENDPOINTS=""
 	_SITE_ENDPOINTS=""
+	_RESERVED_ENDPOINTS=""
 	GENERATE_ERROR=""
+
+	config_foreach _collect_reserved_endpoint site
 
 	if ! generate_global_conf; then
 		log_err "Failed to generate global configuration"
@@ -1685,7 +1717,9 @@ render_single_site() {
 	_QUIC_REUSEPORT_PORTS=""
 	_REDIRECT_ENDPOINTS=""
 	_SITE_ENDPOINTS=""
+	_RESERVED_ENDPOINTS=""
 	GENERATE_ERROR=""
+	config_foreach _collect_reserved_endpoint site
 	if ! generate_site "${section}"; then
 		log_err "Failed to render site ${section}"
 		rm -rf "${BUILD_DIR}"
