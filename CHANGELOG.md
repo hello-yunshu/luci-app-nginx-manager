@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.15-r19
+
+- Site edit modal: keep the native section card layout across Bootstrap,
+  Aurora and Vantage themes by using each theme's semantic surface, border,
+  radius and shadow variables with cross-theme fallbacks.
+
 ## 1.8.15-r18
 
 - Site edit modal: replace the flat divider styling with Vantage's native

@@ -819,16 +819,18 @@ body:has(.ys-tool-footer) > footer {
 
 /* === Site edit modal === */
 /* Vantage strips section cards inside modals; restore the same native card
- * chrome, padding and header row that sections use on regular LuCI pages. */
+ * chrome, padding and header row that sections use on regular LuCI pages.
+ * Use semantic theme variables with cross-theme fallbacks so Bootstrap and
+ * Aurora keep their own surface, border and shadow colors. */
 #modal_overlay > .modal .nm-site-modal-form > .cbi-section {
 	--card-px: 1.25rem;
 	--card-py: 1rem;
 	margin: 0 0 var(--sp-4, 1rem);
 	padding: var(--card-py) var(--card-px);
-	background: var(--s1, transparent);
-	border: 1px solid var(--line, rgba(128, 128, 128, 0.28));
-	border-radius: var(--r-lg, 0.5rem);
-	box-shadow: var(--v-shadow, none);
+	background: var(--s1, var(--surface, var(--background-color-high, transparent)));
+	border: 1px solid var(--line, var(--hairline, var(--border-color-low, rgba(128, 128, 128, 0.28))));
+	border-radius: var(--r-lg, var(--radius-base, 0.375rem));
+	box-shadow: var(--v-shadow, var(--app-shadow-sm, none));
 	min-width: 0;
 }
 #modal_overlay > .modal .nm-site-modal-form > .cbi-section:last-of-type { margin-bottom: 0; }
@@ -839,7 +841,7 @@ body:has(.ys-tool-footer) > footer {
 	min-height: 3rem;
 	margin: calc(-1 * var(--card-py)) calc(-1 * var(--card-px)) var(--card-py);
 	padding: 0.75rem var(--card-px);
-	border-bottom: 1px solid var(--line, rgba(128, 128, 128, 0.28));
+	border-bottom: 1px solid var(--line, var(--hairline, var(--border-color-low, rgba(128, 128, 128, 0.28))));
 	font-size: var(--fs-md, 0.875rem);
 	font-weight: 600;
 	letter-spacing: -0.005em;
