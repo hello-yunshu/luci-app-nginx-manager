@@ -114,6 +114,7 @@ const views = {
 	edit: fs.readFileSync(path.join(root, 'www/luci-static/resources/nginx-manager/site-form.js'), 'utf8'),
 	editPage: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/site-edit.js'), 'utf8'),
 	utils: fs.readFileSync(path.join(root, 'www/luci-static/resources/nginx-manager/utils.js'), 'utf8'),
+	nginxManagerCss: fs.readFileSync(path.join(root, 'www/luci-static/resources/nginx-manager/nginx-manager.css'), 'utf8'),
 	certificates: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/certificates.js'), 'utf8'),
 	backups: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/backups.js'), 'utf8'),
 	coreConfig: fs.readFileSync(path.join(root, 'www/luci-static/resources/view/nginx-manager/core-config.js'), 'utf8'),
@@ -208,5 +209,9 @@ assert.ok(views.coreConfig.includes("ui.showModal(_('Confirm Save')") &&
 assert.ok(views.logs.includes('clearAllModalBtn.disabled = true') &&
 	views.files.includes("document.body.classList.contains('modal-overlay-active')"),
 	'clear-all and overwrite-upload dialogs should remain consistent');
+assert.ok(views.certificates.includes("E('div', { 'class': 'nm-dns-credentials' })") &&
+	views.certificates.includes("'id': 'new-acme-dns-creds-container', 'class': 'nm-dns-credentials'") &&
+	views.nginxManagerCss.includes('.cbi-value-field > .nm-dns-credentials'),
+	'certificate DNS credential containers should stay full-width vertical stacks across themes');
 
 console.log('rpc-error behaviour and zh_Hans coverage tests passed');

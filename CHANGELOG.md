@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.15-r22
+
+- Certificate dialogs: keep the dynamic DNS credential list as a full-width
+  vertical stack on narrow screens so every credential input aligns and no
+  longer shrinks to a different width; add breathing room after the hint text
+  before the first credential row.
+
 ## 1.8.15-r21
 
 - Audit all modal flows across certificates, backups, files, logs and core

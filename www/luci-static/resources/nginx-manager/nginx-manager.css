@@ -67,14 +67,31 @@
 	font-family: var(--font-mono);
 }
 
-/* ACME provider credentials are nested in a native CBI field. Give each
- * dynamic key a clear label/input row without adding theme-specific colors. */
+/* ACME provider credentials are nested in a native CBI field. Some themes
+ * turn direct children of .cbi-value-field into wrapping flex items, which
+ * makes dynamic credential rows shrink to different widths on narrow screens;
+ * keep the container a full-width vertical stack across themes. */
+.cbi-value-field > .nm-dns-credentials {
+	display: flex;
+	flex-direction: column;
+	flex-wrap: nowrap;
+	align-items: stretch;
+	gap: 0;
+	width: 100%;
+	min-width: 0;
+}
+.cbi-value-field > .cbi-value-description + .nm-dns-credentials {
+	margin-top: calc(var(--spacing, .25rem) * 2);
+}
 .nm-dns-credential {
 	display: grid;
 	grid-template-columns: minmax(9rem, max-content) minmax(10rem, 1fr);
 	align-items: center;
 	gap: calc(var(--spacing, .25rem) * 2) calc(var(--spacing, .25rem) * 3);
 	margin-bottom: calc(var(--spacing, .25rem) * 2);
+	width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
 }
 .nm-dns-credential > label { margin: 0; }
 .nm-dns-credential > input {

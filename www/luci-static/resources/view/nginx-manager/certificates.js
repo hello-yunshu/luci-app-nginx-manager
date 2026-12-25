@@ -440,7 +440,7 @@ function showEditCertModal(cert) {
 		dnsApiCustomInput.value = cert.dns_api;
 	}
 
-	var dnsCredsContainer = E('div');
+	var dnsCredsContainer = E('div', { 'class': 'nm-dns-credentials' });
 	var dnsCredentialsInput = E('textarea', {
 		'class': 'cbi-input-textarea nm-modal-textarea',
 		'rows': 5,
@@ -808,7 +808,7 @@ return view.extend({
 					'class': 'cbi-input-text',
 					'placeholder': 'dns_xx'
 				});
-				var dnsCredsContainer = E('div', { 'id': 'new-acme-dns-creds-container' });
+				var dnsCredsContainer = E('div', { 'id': 'new-acme-dns-creds-container', 'class': 'nm-dns-credentials' });
 				var dnsCredentialsInput = E('textarea', {
 					'id': 'new-acme-dns-credentials',
 					'class': 'cbi-input-textarea nm-modal-textarea',
