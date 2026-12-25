@@ -818,21 +818,35 @@ body:has(.ys-tool-footer) > footer {
 .nm-proxy-tab-panel[hidden] { display: none; }
 
 /* === Site edit modal === */
-/* Vantage strips section cards inside modals; restore clear section separation
- * and headings for this long form without adding a custom card style. */
-#modal_overlay > .modal .nm-site-modal-form > .cbi-section + .cbi-section {
-	margin-top: 1.25rem;
-	padding-top: 1.25rem;
-	border-top: 1px solid var(--line, rgba(128, 128, 128, 0.28));
+/* Vantage strips section cards inside modals; restore the same native card
+ * chrome, padding and header row that sections use on regular LuCI pages. */
+#modal_overlay > .modal .nm-site-modal-form > .cbi-section {
+	--card-px: 1.25rem;
+	--card-py: 1rem;
+	margin: 0 0 var(--sp-4, 1rem);
+	padding: var(--card-py) var(--card-px);
+	background: var(--s1, transparent);
+	border: 1px solid var(--line, rgba(128, 128, 128, 0.28));
+	border-radius: var(--r-lg, 0.5rem);
+	box-shadow: var(--v-shadow, none);
+	min-width: 0;
 }
+#modal_overlay > .modal .nm-site-modal-form > .cbi-section:last-of-type { margin-bottom: 0; }
 #modal_overlay > .modal .nm-site-modal-form > .cbi-section > h3:first-child {
-	margin: 0 0 0.75rem;
-	padding: 0;
-	font-size: 1.0625rem;
+	display: flex;
+	align-items: center;
+	gap: var(--sp-2, 0.5rem);
+	min-height: 3rem;
+	margin: calc(-1 * var(--card-py)) calc(-1 * var(--card-px)) var(--card-py);
+	padding: 0.75rem var(--card-px);
+	border-bottom: 1px solid var(--line, rgba(128, 128, 128, 0.28));
+	font-size: var(--fs-md, 0.875rem);
 	font-weight: 600;
+	letter-spacing: -0.005em;
 	line-height: 1.35;
 	color: var(--text, inherit);
 }
+#modal_overlay > .modal .nm-site-modal-form .nm-proxy-tabs { margin-top: 0; }
 .nm-config-save-btn { margin-top: 0.75rem; }
 /* Keep Cancel first in DOM for the native Escape handler while showing the
  * config preview action before Cancel/Save in the native modal footer. */

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.15-r18
+
+- Site edit modal: replace the flat divider styling with Vantage's native
+  section card chrome (border, radius, shadow, padding and full-bleed header
+  row), matching the regular page's `cbi-section` blocks inside the modal.
+
 ## 1.8.15-r17
 
 - Site edit: wrap the "Enable direct editing of the config file" checkbox and
