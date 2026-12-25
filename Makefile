@@ -10,7 +10,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-nginx-manager
 PKG_VERSION:=$(shell cat $(PKG_MAKEFILE_DIR)VERSION)
-PKG_RELEASE:=24
+PKG_RELEASE:=25
 
 PKG_LICENSE:=AGPL-3.0-only
 PKG_MAINTAINER:=yunshu

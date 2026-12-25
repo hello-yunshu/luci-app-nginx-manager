@@ -218,7 +218,10 @@ assert.ok(views.overview.includes("E('details', { 'class': 'cbi-section nm-discl
 	views.overview.includes("E('summary', {}, _('Environment Detection'))") === false &&
 	views.overview.includes("_('Environment Detection'),") &&
 	views.overview.includes('data-nm-env-status') &&
-	views.overview.includes("envSummaryStatus.textContent = _('Missing') + ' (' + missing.length + ')'") &&
+	views.overview.includes("envSummaryStatus.textContent = '\\u26A0 ' + _('Missing') + ' (' + missing.length + ')'") &&
+	views.overview.includes("envSummaryStatus.className = 'nm-env-status'") &&
+	views.overview.includes("passed ? 'label success' : 'nm-env-missing'") &&
+	views.overview.includes("E('strong', {}, '\\u26A0 ' + _('Missing') + ' (' + missing.length + ')')") &&
 	views.overview.includes('envSection.open = true') &&
 	views.overview.includes('callCheckEnv().then(renderEnvTable).catch(renderEnvError)') &&
 	views.nginxManagerCss.includes('.cbi-section.nm-disclosure > summary'),

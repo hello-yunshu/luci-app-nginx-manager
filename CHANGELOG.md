@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.15-r25
+
+- Overview Environment Detection: polish the missing-check presentation with a
+  plain warning status beside the disclosure title, a compact warning summary
+  naming the missing items inside the expanded disclosure, and unobtrusive
+  warning text for failed rows instead of boxed labels.
+
 ## 1.8.15-r24
 
 - Overview Environment Detection: keep the healthy state collapsed, but surface
