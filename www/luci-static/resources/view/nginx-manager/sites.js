@@ -129,7 +129,10 @@ function openSiteEditModal(siteId) {
 				setTimeout(function() { location.reload(); }, 500);
 			}
 		});
-		ui.showModal(_('Edit Site'), [ form ], 'cbi-modal');
+		var footer = form.querySelector('.nm-site-modal-footer');
+		if (footer && footer.parentNode === form)
+			form.removeChild(footer);
+		ui.showModal(_('Edit Site'), footer ? [ form, footer ] : [ form ], 'cbi-modal');
 	}).catch(function(err) {
 		ui.hideModal();
 		ui.addNotification(null, E('p', {}, _('Unable to load site') + ': ' + ((err && err.message) || err)), 'error');

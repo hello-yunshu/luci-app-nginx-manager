@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.15-r14
+
+- Site edit modal: restore clear title separation between sections inside the
+  Vantage modal (which strips section cards), wire the native modal footer so
+  Cancel/Save stay in the native footer bar, move "View Generated Config" to
+  the left of that footer instead of a separate row, and hide "Save Config
+  File" until direct editing is enabled while adding proper spacing above it.
+
 ## 1.8.15-r13
 
 - Site edit: extract the form into a shared `nginx-manager/site-form` module and

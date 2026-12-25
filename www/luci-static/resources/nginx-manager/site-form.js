@@ -601,7 +601,7 @@ if (!inModal)
 
 		/* Save button for config file */
 		var configSaveBtn = E('button', {
-			'class': 'cbi-button cbi-button-apply',
+			'class': 'cbi-button cbi-button-apply nm-config-save-btn',
 			'click': function() {
 				if (!configPath) {
 					ui.addNotification(null, E('p', {}, _('Config file path not available')), 'error');
@@ -618,6 +618,7 @@ if (!inModal)
 				});
 			}
 		}, _('Save Config File'));
+		configSaveBtn.style.display = 'none';
 
 		var configEditorRow = E('div', { 'class': 'cbi-value' });
 		configEditorRow.appendChild(E('label', { 'class': 'cbi-value-title' }, _('Content')));
@@ -660,7 +661,7 @@ if (!inModal)
 
 	if (!isNew) {
 		actionsDiv.appendChild(E('button', {
-			'class': 'cbi-button',
+			'class': 'cbi-button nm-view-config-btn',
 			'click': function() {
 				callRenderSite(siteId).then(function(result) {
 					var configText = (result && result.config) || '';
@@ -740,9 +741,7 @@ if (!inModal)
 
 		page.appendChild(actionsDiv);
 	} else {
-		if (actionsDiv.childNodes.length)
-			page.appendChild(actionsDiv);
-		page.appendChild(E('div', { 'class': 'right' }, [
+		var footer = E('div', { 'class': 'right nm-site-modal-footer' }, [
 			E('button', {
 				'class': 'btn',
 				'click': function() {
@@ -756,7 +755,10 @@ if (!inModal)
 				'class': 'cbi-button cbi-button-apply',
 				'click': function() { saveSite(); }
 			}, _('Save'))
-		]));
+		]);
+		while (actionsDiv.firstChild)
+			footer.insertBefore(actionsDiv.firstChild, footer.firstChild);
+		page.appendChild(footer);
 	}
 
 	/* initial visibility */

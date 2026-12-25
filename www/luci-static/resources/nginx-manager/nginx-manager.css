@@ -818,5 +818,22 @@ body:has(.ys-tool-footer) > footer {
 .nm-proxy-tab-panel[hidden] { display: none; }
 
 /* === Site edit modal === */
-.nm-site-modal-form .ys-actions { margin-top: 0.75rem; }
-.nm-site-modal-form > .cbi-section:last-of-type { margin-bottom: 0; }
+/* Vantage strips section cards inside modals; restore clear section separation
+ * and headings for this long form without adding a custom card style. */
+#modal_overlay > .modal .nm-site-modal-form > .cbi-section + .cbi-section {
+	margin-top: 1.25rem;
+	padding-top: 1.25rem;
+	border-top: 1px solid var(--line, rgba(128, 128, 128, 0.28));
+}
+#modal_overlay > .modal .nm-site-modal-form > .cbi-section > h3:first-child {
+	margin: 0 0 0.75rem;
+	padding: 0;
+	font-size: 1.0625rem;
+	font-weight: 600;
+	line-height: 1.35;
+	color: var(--text, inherit);
+}
+.nm-config-save-btn { margin-top: 0.75rem; }
+/* Keep Cancel first in DOM for the native Escape handler while showing the
+ * config preview action before Cancel/Save in the native modal footer. */
+.nm-site-modal-footer .nm-view-config-btn { order: -1; }
