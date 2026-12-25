@@ -1734,8 +1734,8 @@ msgstr "Nginx 正在运行，可以开始处理请求。"
 msgid "Nginx is running and your first site passed the configuration test. You can add HTTPS certificates or more sites later."
 msgstr "Nginx 正在运行，第一个站点已通过配置测试。之后可以继续添加 HTTPS 证书或更多站点。"
 
-msgid "On the next page, set Server Name and Listening Port, then fill the backend, root, or target field that matches the type."
-msgstr "在编辑页填写域名（Server Name）和监听端口，再填写对应模式需要的内容：后端地址、根目录或跳转目标。"
+msgid "In the edit dialog, set Server Name and Listening Port, then fill the backend, root, or target field that matches the type."
+msgstr "在编辑弹窗中填写域名（Server Name）和监听端口，再填写对应模式需要的内容：后端地址、根目录或跳转目标。"
 
 msgid "Open Sites"
 msgstr "打开站点"

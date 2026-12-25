@@ -1722,8 +1722,8 @@ msgstr "Nginx is running and ready to serve requests."
 msgid "Nginx is running and your first site passed the configuration test. You can add HTTPS certificates or more sites later."
 msgstr "Nginx is running and your first site passed the configuration test. You can add HTTPS certificates or more sites later."
 
-msgid "On the next page, set Server Name and Listening Port, then fill the backend, root, or target field that matches the type."
-msgstr "On the next page, set Server Name and Listening Port, then fill the backend, root, or target field that matches the type."
+msgid "In the edit dialog, set Server Name and Listening Port, then fill the backend, root, or target field that matches the type."
+msgstr "In the edit dialog, set Server Name and Listening Port, then fill the backend, root, or target field that matches the type."
 
 msgid "Open Sites"
 msgstr "Open Sites"

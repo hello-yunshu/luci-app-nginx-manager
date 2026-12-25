@@ -1723,8 +1723,8 @@ msgstr "Nginx запущен и готов обрабатывать запрос
 msgid "Nginx is running and your first site passed the configuration test. You can add HTTPS certificates or more sites later."
 msgstr "Nginx запущен, и первый сайт прошёл проверку конфигурации. Позже можно добавить HTTPS-сертификаты или другие сайты."
 
-msgid "On the next page, set Server Name and Listening Port, then fill the backend, root, or target field that matches the type."
-msgstr "На следующей странице укажите имя сервера и порт прослушивания, затем заполните поле backend, корневого каталога или цели в зависимости от типа."
+msgid "In the edit dialog, set Server Name and Listening Port, then fill the backend, root, or target field that matches the type."
+msgstr "В окне редактирования укажите имя сервера и порт прослушивания, затем заполните поле backend, корневого каталога или цели в зависимости от типа."
 
 msgid "Open Sites"
 msgstr "Открыть «Сайты»"

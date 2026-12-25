@@ -113,17 +113,25 @@ function renderBackendLink(site) {
 	return backend;
 }
 
-function openSiteEditModal(siteId) {
+function openSiteEditModal(siteId, options) {
+	options = options || {};
+	var reloadOnClose = !!options.reloadOnClose;
 	ui.showModal(_('Edit Site'), [E('p', {}, _('Loading...'))], 'cbi-modal');
 	siteForm.load(siteId).then(function(data) {
 		if (data.certError || (data.site && data.site._loadError)) {
 			ui.hideModal();
 			ui.addNotification(null, E('p', {}, _('Unable to load site')), 'error');
+			if (reloadOnClose)
+				setTimeout(function() { location.reload(); }, 1200);
 			return;
 		}
 		var form = siteForm.render(siteId, data.site, data.certs, {
 			inModal: true,
-			onCancel: function() { ui.hideModal(); },
+			onCancel: function() {
+				ui.hideModal();
+				if (reloadOnClose)
+					setTimeout(function() { location.reload(); }, 200);
+			},
 			onSaved: function() {
 				ui.hideModal();
 				setTimeout(function() { location.reload(); }, 500);
@@ -136,6 +144,8 @@ function openSiteEditModal(siteId) {
 	}).catch(function(err) {
 		ui.hideModal();
 		ui.addNotification(null, E('p', {}, _('Unable to load site') + ': ' + ((err && err.message) || err)), 'error');
+		if (reloadOnClose)
+			setTimeout(function() { location.reload(); }, 1200);
 	});
 }
 
@@ -222,11 +232,7 @@ function buildSiteTable(sites) {
 									if (result && result.error) {
 										ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
 									} else {
-										ui.showModal(_('Redirecting'), [E('p', {}, _('Site cloned, redirecting to edit page...'))]);
-										setTimeout(function() {
-											ui.hideModal();
-											location.href = L.url('admin/services/nginx-manager/sites/edit', result.new_id);
-										}, 500);
+										openSiteEditModal(result.new_id, { reloadOnClose: true });
 									}
 								});
 							}
@@ -394,7 +400,7 @@ return view.extend({
 				sitesGuideBody.push(E('p', {}, _('You do not need to configure everything at once. Start with one site; you can add more later.')));
 				sitesGuideBody.push(E('ol', { 'class': 'nm-guide-list' }, [
 					E('li', {}, _('Click Add Site below. Choose a type: reverse proxy forwards to a local service, static serves files, redirect forwards elsewhere, custom lets you write a server block.')),
-					E('li', {}, _('On the next page, set Server Name and Listening Port, then fill the backend, root, or target field that matches the type.')),
+					E('li', {}, _('In the edit dialog, set Server Name and Listening Port, then fill the backend, root, or target field that matches the type.')),
 					E('li', {}, _('Click Save & Apply. Nginx Manager generates the config, tests it, and reloads Nginx.'))
 				]));
 				sitesGuideBody.push(E('p', { 'class': 'cbi-value-description' }, _('HTTPS certificates are optional. Add one in Certificates first if the site should use SSL.')));
@@ -570,11 +576,7 @@ return view.extend({
 									if (result && result.error) {
 										ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
 									} else {
-										ui.showModal(_('Redirecting'), [E('p', {}, _('Site created, redirecting to edit page...'))]);
-										setTimeout(function() {
-											ui.hideModal();
-											location.href = L.url('admin/services/nginx-manager/sites/edit', siteId);
-										}, 500);
+										openSiteEditModal(siteId, { reloadOnClose: true });
 									}
 								});
 							}

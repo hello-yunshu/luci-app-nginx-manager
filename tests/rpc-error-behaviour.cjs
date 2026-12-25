@@ -132,6 +132,11 @@ assert.ok(views.edit.includes("proxyHeadersTabLink.textContent = isGrpc ? _('gRP
 	'gRPC mode should update the headers tab label');
 assert.ok(views.sites.includes("openSiteEditModal(site.id)"),
 	'Edit action should open the site form as a modal');
+assert.ok(views.sites.includes("openSiteEditModal(siteId, { reloadOnClose: true })") &&
+	views.sites.includes("openSiteEditModal(result.new_id, { reloadOnClose: true })"),
+	'Add Site and Clone should open the shared edit modal after creation');
+assert.ok(!views.sites.includes("sites/edit', siteId") && !views.sites.includes("sites/edit', result.new_id"),
+	'Add Site and Clone should not redirect to the standalone edit page');
 assert.ok(views.sites.includes("form.querySelector('.nm-site-modal-footer')") &&
 	views.sites.includes("[ form, footer ]"),
 	'site edit modal should hand its footer to the native modal footer slot');

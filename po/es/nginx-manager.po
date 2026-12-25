@@ -1723,8 +1723,8 @@ msgstr "Nginx está en ejecución y listo para atender solicitudes."
 msgid "Nginx is running and your first site passed the configuration test. You can add HTTPS certificates or more sites later."
 msgstr "Nginx está en ejecución y tu primer sitio superó la prueba de configuración. Puedes añadir certificados HTTPS o más sitios más tarde."
 
-msgid "On the next page, set Server Name and Listening Port, then fill the backend, root, or target field that matches the type."
-msgstr "En la página siguiente, define el nombre del servidor y el puerto de escucha, y completa el campo de backend, raíz o destino según el tipo."
+msgid "In the edit dialog, set Server Name and Listening Port, then fill the backend, root, or target field that matches the type."
+msgstr "En el diálogo de edición, define el nombre del servidor y el puerto de escucha, y completa el campo de backend, raíz o destino según el tipo."
 
 msgid "Open Sites"
 msgstr "Abrir Sitios"

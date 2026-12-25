@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.15-r16
+
+- Unify site editing flows on the shared native modal: Add Site and Clone now
+  open the same Edit Site modal after the backend operation succeeds, instead
+  of redirecting to the standalone `/sites/edit/:id` page. Closing without
+  saving reloads the list so newly created/cloned sites remain visible; the
+  direct edit route stays available for compatibility.
+- Update the Sites onboarding copy and zh_Hans/en/es/ru translations to refer
+  to the edit dialog instead of the next page.
+
 ## 1.8.15-r15
 
 - Add Site: fix callSetSite argument drift that shifted the `create` flag and
