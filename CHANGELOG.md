@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.15-r28
+
+- Logs page: place the log size beside the Log Output heading as compact
+  secondary metadata instead of a standalone line above the log area.
+
 ## 1.8.15-r27
 
 - Logs page: use native negative (danger) button styling for Clear and

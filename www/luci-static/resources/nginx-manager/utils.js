@@ -140,7 +140,7 @@ function loadSharedCSS() {
 		var link = E('link', {
 			'id': 'nm-shared-css',
 			'rel': 'stylesheet',
-			'href': L.resource('nginx-manager/nginx-manager.css') + '?v=@PKG_FULL_VERSION@&ui=footer-pm-match-17&credentials=1&files-mobile-cards=6&toolbar-clearance=2&test-panel=4&table-scroll=1&stat-plain=1'
+			'href': L.resource('nginx-manager/nginx-manager.css') + '?v=@PKG_FULL_VERSION@&ui=footer-pm-match-18&credentials=1&files-mobile-cards=6&toolbar-clearance=2&test-panel=4&table-scroll=1&stat-plain=1'
 		});
 		document.head.appendChild(link);
 	}

@@ -141,8 +141,10 @@ return view.extend({
 
 		/* Log Output Section */
 		var logSection = E('div', { 'class': 'cbi-section' });
-		logSection.appendChild(E('h3', { 'id': 'nm-log-output-heading' }, _('Log Output')));
-		logSection.appendChild(sizeLabel);
+		logSection.appendChild(E('div', { 'class': 'nm-log-output-header' }, [
+			E('h3', { 'id': 'nm-log-output-heading' }, _('Log Output')),
+			sizeLabel
+		]));
 
 		var logOutput = E('textarea', {
 			'class': 'cbi-input-textarea nm-log-area is-loading',
