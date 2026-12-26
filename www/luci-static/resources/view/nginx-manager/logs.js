@@ -118,11 +118,11 @@ return view.extend({
 		}, '\u21BB ' + _('Refresh'));
 
 		var clearBtn = E('button', {
-			'class': 'cbi-button cbi-button-reset'
+			'class': 'cbi-button cbi-button-negative'
 		}, '\u2716 ' + _('Clear'));
 
 		var clearAllBtn = E('button', {
-			'class': 'cbi-button cbi-button-reset'
+			'class': 'cbi-button cbi-button-negative'
 		}, '\u2716\u2716 ' + _('Clear All'));
 
 		var sizeLabel = E('span', {

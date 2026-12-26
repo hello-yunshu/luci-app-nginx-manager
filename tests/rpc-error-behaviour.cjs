@@ -213,6 +213,9 @@ assert.ok(views.logs.includes('clearAllModalBtn.disabled = true') &&
 assert.ok(views.nginxManagerCss.includes('.nm-log-filter-field > span') &&
 	views.nginxManagerCss.includes('white-space: nowrap;'),
 	'logs filter labels must not wrap vertically inside the action row');
+assert.ok(views.logs.includes("var clearBtn = E('button', {\n\t\t\t'class': 'cbi-button cbi-button-negative'") &&
+	views.logs.includes("var clearAllBtn = E('button', {\n\t\t\t'class': 'cbi-button cbi-button-negative'"),
+	'logs clear actions should use native negative button styling');
 assert.ok(views.certificates.includes("E('div', { 'class': 'nm-dns-credentials' })") &&
 	views.certificates.includes("'id': 'new-acme-dns-creds-container', 'class': 'nm-dns-credentials'") &&
 	views.nginxManagerCss.includes('.cbi-value-field > .nm-dns-credentials'),
