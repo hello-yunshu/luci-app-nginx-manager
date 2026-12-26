@@ -210,6 +210,9 @@ assert.ok(views.coreConfig.includes("ui.showModal(_('Confirm Save')") &&
 assert.ok(views.logs.includes('clearAllModalBtn.disabled = true') &&
 	views.files.includes("document.body.classList.contains('modal-overlay-active')"),
 	'clear-all and overwrite-upload dialogs should remain consistent');
+assert.ok(views.nginxManagerCss.includes('.nm-log-filter-field > span') &&
+	views.nginxManagerCss.includes('white-space: nowrap;'),
+	'logs filter labels must not wrap vertically inside the action row');
 assert.ok(views.certificates.includes("E('div', { 'class': 'nm-dns-credentials' })") &&
 	views.certificates.includes("'id': 'new-acme-dns-creds-container', 'class': 'nm-dns-credentials'") &&
 	views.nginxManagerCss.includes('.cbi-value-field > .nm-dns-credentials'),

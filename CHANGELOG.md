@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.15-r26
+
+- Logs page: keep filter labels on one line and prevent them from being
+  squeezed into vertical single-character columns inside the shared action row.
+
 ## 1.8.15-r25
 
 - Overview Environment Detection: polish the missing-check presentation with a

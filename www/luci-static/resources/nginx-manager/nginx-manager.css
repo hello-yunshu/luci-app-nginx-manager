@@ -132,8 +132,13 @@
 .nm-log-filter-field {
 	display: inline-flex;
 	align-items: center;
+	flex: 0 0 auto;
 	gap: 0.4rem;
 	min-width: 0;
+}
+.nm-log-filter-field > span {
+	flex: 0 0 auto;
+	white-space: nowrap;
 }
 .nm-log-filter-field > select,
 .nm-log-filter-field > input { min-width: 0; }
@@ -477,7 +482,7 @@ body:has(.floating-toolbar:not(.collapsed)) #maincontent #view:has(.nm-file-tool
 	/* Keep all routes, including the active route on direct links, visible in
 	 * LuCI's native tab strip at phone and narrow tablet widths. */
 	#tabmenu ul.tabs { flex-wrap: wrap; overflow-x: visible; }
-	.nm-log-filter-field { flex: 1 1 15rem; }
+	.nm-log-filter-field { flex: 1 1 15rem; max-width: 100%; }
 	.nm-log-filter-field > select,
 	.nm-log-filter-field > input { flex: 1 1 0; width: auto; max-width: 100%; }
 	.nm-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
