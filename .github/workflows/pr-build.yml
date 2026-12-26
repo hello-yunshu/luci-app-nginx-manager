@@ -209,6 +209,9 @@ jobs:
       - name: Onboarding behaviour test
         run: node tests/onboarding-behaviour.cjs
 
+      - name: RPC error and UI contract test
+        run: node tests/rpc-error-behaviour.cjs
+
       - name: Checkout shared OpenWrt watcher runtime
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:

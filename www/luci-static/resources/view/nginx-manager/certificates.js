@@ -83,13 +83,6 @@ var callAcmeRenew = rpc.declare({
 	expect: {}
 });
 
-var callSetCertAutoRenew = rpc.declare({
-	object: 'nginx_manager',
-	method: 'set_cert_auto_renew',
-	params: ['id', 'enabled'],
-	expect: {}
-});
-
 var callAcmeStatus = rpc.declare({
 	object: 'nginx_manager',
 	method: 'acme_status',
@@ -381,19 +374,6 @@ function requestAcmeRenew(cert) {
 			}, _('Continue'))
 		])
 	]);
-}
-
-function setCertAutoRenew(cert, enabled) {
-	callSetCertAutoRenew(cert.id, enabled ? '1' : '0').then(function(result) {
-		if (result && result.error) {
-			ui.addNotification(null, E('p', {}, rpcError.formatRpcError(result)), 'error');
-			return;
-		}
-		ui.addNotification(null, E('p', {}, enabled ? _('Automatic renewal enabled') : _('Automatic renewal disabled')), 'info');
-		setTimeout(function() { location.reload(); }, 500);
-	}).catch(function(err) {
-		ui.addNotification(null, E('p', {}, _('Failed to update automatic renewal') + ': ' + err), 'error');
-	});
 }
 
 function showEditCertModal(cert) {

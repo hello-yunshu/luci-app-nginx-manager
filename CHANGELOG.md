@@ -1,12 +1,16 @@
 # Changelog
 
-## 1.8.15-r29
+## 1.9.0-r1
 
 - Logs: only include logs that belong to existing managed sites in the
   all-sites view, so deleted sites no longer leave orphan log files visible.
 - Logs: omit empty log headers and return empty content when files are empty
   or a filter matches nothing, so the UI shows its "No log entries found"
   state instead of a bare file banner.
+- Packaging: install the shared `rpc-error.js` and `site-form.js` frontend
+  modules so package installs do not leave page imports unresolved.
+- Cleanup: drop unused certificate auto-renew frontend code, an unused
+  generator helper wrapper, and stale translation entries left by old flows.
 
 ## 1.8.15-r28
 

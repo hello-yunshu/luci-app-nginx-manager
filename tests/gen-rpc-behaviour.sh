@@ -1978,6 +1978,13 @@ SH
 	grep -q "max_backups='20'" "$mkfile" && fail "postinst still backfills max_backups=20"
 	[ "$(grep -c "max_backups='10'" "$mkfile")" -ge 2 ] \
 		|| fail "postinst max_backups defaults are not unified at 10"
+	for asset in "$ROOT"/www/luci-static/resources/nginx-manager/* \
+	             "$ROOT"/www/luci-static/resources/view/nginx-manager/*; do
+		[ -f "$asset" ] || continue
+		rel="${asset#"$ROOT"/}"
+		grep -qF "./${rel}" "$mkfile" \
+			|| fail "Makefile does not install ${rel}"
+	done
 	ok "ACL/Makefile: list_files removed from read ACL, max_backups and release metadata aligned"
 	acl="$ROOT/root/usr/share/rpcd/acl.d/luci-app-nginx-manager.json"
 	grep -q '"exec"' "$acl" && fail "ACL still grants file exec"

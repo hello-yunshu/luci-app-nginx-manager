@@ -20,7 +20,7 @@
 先安装 `nginx-ssl` 或 `nginx-full`；`http2 on;` 需要 nginx 1.25.1+（23.05 自带的 nginx 不支持）。
 
 <!-- release-version:start -->
-当前版本：[v1.8.15-1](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/tag/v1.8.15-1)
+当前版本：[v1.9.0-1](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/tag/v1.9.0-1)
 <!-- release-version:end -->
 
 从 [Releases](https://github.com/hello-yunshu/luci-app-nginx-manager/releases) 选择适配 OpenWrt 版本的包（`Architecture: all`，不区分 CPU 架构），用同一发布的 `sha256sums.txt` 校验。
@@ -31,10 +31,10 @@
 | 25.12.x | 优先使用[签名软件源](https://github.com/hello-yunshu/yun-openwrt-packages/blob/main/docs/INSTALL.md)。直接安装发布 APK 时，请按该 Release 的安装说明操作。 |
 
 <!-- release-download:start -->
-- [Release 页面](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/tag/v1.8.15-1)
-- IPK：[luci-app-nginx-manager_1.8.15-r1_all.ipk](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/download/v1.8.15-1/luci-app-nginx-manager_1.8.15-r1_all.ipk)
-- APK：[luci-app-nginx-manager-1.8.15-r1.apk](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/download/v1.8.15-1/luci-app-nginx-manager-1.8.15-r1.apk)
-- 校验：[sha256sums.txt](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/download/v1.8.15-1/sha256sums.txt)
+- [Release 页面](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/tag/v1.9.0-1)
+- IPK：[luci-app-nginx-manager_1.9.0-r1_all.ipk](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/download/v1.9.0-1/luci-app-nginx-manager_1.9.0-r1_all.ipk)
+- APK：[luci-app-nginx-manager-1.9.0-r1.apk](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/download/v1.9.0-1/luci-app-nginx-manager-1.9.0-r1.apk)
+- 校验：[sha256sums.txt](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/download/v1.9.0-1/sha256sums.txt)
 <!-- release-download:end -->
 
 ## 快速开始

@@ -559,9 +559,6 @@ msgstr "Redirección"
 msgid "Redirect Target"
 msgstr "Destino de la redirección"
 
-msgid "Redirecting"
-msgstr "Redirigiendo"
-
 msgid "Refresh"
 msgstr "Actualizar"
 
@@ -576,9 +573,6 @@ msgstr "Renovar"
 
 msgid "Renewing..."
 msgstr "Renovando..."
-
-msgid "Restoring..."
-msgstr "Restaurando..."
 
 msgid "Restart"
 msgstr "Reiniciar"
@@ -675,9 +669,6 @@ msgstr "Sitio"
 
 msgid "Site Name"
 msgstr "Nombre del sitio"
-
-msgid "Site created, redirecting to edit page..."
-msgstr "Sitio creado; redirigiendo a la página de edición..."
 
 msgid "Site deleted successfully"
 msgstr "Sitio eliminado correctamente"
@@ -828,15 +819,6 @@ msgstr "La renovación manual desactivará la renovación automática. Puedes vo
 
 msgid "Continue"
 msgstr "Continuar"
-
-msgid "Automatic renewal enabled"
-msgstr "Renovación automática activada"
-
-msgid "Automatic renewal disabled"
-msgstr "Renovación automática desactivada"
-
-msgid "Failed to update automatic renewal"
-msgstr "Error al actualizar la renovación automática"
 
 msgid "Failed to update certificate"
 msgstr "Error al actualizar el certificado"
@@ -1312,9 +1294,6 @@ msgstr "Clonar sitio"
 msgid "Clone this site with a new name? The clone will be disabled by default."
 msgstr "¿Clonar este sitio con un nombre nuevo? El clon estará desactivado de forma predeterminada."
 
-msgid "Cloning..."
-msgstr "Clonando..."
-
 msgid "Confirm Overwrite"
 msgstr "Confirmar sobrescritura"
 
@@ -1477,9 +1456,6 @@ msgstr "Guardando..."
 msgid "Security Headers"
 msgstr "Cabeceras de seguridad"
 
-msgid "Site cloned, redirecting to edit page..."
-msgstr "Sitio clonado; redirigiendo a la página de edición..."
-
 msgid "Size"
 msgstr "Tamaño"
 
@@ -1635,9 +1611,6 @@ msgstr "Nginx rechazó la configuración. Corrige los errores siguientes antes d
 
 msgid "Raw output"
 msgstr "Salida original"
-
-msgid "Leave empty to redirect requests arriving on port 80. Requires an SSL certificate."
-msgstr "Déjalo vacío para redirigir las peticiones que llegan al puerto 80. Requiere un certificado SSL."
 
 msgid "A site is created and enabled."
 msgstr "Se ha creado y activado un sitio."

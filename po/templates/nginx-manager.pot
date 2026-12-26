@@ -594,9 +594,6 @@ msgstr ""
 msgid "Redirect Target"
 msgstr ""
 
-msgid "Redirecting"
-msgstr ""
-
 msgid "Refresh"
 msgstr ""
 
@@ -610,9 +607,6 @@ msgid "Renew"
 msgstr ""
 
 msgid "Renewing..."
-msgstr ""
-
-msgid "Restoring..."
 msgstr ""
 
 msgid "Restart"
@@ -709,9 +703,6 @@ msgid "Site"
 msgstr ""
 
 msgid "Site Name"
-msgstr ""
-
-msgid "Site created, redirecting to edit page..."
 msgstr ""
 
 msgid "Site deleted successfully"
@@ -862,15 +853,6 @@ msgid "Manual renewal will disable automatic renewal. You can re-enable it via E
 msgstr ""
 
 msgid "Continue"
-msgstr ""
-
-msgid "Automatic renewal enabled"
-msgstr ""
-
-msgid "Automatic renewal disabled"
-msgstr ""
-
-msgid "Failed to update automatic renewal"
 msgstr ""
 
 msgid "Failed to update certificate"
@@ -1347,9 +1329,6 @@ msgstr ""
 msgid "Clone this site with a new name? The clone will be disabled by default."
 msgstr ""
 
-msgid "Cloning..."
-msgstr ""
-
 msgid "Confirm Overwrite"
 msgstr ""
 
@@ -1512,9 +1491,6 @@ msgstr ""
 msgid "Security Headers"
 msgstr ""
 
-msgid "Site cloned, redirecting to edit page..."
-msgstr ""
-
 msgid "Size"
 msgstr ""
 
@@ -1633,9 +1609,6 @@ msgid "Unable to load sites"
 msgstr ""
 
 msgid "Unable to load status"
-msgstr ""
-
-msgid "Leave empty to redirect requests arriving on port 80. Requires an SSL certificate."
 msgstr ""
 
 msgid "A site is created and enabled."

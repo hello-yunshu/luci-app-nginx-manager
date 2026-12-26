@@ -24,3 +24,5 @@ tmp/
 sha256sums.txt
 
 luci-app-nginx-manager-plan(1).md
+__pycache__/
+*.pyc

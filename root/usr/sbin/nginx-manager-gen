@@ -1708,11 +1708,6 @@ _restore_directives_in_file() {
 	fi
 }
 
-_restore_template_directives() {
-	_restore_directives_in_file "/etc/nginx/uci.conf.template" || return 1
-	_restore_directives_in_file "/etc/nginx/uci.conf" || return 1
-}
-
 generate_global_conf() {
 	local output_file="${BUILD_DIR}/00-global.conf"
 	local max_body keepalive gzip

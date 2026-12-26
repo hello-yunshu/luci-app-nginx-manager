@@ -651,9 +651,6 @@ msgstr "重定向"
 msgid "Redirect Target"
 msgstr "重定向目标"
 
-msgid "Redirecting"
-msgstr "正在跳转"
-
 msgid "Refresh"
 msgstr "刷新"
 
@@ -674,9 +671,6 @@ msgstr "续期"
 
 msgid "Renewing..."
 msgstr "正在续期..."
-
-msgid "Restoring..."
-msgstr "正在恢复..."
 
 msgid "Restart"
 msgstr "重启"
@@ -776,9 +770,6 @@ msgstr "站点"
 
 msgid "Site Name"
 msgstr "站点名称"
-
-msgid "Site created, redirecting to edit page..."
-msgstr "站点已创建，正在跳转到编辑页面..."
 
 msgid "Site deleted successfully"
 msgstr "站点已删除"
@@ -959,15 +950,6 @@ msgstr "手动续期将关闭自动续期。之后可通过编辑重新开启。
 
 msgid "Continue"
 msgstr "继续"
-
-msgid "Automatic renewal enabled"
-msgstr "已开启自动续期"
-
-msgid "Automatic renewal disabled"
-msgstr "已关闭自动续期"
-
-msgid "Failed to update automatic renewal"
-msgstr "更新自动续期失败"
 
 msgid "Failed to update certificate"
 msgstr "证书更新失败"
@@ -1245,14 +1227,8 @@ msgstr "克隆站点"
 msgid "Clone this site with a new name? The clone will be disabled by default."
 msgstr "为站点创建一个新名称的副本？副本默认会被禁用。"
 
-msgid "Cloning..."
-msgstr "正在克隆..."
-
 msgid "Clone"
 msgstr "克隆"
-
-msgid "Site cloned, redirecting to edit page..."
-msgstr "站点已克隆，正在跳转到编辑页面..."
 
 msgid "e.g. my-cert"
 msgstr "例如 my-cert"
@@ -1646,9 +1622,6 @@ msgstr "Nginx 拒绝了该配置，请先修正下面的错误再重载。"
 
 msgid "Raw output"
 msgstr "原始输出"
-
-msgid "Leave empty to redirect requests arriving on port 80. Requires an SSL certificate."
-msgstr "留空时从 80 端口跳转；需要已选择 SSL 证书。"
 
 msgid "A site is created and enabled."
 msgstr "站点已创建并启用。"

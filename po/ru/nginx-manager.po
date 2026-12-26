@@ -541,9 +541,6 @@ msgstr "Перенаправление"
 msgid "Redirect Target"
 msgstr "Цель перенаправления"
 
-msgid "Redirecting"
-msgstr "Перенаправление"
-
 msgid "Refresh"
 msgstr "Обновить"
 
@@ -558,9 +555,6 @@ msgstr "Обновить"
 
 msgid "Renewing..."
 msgstr "Обновление..."
-
-msgid "Restoring..."
-msgstr "Восстановление..."
 
 msgid "Restart"
 msgstr "Перезапустить"
@@ -657,9 +651,6 @@ msgstr "Сайт"
 
 msgid "Site Name"
 msgstr "Имя сайта"
-
-msgid "Site created, redirecting to edit page..."
-msgstr "Сайт создан, перенаправление на страницу редактирования..."
 
 msgid "Site deleted successfully"
 msgstr "Сайт успешно удален"
@@ -825,15 +816,6 @@ msgstr "Продление вручную отключит автоматиче�
 
 msgid "Continue"
 msgstr "Продолжить"
-
-msgid "Automatic renewal enabled"
-msgstr "Автоматическое обновление включено"
-
-msgid "Automatic renewal disabled"
-msgstr "Автоматическое обновление отключено"
-
-msgid "Failed to update automatic renewal"
-msgstr "Не удалось обновить автоматическое продление."
 
 msgid "Failed to update certificate"
 msgstr "Не удалось обновить сертификат"
@@ -1090,14 +1072,8 @@ msgstr "Клонировать сайт"
 msgid "Clone this site with a new name? The clone will be disabled by default."
 msgstr "Клонировать этот сайт под новым именем? По умолчанию клон будет отключен."
 
-msgid "Cloning..."
-msgstr "Клонирование..."
-
 msgid "Clone"
 msgstr "Клонировать"
-
-msgid "Site cloned, redirecting to edit page..."
-msgstr "Сайт клонирован, перенаправление на страницу редактирования..."
 
 msgid "e.g. my-cert"
 msgstr "например мой сертификат"
@@ -1635,9 +1611,6 @@ msgstr "Не удалось загрузить список сайтов"
 
 msgid "Unable to load status"
 msgstr "Не удалось загрузить состояние"
-
-msgid "Leave empty to redirect requests arriving on port 80. Requires an SSL certificate."
-msgstr "Оставьте пустым для перенаправления запросов с порта 80. Требуется SSL-сертификат."
 
 msgid "A site is created and enabled."
 msgstr "Сайт создан и включён."
