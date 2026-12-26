@@ -323,7 +323,7 @@ STUBS
 		&& fail "disabled site emitted an HTTP listen block"
 	# config_foreach walks an unordered set; whichever site is generated first
 	# owns the redirect, so only the totals and per-owner consistency matter.
-	redir_owners="$(grep -l '^    return 301 ' "$MANAGED_DIR/sites/first_https.conf" "$MANAGED_DIR/sites/second_https.conf" | wc -l)"
+	redir_owners="$(grep -l '^    return 301 ' "$MANAGED_DIR/sites/first_https.conf" "$MANAGED_DIR/sites/second_https.conf" | wc -l | tr -d ' ')"
 	[ "${redir_owners}" = "1" ] \
 		|| fail "shared-domain redirect emitted in ${redir_owners} files (expected 1)"
 	if grep -q '^    return 301 ' "$MANAGED_DIR/sites/first_https.conf"; then
@@ -737,7 +737,7 @@ EOF
 	# Two explicit owners: deterministic lexical winner + warning.
 	UCI_STORE[nginx_manager.v6_auto.redirect_owner]="1"
 	generate_all || fail "generate_all failed with duplicate explicit owners"
-	redirect_count="$(grep -l '^    return 301 ' "$MANAGED_DIR/sites/v6_auto.conf" "$MANAGED_DIR/sites/v6_owner.conf" | wc -l)"
+	redirect_count="$(grep -l '^    return 301 ' "$MANAGED_DIR/sites/v6_auto.conf" "$MANAGED_DIR/sites/v6_owner.conf" | wc -l | tr -d ' ')"
 	[ "${redirect_count}" = "1" ] || fail "duplicate explicit owners emitted ${redirect_count} redirects"
 	grep -q 'Multiple sites request HTTP redirect ownership' "$TMP/gen.log" \
 		|| fail "duplicate explicit owners did not log a warning"
@@ -936,7 +936,7 @@ server { listen 127.0.0.1:8181; server_name second.example.com; }'
 			IN_custom_server_block IN_redirect_target IN_enabled IN_proxy_connect_timeout \
 			IN_proxy_read_timeout IN_proxy_send_timeout IN_create IN_path IN_target \
 			IN_dir IN_content IN_perms IN_type IN_cert_path IN_key_path \
-			IN_domain IN_cert_content IN_key_content 2>/dev/null || true
+			IN_domain IN_cert_content IN_key_content IN_lines IN_filter IN_site 2>/dev/null || true
 	}
 
 	# handle_set_site mutates the UCI stubs, so it must run in this shell:
@@ -1020,6 +1020,67 @@ server { listen 127.0.0.1:8181; server_name second.example.com; }'
 	[ "$log_path" = "/var/log/nginx/my_site_example_com.error.log" ] \
 		|| fail "resolve_log_paths does not use the section id: $log_path"
 	ok "B3: RPC config_path/log paths match the generator naming"
+
+	# --- Logs: all-sites ignores deleted sites and empty files --------------
+	mkdir -p "$TMP/nginx-logs"
+	NGINX_LOG_DIR="$TMP/nginx-logs"
+	printf 'G' > "$TMP/nginx-logs/error.log"
+	printf 'A' > "$TMP/nginx-logs/active.error.log"
+	printf '' > "$TMP/nginx-logs/empty.error.log"
+	printf 'DDD' > "$TMP/nginx-logs/deleted.error.log"
+	uci_reset
+	UCI_TYPE[nginx_manager.active]="site"
+	UCI_TYPE[nginx_manager.empty]="site"
+
+	log_paths="$(resolve_log_paths error "")"
+	case "$log_paths" in
+		*"$TMP/nginx-logs/error.log"*) ;;
+		*) fail "all-sites log paths dropped the global error log: $log_paths" ;;
+	esac
+	case "$log_paths" in
+		*"$TMP/nginx-logs/active.error.log"*) ;;
+		*) fail "all-sites log paths dropped an existing site log: $log_paths" ;;
+	esac
+	case "$log_paths" in
+		*"$TMP/nginx-logs/deleted.error.log"*) fail "all-sites log paths kept a deleted site log: $log_paths" ;;
+	esac
+
+	IN_type="error"; IN_lines="200"; IN_filter=""; IN_site=""
+	log_out="$(handle_get_logs)"
+	printf '%s\n' "$log_out" | grep -qx 'G' \
+		|| fail "get_logs missed the global error content: $log_out"
+	printf '%s\n' "$log_out" | grep -qx 'A' \
+		|| fail "get_logs missed an existing site log content: $log_out"
+	printf '%s\n' "$log_out" | grep -q 'deleted.error.log' \
+		&& fail "get_logs included a deleted site log"
+	printf '%s\n' "$log_out" | grep -q "==> $TMP/nginx-logs/empty.error.log <==" \
+		&& fail "get_logs emitted a bare header for an empty log"
+
+	IN_type="error"; IN_lines="200"; IN_filter=""; IN_site=""
+	log_size_out="$(handle_get_log_size)"
+	printf '%s\n' "$log_size_out" | grep -qx 'size=2' \
+		|| fail "get_log_size counted deleted or empty logs: $log_size_out"
+
+	printf '' > "$TMP/nginx-logs/error.log"
+	printf '' > "$TMP/nginx-logs/active.error.log"
+	IN_type="error"; IN_lines="200"; IN_filter=""; IN_site=""
+	log_out="$(handle_get_logs)"
+	printf '%s\n' "$log_out" | grep -qx 'content=' \
+		|| fail "all-empty logs should return empty content: $log_out"
+	case "$log_out" in
+		*'==>'*) fail "all-empty logs emitted a bare header: $log_out" ;;
+	esac
+
+	printf 'NEEDLE\n' > "$TMP/nginx-logs/active.error.log"
+	IN_type="error"; IN_lines="200"; IN_filter="MISSING"; IN_site="active"
+	log_out="$(handle_get_logs)"
+	printf '%s\n' "$log_out" | grep -qx 'content=' \
+		|| fail "filter with no matches should return empty content: $log_out"
+	case "$log_out" in
+		*'==>'*) fail "filter with no matches emitted a bare header: $log_out" ;;
+	esac
+	NGINX_LOG_DIR="/var/log/nginx"
+	ok "Logs: all-sites excludes deleted sites and empty logs return no header"
 
 	# --- RPC site lifecycle: set/update/enable/disable/delete ------------
 	uci_reset

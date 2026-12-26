@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.15-r29
+
+- Logs: only include logs that belong to existing managed sites in the
+  all-sites view, so deleted sites no longer leave orphan log files visible.
+- Logs: omit empty log headers and return empty content when files are empty
+  or a filter matches nothing, so the UI shows its "No log entries found"
+  state instead of a bare file banner.
+
 ## 1.8.15-r28
 
 - Logs page: place the log size beside the Log Output heading as compact

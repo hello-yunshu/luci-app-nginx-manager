@@ -9,6 +9,7 @@ MANAGED_DIR=""
 CERT_DIR=""
 BACKUP_DIR=""
 NGINX_MANAGER_GEN="/usr/sbin/nginx-manager-gen"
+NGINX_LOG_DIR="/var/log/nginx"
 NGINX_CONF_PATH=""
 ACME_CHALLENGE_DIR="/var/run/acme/challenge"
 # Deliberately outside MANAGED_DIR: nginx-manager-gen rewrites the managed tree
@@ -1481,18 +1482,22 @@ handle_get_logs() {
 	for log_path in ${log_paths}; do
 		[ -f "${log_path}" ] || continue
 		found="1"
+		local log_output
+		if [ -n "${filter}" ]; then
+			log_output="$(tail -n "${lines}" "${log_path}" | grep -F "${filter}" || true)"
+		else
+			log_output="$(tail -n "${lines}" "${log_path}" || true)"
+		fi
+		# An existing but empty log (or a filter that matched nothing) must not
+		# emit a bare "==> path <==" header; the UI shows its empty state instead.
+		[ -n "${log_output}" ] || continue
 		if [ -n "${content}" ]; then
 			content="${content}
 "
 		fi
 		content="${content}==> ${log_path} <=="
-		if [ -n "${filter}" ]; then
-			content="${content}
-$(tail -n "${lines}" "${log_path}" | grep -F "${filter}" || true)"
-		else
-			content="${content}
-$(tail -n "${lines}" "${log_path}")"
-		fi
+		content="${content}
+${log_output}"
 	done
 
 	if [ "${found}" != "1" ]; then
@@ -1508,10 +1513,21 @@ $(tail -n "${lines}" "${log_path}")"
 	json_dump
 }
 
+log_belongs_to_existing_site() {
+	local log_file="$1"
+	local suffix="$2"
+	local site_id
+
+	site_id="${log_file##*/}"
+	site_id="${site_id%"${suffix}"}"
+	validate_uci_id "${site_id}" || return 1
+	[ "$(uci -q get "nginx_manager.${site_id}")" = "site" ]
+}
+
 resolve_log_paths() {
 	local log_type="$1"
 	local site="$2"
-	local log_path found
+	local log_path log_suffix
 
 	# Log files are named after the UCI section id, matching the generator.
 	# The display name may contain dots or spaces and is not a safe path part.
@@ -1522,28 +1538,30 @@ resolve_log_paths() {
 	case "${log_type}" in
 		error)
 			if [ -n "${site}" ]; then
-				echo "/var/log/nginx/${site}.error.log"
+				echo "${NGINX_LOG_DIR}/${site}.error.log"
 			else
-				found="0"
-				for log_path in /var/log/nginx/error.log /var/log/nginx/*.error.log; do
+				log_suffix=".error.log"
+				for log_path in "${NGINX_LOG_DIR}/error.log" "${NGINX_LOG_DIR}"/*.error.log; do
 					[ -f "${log_path}" ] || continue
+					if [ "${log_path}" != "${NGINX_LOG_DIR}/error.log" ]; then
+						log_belongs_to_existing_site "${log_path}" "${log_suffix}" || continue
+					fi
 					echo "${log_path}"
-					found="1"
 				done
-				[ "${found}" = "1" ] || true
 			fi
 			;;
 		access)
 			if [ -n "${site}" ]; then
-				echo "/var/log/nginx/${site}.access.log"
+				echo "${NGINX_LOG_DIR}/${site}.access.log"
 			else
-				found="0"
-				for log_path in /var/log/nginx/access.log /var/log/nginx/*.access.log; do
+				log_suffix=".access.log"
+				for log_path in "${NGINX_LOG_DIR}/access.log" "${NGINX_LOG_DIR}"/*.access.log; do
 					[ -f "${log_path}" ] || continue
+					if [ "${log_path}" != "${NGINX_LOG_DIR}/access.log" ]; then
+						log_belongs_to_existing_site "${log_path}" "${log_suffix}" || continue
+					fi
 					echo "${log_path}"
-					found="1"
 				done
-				[ "${found}" = "1" ] || true
 			fi
 			;;
 		*)
@@ -1601,8 +1619,8 @@ handle_clear_logs() {
 handle_clear_all_logs() {
 	local cleared=0
 	local paths=""
-	for log_path in /var/log/nginx/access.log /var/log/nginx/*.access.log \
-	                /var/log/nginx/error.log /var/log/nginx/*.error.log; do
+	for log_path in "${NGINX_LOG_DIR}/access.log" "${NGINX_LOG_DIR}"/*.access.log \
+	                "${NGINX_LOG_DIR}/error.log" "${NGINX_LOG_DIR}"/*.error.log; do
 		[ -f "${log_path}" ] || continue
 		printf '' > "${log_path}" || continue
 		paths="${paths:+${paths},}${log_path}"
