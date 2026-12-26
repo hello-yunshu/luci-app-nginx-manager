@@ -2156,3 +2156,15 @@ msgstr "自定义指令"
 
 msgid "Proxy"
 msgstr "代理"
+
+msgid "Copy"
+msgstr "复制"
+
+msgid "Copied"
+msgstr "已复制"
+
+msgid "Copy failed"
+msgstr "复制失败"
+
+msgid "Copy technical details"
+msgstr "复制技术详情"

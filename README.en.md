@@ -11,16 +11,16 @@ Manage Nginx sites, TLS certificates, and logs in OpenWrt LuCI. Changes are chec
 Install `nginx-ssl` or `nginx-full` first; `http2 on;` requires nginx 1.25.1+ (the nginx shipped with 23.05 is too old).
 
 <!-- release-version:start -->
-Current version: [v1.9.0-1](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/tag/v1.9.0-1)
+Current version: [v1.9.1-1](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/tag/v1.9.1-1)
 <!-- release-version:end -->
 
 Select the package for your OpenWrt release from [Releases](https://github.com/hello-yunshu/luci-app-nginx-manager/releases) (the package is architecture-independent, `Architecture: all`) and verify it against the release checksums. Use `opkg install ./luci-app-nginx-manager_*.ipk` on OpenWrt 24.10.x. On 25.12.x, use the [signed Yun feed](https://github.com/hello-yunshu/yun-openwrt-packages/blob/main/docs/INSTALL.md) or follow the selected release's APK instructions.
 
 <!-- release-download:start -->
-- [Release page](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/tag/v1.9.0-1)
-- IPK: [luci-app-nginx-manager_1.9.0-r1_all.ipk](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/download/v1.9.0-1/luci-app-nginx-manager_1.9.0-r1_all.ipk)
-- APK: [luci-app-nginx-manager-1.9.0-r1.apk](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/download/v1.9.0-1/luci-app-nginx-manager-1.9.0-r1.apk)
-- Checksums: [sha256sums.txt](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/download/v1.9.0-1/sha256sums.txt)
+- [Release page](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/tag/v1.9.1-1)
+- IPK: [luci-app-nginx-manager_1.9.1-r1_all.ipk](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/download/v1.9.1-1/luci-app-nginx-manager_1.9.1-r1_all.ipk)
+- APK: [luci-app-nginx-manager-1.9.1-r1.apk](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/download/v1.9.1-1/luci-app-nginx-manager-1.9.1-r1.apk)
+- Checksums: [sha256sums.txt](https://github.com/hello-yunshu/luci-app-nginx-manager/releases/download/v1.9.1-1/sha256sums.txt)
 <!-- release-download:end -->
 
 ## Get started

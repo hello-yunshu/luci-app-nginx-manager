@@ -164,8 +164,8 @@ function acmeModeLabel(cert) {
 
 function showAcmeTaskModal(cert) {
 	var statusNode = E('span', { 'class': certStatusClass(cert.status) }, certStatusText(cert.status));
-	var commandNode = E('pre', { 'class': 'nm-code-block' }, _('Loading...'));
-	var detailNode = E('pre', { 'class': 'nm-code-block' }, '');
+	var commandNode = E('pre', { 'class': 'nm-code-block nm-tech-pre' }, _('Loading...'));
+	var detailNode = E('pre', { 'class': 'nm-code-block nm-tech-pre' }, '');
 	var logNode = E('textarea', {
 		'class': 'cbi-input-textarea nm-log-area is-loading',
 		'rows': 20,
@@ -222,11 +222,11 @@ function showAcmeTaskModal(cert) {
 		]),
 		E('div', { 'class': 'cbi-value' }, [
 			E('label', { 'class': 'cbi-value-title' }, _('Command')),
-			E('div', { 'class': 'cbi-value-field' }, commandNode)
+			E('div', { 'class': 'cbi-value-field' }, utils.codePanel(commandNode))
 		]),
 		E('div', { 'class': 'cbi-value' }, [
 			E('label', { 'class': 'cbi-value-title' }, _('Output')),
-			E('div', { 'class': 'cbi-value-field' }, detailNode)
+			E('div', { 'class': 'cbi-value-field' }, utils.codePanel(detailNode))
 		]),
 		E('div', { 'class': 'cbi-value' }, [
 			E('label', { 'class': 'cbi-value-title' }, _('Recent ACME Log')),

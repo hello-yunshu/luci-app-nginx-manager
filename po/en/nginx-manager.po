@@ -2156,3 +2156,15 @@ msgstr "Custom Directives"
 
 msgid "Proxy"
 msgstr "Proxy"
+
+msgid "Copy"
+msgstr "Copy"
+
+msgid "Copied"
+msgstr "Copied"
+
+msgid "Copy failed"
+msgstr "Copy failed"
+
+msgid "Copy technical details"
+msgstr "Copy technical details"

@@ -724,9 +724,11 @@ return view.extend({
 				' ',
 				envSummaryStatus
 			]),
-			envAlertHost,
-			envTable,
-			envErrorHost
+			E('div', { 'class': 'nm-env-body' }, [
+				envAlertHost,
+				envTable,
+				envErrorHost
+			])
 		]);
 		renderEnvTable({});
 		container.appendChild(envSection);

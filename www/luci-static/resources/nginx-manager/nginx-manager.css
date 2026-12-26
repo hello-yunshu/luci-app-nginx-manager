@@ -183,15 +183,39 @@
 	margin-bottom: calc(var(--spacing, .25rem) * 6);
 }
 #maincontent .nm-overview-control-section > h3 { margin-top: 0; }
-/* Overview diagnostics use native <details>/<summary> disclosure. */
+/* Overview diagnostics use native <details>/<summary> disclosure in the same
+ * compact card style as the technical-details blocks. */
+.cbi-section.nm-disclosure {
+	border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+	border-radius: .45rem;
+	background: color-mix(in srgb, currentColor 3%, transparent);
+	overflow: hidden;
+	margin-block-start: .5rem;
+}
 .cbi-section.nm-disclosure > summary {
-	cursor: pointer;
-	padding: 0.25rem 0;
-	font-weight: 600;
-	line-height: 1.5;
+	display: flex; align-items: center; gap: .4rem;
+	min-height: 32px; padding: .28rem .6rem;
+	cursor: pointer; list-style: none;
+	font-size: .76rem; font-weight: 500; line-height: 1.4; opacity: .82;
+	overflow-wrap: anywhere;
+}
+.cbi-section.nm-disclosure > summary::-webkit-details-marker { display: none; }
+.cbi-section.nm-disclosure > summary::marker { content: ''; }
+.cbi-section.nm-disclosure > summary::before {
+	content: ''; flex: 0 0 auto; width: 0; height: 0;
+	border-top: .22rem solid transparent;
+	border-bottom: .22rem solid transparent;
+	border-left: .34rem solid currentColor; opacity: .66;
+	transition: transform .15s;
+}
+.cbi-section.nm-disclosure[open] > summary::before { transform: rotate(90deg); }
+.cbi-section.nm-disclosure > summary:hover {
+	opacity: 1;
+	background: color-mix(in srgb, currentColor 4%, transparent);
 }
 .cbi-section.nm-disclosure[open] > summary {
-	margin-bottom: calc(var(--spacing, .25rem) * 3);
+	margin-bottom: 0;
+	border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent);
 }
 .cbi-section.nm-disclosure > summary > .label,
 .cbi-section.nm-disclosure > summary > .nm-env-status {
@@ -211,9 +235,12 @@
 .cbi-section.nm-disclosure > summary > .nm-env-status {
 	font-size: 0.9em;
 }
-.cbi-section.nm-disclosure > .nm-env-notice:not(:empty) {
-	margin-bottom: calc(var(--spacing, .25rem) * 3);
+.cbi-section.nm-disclosure > .nm-env-body {
+	display: flex; flex-direction: column; gap: .5rem;
+	padding: .5rem .6rem .55rem;
 }
+.cbi-section.nm-disclosure > .nm-env-body > .nm-overview-detail-table { margin: 0; }
+.cbi-section.nm-disclosure .nm-env-notice:empty { display: none; }
 .nm-env-notice > .alert-message { margin: 0; }
 .nm-env-notice > .alert-message p:last-child { margin-bottom: 0; }
 
@@ -577,6 +604,81 @@ body:has(.floating-toolbar:not(.collapsed)) #maincontent #view:has(.nm-file-tool
 /* The details disclosure is plugin-owned and needs a comfortable touch target. */
 #view .alert-message details > summary { display: flex; align-items: center; min-height: 32px; }
 
+/* 技术详情：与兄弟插件一致的紧凑卡片式折叠区块，收起时低干扰，
+ * 展开后代码与复制按钮并排，避免原生大按钮单独占一行。 */
+.nm-error-details,
+.nm-tech-card {
+	border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+	border-radius: .45rem;
+	background: color-mix(in srgb, currentColor 3%, transparent);
+	overflow: hidden;
+	margin-block-start: .5rem;
+}
+.nm-error-details > summary {
+	display: flex; align-items: center; gap: .4rem;
+	min-height: 32px; padding: .28rem .6rem;
+	cursor: pointer; list-style: none;
+	font-size: .76rem; font-weight: 500; line-height: 1.4; opacity: .82;
+	overflow-wrap: anywhere;
+}
+.nm-error-details > summary::-webkit-details-marker { display: none; }
+.nm-error-details > summary::marker { content: ''; }
+.nm-error-details > summary::before {
+	content: ''; flex: 0 0 auto; width: 0; height: 0;
+	border-top: .22rem solid transparent;
+	border-bottom: .22rem solid transparent;
+	border-left: .34rem solid currentColor; opacity: .66;
+	transition: transform .15s;
+}
+.nm-error-details[open] > summary::before { transform: rotate(90deg); }
+.nm-error-details > summary:hover {
+	opacity: 1;
+	background: color-mix(in srgb, currentColor 4%, transparent);
+}
+.nm-error-details[open] > summary { border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
+.nm-error-details .nm-tech-panel,
+.nm-tech-card .nm-tech-panel {
+	display: flex; align-items: flex-start; gap: .5rem;
+	padding: .5rem .6rem .55rem;
+}
+.nm-error-details .nm-tech-pre,
+.nm-tech-card .nm-tech-pre {
+	flex: 1 1 auto; min-width: 0;
+	margin: 0; padding: 0; max-height: 12em;
+	background: transparent; border: 0;
+	font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+	font-size: .72rem; line-height: 1.55;
+	white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.nm-tech-card .nm-code-block {
+	max-height: 20em; margin: 0; padding: 0;
+	border: 0; border-radius: 0; background: transparent;
+	white-space: pre-wrap; word-break: break-all;
+}
+.nm-error-details .nm-tech-copy,
+.nm-tech-card .nm-tech-copy {
+	flex: 0 0 auto;
+	padding: .12rem .5rem; min-height: 1.65rem; height: auto;
+	min-width: 3.2em; text-align: center;
+	font-size: .7rem; line-height: 1.4; white-space: nowrap;
+}
+.nm-error-details .nm-tech-stack {
+	flex-direction: column; align-items: stretch; gap: 0;
+}
+.nm-error-details .nm-tech-stack > .nm-test-list { margin: 0; min-width: 0; }
+.nm-copy-source {
+	position: fixed;
+	left: -9999px;
+	top: 0;
+	opacity: 0;
+}
+@media screen and (max-width: 420px) {
+	.nm-error-details .nm-tech-panel,
+	.nm-tech-card .nm-tech-panel { flex-wrap: wrap; gap: .35rem; }
+	.nm-error-details .nm-tech-copy,
+	.nm-tech-card .nm-tech-copy { margin-inline-start: auto; }
+}
+
 /* Shared Yunshu OpenWrt plugin footer. Keep this block identical across
  * sibling LuCI plugins so every page shows the same version bar. */
 .ys-tool-footer {
@@ -761,15 +863,7 @@ body:has(.ys-tool-footer) > footer {
 	overflow-wrap: anywhere;
 }
 /* 逐字原文折叠：与面板里的归类明细互补，需要时展开复制 */
-.nm-test-raw { margin-top: calc(var(--spacing, .25rem) * 4); }
-.nm-test-raw > summary { cursor: pointer; }
-.nm-test-raw > pre {
-	margin: calc(var(--spacing, .25rem) * 2) 0 0;
-	overflow-x: auto;
-	white-space: pre;
-	font-family: var(--font-mono);
-	font-size: .85em;
-}
+/* Raw output now uses the shared .nm-error-details card (technicalDetails). */
 /* 窄屏（与共享表头规则同一 600px 断点）：路径改到正文下一行，
  * 避免三列布局在小容器里把消息挤成两行、路径又贴最右的松散感。 */
 @media (max-width: 600px) {

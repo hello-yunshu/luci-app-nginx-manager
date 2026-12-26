@@ -239,6 +239,66 @@ function renderWithFooter(rendered, options) {
 
 /* RPC 失败时的页内错误面板：标题 + 可读说明 + 折叠的技术详情。
  * 原始异常同时由调用方的 console.error 留在控制台。 */
+function copyText(text) {
+	if (navigator.clipboard && navigator.clipboard.writeText)
+		return navigator.clipboard.writeText(text).catch(function() { return copyTextFallback(text); });
+	return copyTextFallback(text);
+}
+
+function copyTextFallback(text) {
+	return Promise.resolve().then(function() {
+		var area = E('textarea', { 'class': 'nm-copy-source' }, text);
+		document.body.appendChild(area);
+		try {
+			area.select();
+			if (!document.execCommand('copy'))
+				throw new Error('copy rejected');
+			return true;
+		} finally {
+			document.body.removeChild(area);
+		}
+	});
+}
+
+function copyButton(text, label, extraClass) {
+	var defaultLabel = label || _('Copy');
+	var button = E('button', {
+		'class': 'cbi-button' + (extraClass ? ' ' + extraClass : ''),
+		'type': 'button',
+		'aria-label': _('Copy technical details')
+	}, defaultLabel);
+	if (button && typeof button.addEventListener === 'function') button.addEventListener('click', function() {
+		var value = typeof text === 'function' ? text() : text;
+		copyText(String(value == null ? '' : value)).then(function() {
+			button.textContent = _('Copied');
+			window.setTimeout(function() { button.textContent = defaultLabel; }, 1500);
+		}).catch(function() {
+			button.textContent = _('Copy failed');
+			window.setTimeout(function() { button.textContent = defaultLabel; }, 1500);
+		});
+	});
+	return button;
+}
+
+function codePanel(node) {
+	return E('div', { 'class': 'nm-tech-card' }, [
+		E('div', { 'class': 'nm-tech-panel' }, [
+			node,
+			copyButton(function() { return node.textContent; }, _('Copy'), 'nm-tech-copy')
+		])
+	]);
+}
+
+function technicalDetails(text, title) {
+	return E('details', { 'class': 'nm-error-details' }, [
+		E('summary', {}, title || _('Technical details')),
+		E('div', { 'class': 'nm-tech-panel' }, [
+			E('pre', { 'class': 'nm-tech-pre' }, text),
+			copyButton(text, _('Copy'), 'nm-tech-copy')
+		])
+	]);
+}
+
 function errorPanel(title, message, error) {
 	var text = getErrorMessage(error);
 	var children = [
@@ -247,10 +307,7 @@ function errorPanel(title, message, error) {
 	];
 
 	if (text)
-		children.push(E('details', {}, [
-			E('summary', {}, _('Technical details')),
-			E('pre', {}, text)
-		]));
+		children.push(technicalDetails(text));
 
 	return E('div', { 'class': 'alert-message danger', 'role': 'alert' }, children);
 }
@@ -259,10 +316,7 @@ function showErrorModal(title, message, details) {
 	var text = getErrorMessage(details);
 	var box = E('div', { 'class': 'alert-message danger nm-modal-error', 'role': 'alert' }, [
 		message ? E('p', {}, message) : '',
-		text ? E('details', {}, [
-			E('summary', {}, _('Technical details')),
-			E('pre', {}, text)
-		]) : ''
+		text ? technicalDetails(text) : ''
 	]);
 	ui.showModal(title, [
 		box,
@@ -385,16 +439,16 @@ function testOutputPanel(output) {
 		children.push(renderTestEntries(info.errors));
 
 	if (info.warnings.length) {
-		children.push(E('details', {}, [
+		children.push(E('details', { 'class': 'nm-error-details nm-test-details' }, [
 			E('summary', {}, _('Warnings') + ' (' + info.warnings.length + ')'),
-			renderTestEntries(info.warnings)
+			E('div', { 'class': 'nm-tech-panel nm-tech-stack' }, [ renderTestEntries(info.warnings) ])
 		]));
 	}
 
 	if (info.notices.length) {
-		children.push(E('details', {}, [
+		children.push(E('details', { 'class': 'nm-error-details nm-test-details' }, [
 			E('summary', {}, _('Notices') + ' (' + info.notices.length + ')'),
-			renderTestEntries(info.notices)
+			E('div', { 'class': 'nm-tech-panel nm-tech-stack' }, [ renderTestEntries(info.notices) ])
 		]));
 	}
 
@@ -425,10 +479,7 @@ function stripTestDiagnostics(output) {
 
 /* 逐字原文收进折叠：需要复制、核对时间戳或 PID 时再展开。 */
 function rawOutputDetails(output) {
-	return E('details', { 'class': 'nm-test-raw' }, [
-		E('summary', {}, _('Raw output')),
-		E('pre', {}, String(output || ''))
-	]);
+	return technicalDetails(String(output || ''), _('Raw output'));
 }
 
 /* 弹窗正文统一编排：结论面板置顶（诊断明细折叠），编辑器只放正文，
@@ -1094,6 +1145,7 @@ return baseclass.extend({
 	loadSharedCSS: loadSharedCSS,
 	errorPanel: errorPanel,
 	showErrorModal: showErrorModal,
+	codePanel: codePanel,
 	clearModalNotification: clearModalNotification,
 	classifyTestOutput: classifyTestOutput,
 	testOutputPanel: testOutputPanel,

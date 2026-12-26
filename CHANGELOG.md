@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.1-r1
+
+- Unify technical-details cards and one-click copy for raw errors and diagnostic output across Certificates and Overview, and add the missing English and Simplified Chinese strings.
+- Bump `VERSION` to 1.9.1 and reset the package release to `1.9.1-r1`.
+
 ## 1.9.0-r2
 
 - Add Site: keep HTTP→HTTPS redirect enabled by default again when creating a
