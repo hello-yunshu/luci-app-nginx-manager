@@ -616,13 +616,12 @@ async function addSiteCreateScenario(browser) {
 		await page.locator('#new-site-domain').fill('add-gate.example.com');
 		await page.locator('#new-site-proxy-pass').fill('http://127.0.0.1:8080');
 		await createButton.click();
-		await page.waitForURL(new RegExp('/nginx-manager/sites/edit/' + siteId), { timeout: 30000 }).catch(async function() {
-			// Some LuCI versions keep the route without the trailing id in the path.
-			await page.waitForFunction(function(id) {
-				var input = document.getElementById('opt-name');
-				return input && input.value && window.location.href.indexOf('sites/edit') >= 0;
-			}, siteId, { timeout: 30000 });
-		});
+		// Create opens the edit modal in place of the create dialog instead of
+		// navigating to /sites/edit/<id>, so wait for the edit form to replace it.
+		await page.waitForFunction(function() {
+			var input = document.getElementById('opt-name');
+			return input && input.value === 'ui-gate-added' && !document.getElementById('new-site-name');
+		}, null, { timeout: 30000 });
 		await page.waitForSelector('#opt-name', { timeout: 15000 });
 		await page.waitForFunction(function() {
 			var input = document.getElementById('opt-name');
@@ -636,6 +635,7 @@ async function addSiteCreateScenario(browser) {
 			var owner = document.getElementById('opt-redirect_owner');
 			return {
 				url: location.href,
+				modal: !!(name && name.closest('#modal_overlay')),
 				name: name ? name.value : '',
 				domain: domain ? domain.value : '',
 				proxy: proxy ? proxy.value : '',
@@ -657,9 +657,10 @@ async function addSiteCreateScenario(browser) {
 			if (generated === 'ok') break;
 			await page.waitForTimeout(500);
 		}
-		if (values.name !== 'ui-gate-added') throw new Error('edit page did not load the created site: ' + values.name);
-		if (values.domain !== 'add-gate.example.com') throw new Error('edit page domain mismatch: ' + values.domain);
-		if (values.proxy !== 'http://127.0.0.1:8080') throw new Error('edit page backend mismatch: ' + values.proxy);
+		if (!values.modal) throw new Error('created site did not open in the edit modal');
+		if (values.name !== 'ui-gate-added') throw new Error('edit modal did not load the created site: ' + values.name);
+		if (values.domain !== 'add-gate.example.com') throw new Error('edit modal domain mismatch: ' + values.domain);
+		if (values.proxy !== 'http://127.0.0.1:8080') throw new Error('edit modal backend mismatch: ' + values.proxy);
 		if (!values.redirectChecked) throw new Error('new site did not keep HTTP redirect enabled by default');
 		if (!values.ownerExists || !values.ownerVisible) throw new Error('HTTP redirect owner checkbox is missing or hidden');
 		if (values.ownerChecked) throw new Error('new site unexpectedly claimed redirect ownership');
@@ -669,6 +670,14 @@ async function addSiteCreateScenario(browser) {
 		await page.locator('#opt-redirect_https').uncheck();
 		const ownerHidden = await page.locator('#opt-redirect_owner').evaluate(function(el) { return !el.offsetParent; });
 		if (!ownerHidden) throw new Error('HTTP redirect owner stayed visible after disabling redirects');
+
+		const cancelButton = page.locator('#modal_overlay .nm-site-modal-footer button').filter({ hasText: /^\s*(Cancel|取消)\s*$/ }).first();
+		if (await cancelButton.count()) {
+			await cancelButton.click();
+			await page.waitForFunction(function() {
+				return !document.getElementById('opt-name');
+			}, null, { timeout: 10000 }).catch(function() {});
+		}
 
 		scenario.details = Object.assign({ emptyError, values, persisted, generated, notifications: await notifications() });
 		scenario.result = 'PASS';

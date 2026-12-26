@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.9.0-r2
+
+- Add Site: keep HTTP→HTTPS redirect enabled by default again when creating a
+  site, matching the standalone Add Site form (regressed when the create RPC
+  arguments were realigned in 1.8.15-r15).
+- Reverse Proxy tabs: on phone widths let tab items grow past the theme's 48%
+  cap and wrap instead of ellipsizing their labels, so English tab names like
+  "Common Proxy Headers" are no longer clipped.
+- Real LuCI UI Gate: update the add-site-create-flow scenario to wait for the
+  edit modal that opens after Create instead of the removed /sites/edit/<id>
+  navigation.
+
 ## 1.9.0-r1
 
 - Logs: only include logs that belong to existing managed sites in the

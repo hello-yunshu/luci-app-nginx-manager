@@ -610,13 +610,14 @@ return view.extend({
 								creating = true;
 								createBtn.disabled = true;
 								createBtn.textContent = _('Creating site...');
+								// redirect_https defaults on to match the standalone Add Site form.
 								callSetSite(
 									siteId, name, mode, domain,
 									'', '80',
 									proxyPass, root, '',
 									'',
 									(mode === 'reverse_proxy' ? 'http' : ''), '', '', '',
-									'0', '', '0', '1', '1', '1', '1',
+									'1', '', '0', '1', '1', '1', '1',
 									'', '', '', '',
 									'0', '1', customBlock, redirectTarget, '1',
 									'', '', '',

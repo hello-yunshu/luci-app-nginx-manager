@@ -886,6 +886,21 @@ body:has(.ys-tool-footer) > footer {
 	height: auto;
 }
 .nm-proxy-tab-panel[hidden] { display: none; }
+/* Bootstrap caps tab items at 48% and ellipsizes the label, which clips
+ * longer English tab names on phone widths. Let the strip grow and wrap
+ * instead, matching the PM settings tabs. */
+@media (max-width: 600px) {
+	.nm-proxy-tab-nav > .cbi-tabmenu > li {
+		height: auto;
+		max-width: 100%;
+	}
+	.nm-proxy-tab-nav > .cbi-tabmenu > li > a {
+		white-space: normal;
+		overflow: visible;
+		text-overflow: clip;
+		overflow-wrap: anywhere;
+	}
+}
 
 /* === Site edit modal === */
 /* Vantage strips section cards inside modals; restore the same native card
