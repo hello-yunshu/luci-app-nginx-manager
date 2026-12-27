@@ -354,11 +354,11 @@ function buildSiteTable(sites) {
 		}
 
 		actions.appendChild(E('button', {
-			'class': 'cbi-button cbi-button-reset',
+			'class': 'cbi-button cbi-button-remove',
 			'click': function() {
 				var deleting = false;
 				var deleteBtn = E('button', {
-					'class': 'cbi-button cbi-button-reset',
+					'class': 'cbi-button cbi-button-remove',
 					'click': function() {
 						if (deleting)
 							return;

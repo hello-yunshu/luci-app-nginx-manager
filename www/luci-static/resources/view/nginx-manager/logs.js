@@ -264,7 +264,7 @@ return view.extend({
 		clearAllBtn.addEventListener('click', function() {
 			var clearing = false;
 			var clearAllModalBtn = E('button', {
-				'class': 'cbi-button cbi-button-reset',
+				'class': 'cbi-button cbi-button-negative',
 				'click': function() {
 					if (clearing)
 						return;
