@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.1-r2
+
+- Use native danger button styling (`cbi-button-negative` / `cbi-button-remove`) for Clear, Delete, Remove and destructive actions in Logs, Certificates, Backups and Sites so their labels render red consistently across Bootstrap, Aurora and Vantage.
+- Color the Clear All confirmation and Delete confirmations red while keeping Cancel, Disable and Stop buttons neutral.
+
 ## 1.9.1-r1
 
 - Unify technical-details cards and one-click copy for raw errors and diagnostic output across Certificates and Overview, and add the missing English and Simplified Chinese strings.
