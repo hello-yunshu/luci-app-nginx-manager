@@ -150,8 +150,10 @@ NGINX_MGR_CONF
 	}; \
 	[ "$${changed}" = "1" ] && uci commit nginx_manager; \
 
-	uci -q get luci.languages.zh_cn >/dev/null || uci -q set luci.languages.zh_cn='简体中文'; \
-	uci -q commit luci; \
+	if ! uci -q get luci.languages.zh_cn >/dev/null 2>&1; then \
+		uci -q set luci.languages.zh_cn='简体中文'; \
+		uci -q commit luci; \
+	fi; \
 
 	chmod 600 /etc/config/nginx_manager 2>/dev/null
 
