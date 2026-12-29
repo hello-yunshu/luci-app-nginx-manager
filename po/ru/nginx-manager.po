@@ -2157,3 +2157,15 @@ msgstr "Пользовательские директивы"
 
 msgid "Proxy"
 msgstr "Прокси"
+
+msgid "Copy"
+msgstr "Копировать"
+
+msgid "Copied"
+msgstr "Скопировано"
+
+msgid "Copy failed"
+msgstr "Не удалось скопировать"
+
+msgid "Copy technical details"
+msgstr "Копировать технические подробности"

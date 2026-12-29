@@ -2157,3 +2157,15 @@ msgstr "Directivas personalizadas"
 
 msgid "Proxy"
 msgstr "Proxy"
+
+msgid "Copy"
+msgstr "Copiar"
+
+msgid "Copied"
+msgstr "Copiado"
+
+msgid "Copy failed"
+msgstr "Error al copiar"
+
+msgid "Copy technical details"
+msgstr "Copiar detalles técnicos"
