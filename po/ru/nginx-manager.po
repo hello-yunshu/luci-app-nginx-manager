@@ -2169,3 +2169,36 @@ msgstr "Не удалось скопировать"
 
 msgid "Copy technical details"
 msgstr "Копировать технические подробности"
+
+msgid "Back to Edit"
+msgstr "Вернуться к редактированию"
+
+msgid "Checking DNS credentials..."
+msgstr "Проверка учетных данных DNS..."
+
+msgid "Continue Anyway"
+msgstr "Всё равно продолжить"
+
+msgid "Could not verify DNS credentials now. The DNS provider API may be unreachable, rate limited, or temporarily unavailable. Try again later or continue to save without verification."
+msgstr "Не удалось проверить учетные данные DNS сейчас. API DNS-провайдера может быть недоступен, ограничен по частоте или временно недоступен. Повторите попытку позже или продолжите сохранение без проверки."
+
+msgid "DNS credential check failed"
+msgstr "Ошибка проверки учетных данных DNS"
+
+msgid "DNS credentials must use KEY=VALUE lines"
+msgstr "Учетные данные DNS должны задаваться строками КЛЮЧ=ЗНАЧЕНИЕ"
+
+msgid "Missing required DNS credentials"
+msgstr "Отсутствуют обязательные учетные данные DNS"
+
+msgid "Region for Huawei Cloud DNS API (optional, default ap-southeast-1)"
+msgstr "Регион API DNS Huawei Cloud (необязательно, по умолчанию ap-southeast-1)"
+
+msgid "The DNS provider rejected the credentials"
+msgstr "DNS-провайдер отклонил учетные данные"
+
+msgid "The domain was not found in this DNS provider account"
+msgstr "Домен не найден в учетной записи этого DNS-провайдера"
+
+msgid "The router public IP is not in the Namecheap API whitelist. Add it in Namecheap and try again."
+msgstr "Публичный IP-адрес роутера отсутствует в белом списке API Namecheap. Добавьте его в Namecheap и повторите попытку."

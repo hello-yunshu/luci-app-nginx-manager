@@ -2156,3 +2156,36 @@ msgstr ""
 
 msgid "Proxy"
 msgstr ""
+
+msgid "Back to Edit"
+msgstr ""
+
+msgid "Checking DNS credentials..."
+msgstr ""
+
+msgid "Continue Anyway"
+msgstr ""
+
+msgid "Could not verify DNS credentials now. The DNS provider API may be unreachable, rate limited, or temporarily unavailable. Try again later or continue to save without verification."
+msgstr ""
+
+msgid "DNS credential check failed"
+msgstr ""
+
+msgid "DNS credentials must use KEY=VALUE lines"
+msgstr ""
+
+msgid "Missing required DNS credentials"
+msgstr ""
+
+msgid "Region for Huawei Cloud DNS API (optional, default ap-southeast-1)"
+msgstr ""
+
+msgid "The DNS provider rejected the credentials"
+msgstr ""
+
+msgid "The domain was not found in this DNS provider account"
+msgstr ""
+
+msgid "The router public IP is not in the Namecheap API whitelist. Add it in Namecheap and try again."
+msgstr ""

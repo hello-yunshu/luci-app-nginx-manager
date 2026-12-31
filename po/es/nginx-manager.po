@@ -2169,3 +2169,36 @@ msgstr "Error al copiar"
 
 msgid "Copy technical details"
 msgstr "Copiar detalles técnicos"
+
+msgid "Back to Edit"
+msgstr "Volver a editar"
+
+msgid "Checking DNS credentials..."
+msgstr "Comprobando credenciales DNS..."
+
+msgid "Continue Anyway"
+msgstr "Continuar de todos modos"
+
+msgid "Could not verify DNS credentials now. The DNS provider API may be unreachable, rate limited, or temporarily unavailable. Try again later or continue to save without verification."
+msgstr "No se pudieron verificar las credenciales DNS ahora. La API del proveedor DNS puede ser inaccesible, estar limitada o temporalmente no disponible. Inténtelo más tarde o continúe para guardar sin verificación."
+
+msgid "DNS credential check failed"
+msgstr "Error al comprobar las credenciales DNS"
+
+msgid "DNS credentials must use KEY=VALUE lines"
+msgstr "Las credenciales DNS deben usar líneas CLAVE=VALOR"
+
+msgid "Missing required DNS credentials"
+msgstr "Faltan credenciales DNS obligatorias"
+
+msgid "Region for Huawei Cloud DNS API (optional, default ap-southeast-1)"
+msgstr "Región de la API DNS de Huawei Cloud (opcional, por defecto ap-southeast-1)"
+
+msgid "The DNS provider rejected the credentials"
+msgstr "El proveedor DNS rechazó las credenciales"
+
+msgid "The domain was not found in this DNS provider account"
+msgstr "No se encontró el dominio en esta cuenta del proveedor DNS"
+
+msgid "The router public IP is not in the Namecheap API whitelist. Add it in Namecheap and try again."
+msgstr "La IP pública del router no está en la lista blanca de la API de Namecheap. Añádala en Namecheap e inténtelo de nuevo."

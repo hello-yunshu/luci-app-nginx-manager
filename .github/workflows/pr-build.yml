@@ -97,7 +97,7 @@ jobs:
           if [ "${{ steps.cache-feeds.outputs.cache-hit }}" != "true" ]; then
             ./scripts/feeds update base packages luci
           fi
-          ./scripts/feeds install luci-base nginx-ssl rpcd rpcd-mod-file openssl-util acme acme-acmesh-dnsapi diffutils flock
+          ./scripts/feeds install luci-base nginx-ssl rpcd rpcd-mod-file openssl-util acme acme-acmesh-dnsapi diffutils flock curl
 
       - name: Prepare package source
         working-directory: ${{ env.SDKDIR }}
@@ -205,6 +205,9 @@ jobs:
 
       - name: Generator and rpc behaviour tests
         run: bash tests/gen-rpc-behaviour.sh
+
+      - name: ACME DNS validation behaviour tests
+        run: bash tests/acme-dns-check.sh
 
       - name: Onboarding behaviour test
         run: node tests/onboarding-behaviour.cjs

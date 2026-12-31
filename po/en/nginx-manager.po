@@ -2168,3 +2168,36 @@ msgstr "Copy failed"
 
 msgid "Copy technical details"
 msgstr "Copy technical details"
+
+msgid "Back to Edit"
+msgstr "Back to Edit"
+
+msgid "Checking DNS credentials..."
+msgstr "Checking DNS credentials..."
+
+msgid "Continue Anyway"
+msgstr "Continue Anyway"
+
+msgid "Could not verify DNS credentials now. The DNS provider API may be unreachable, rate limited, or temporarily unavailable. Try again later or continue to save without verification."
+msgstr "Could not verify DNS credentials now. The DNS provider API may be unreachable, rate limited, or temporarily unavailable. Try again later or continue to save without verification."
+
+msgid "DNS credential check failed"
+msgstr "DNS credential check failed"
+
+msgid "DNS credentials must use KEY=VALUE lines"
+msgstr "DNS credentials must use KEY=VALUE lines"
+
+msgid "Missing required DNS credentials"
+msgstr "Missing required DNS credentials"
+
+msgid "Region for Huawei Cloud DNS API (optional, default ap-southeast-1)"
+msgstr "Region for Huawei Cloud DNS API (optional, default ap-southeast-1)"
+
+msgid "The DNS provider rejected the credentials"
+msgstr "The DNS provider rejected the credentials"
+
+msgid "The domain was not found in this DNS provider account"
+msgstr "The domain was not found in this DNS provider account"
+
+msgid "The router public IP is not in the Namecheap API whitelist. Add it in Namecheap and try again."
+msgstr "The router public IP is not in the Namecheap API whitelist. Add it in Namecheap and try again."

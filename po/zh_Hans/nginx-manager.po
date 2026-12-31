@@ -2168,3 +2168,36 @@ msgstr "复制失败"
 
 msgid "Copy technical details"
 msgstr "复制技术详情"
+
+msgid "Back to Edit"
+msgstr "返回修改"
+
+msgid "Checking DNS credentials..."
+msgstr "正在校验 DNS 凭据..."
+
+msgid "Continue Anyway"
+msgstr "仍然保存"
+
+msgid "Could not verify DNS credentials now. The DNS provider API may be unreachable, rate limited, or temporarily unavailable. Try again later or continue to save without verification."
+msgstr "暂时无法校验 DNS 凭据。DNS 服务商 API 可能无法连接、被限流或暂时不可用，请稍后重试或继续保存（不校验）。"
+
+msgid "DNS credential check failed"
+msgstr "DNS 凭据校验失败"
+
+msgid "DNS credentials must use KEY=VALUE lines"
+msgstr "DNS 凭据必须使用每行 KEY=VALUE 的格式"
+
+msgid "Missing required DNS credentials"
+msgstr "缺少必填的 DNS 凭据"
+
+msgid "Region for Huawei Cloud DNS API (optional, default ap-southeast-1)"
+msgstr "华为云 DNS API 区域（可选，默认 ap-southeast-1）"
+
+msgid "The DNS provider rejected the credentials"
+msgstr "DNS 服务商拒绝了该凭据"
+
+msgid "The domain was not found in this DNS provider account"
+msgstr "在该 DNS 服务商账号下未找到此域名"
+
+msgid "The router public IP is not in the Namecheap API whitelist. Add it in Namecheap and try again."
+msgstr "路由器公网 IP 不在 Namecheap API 白名单中，请先在 Namecheap 添加后重试。"

@@ -92,7 +92,9 @@ for (const key of [
 	"Empty = listen on 80. The target uses this site's HTTPS port, and plain HTTP on the HTTPS port is also redirected. Requires an SSL certificate.",
 	'Conflict', 'HTTP redirect is handled by another enabled site: %s',
 	'Use this site as the HTTP→HTTPS entry for the domain when several enabled sites share it and the same redirect port. Only one site can own the redirect.',
-	'Domain is required', 'Invalid domain', 'Backend address is required', 'Proxy', 'Custom Directives'
+	'Domain is required', 'Invalid domain', 'Backend address is required', 'Proxy', 'Custom Directives',
+	'DNS credential check failed',
+	'Could not verify DNS credentials now. The DNS provider API may be unreachable, rate limited, or temporarily unavailable. Try again later or continue to save without verification.'
 ]) {
 	for (const lang of Object.keys(pos)) {
 		assert.ok(pos[lang].has(key), 'missing ' + lang + ' msgid for UI string: ' + key);
@@ -201,6 +203,31 @@ assert.ok(views.certificates.indexOf("_('Domain is required for self-signed cert
 	views.certificates.indexOf("_('DNS credentials are required for DNS-01 validation')") <
 	views.certificates.indexOf("ui.showModal(_('Requesting...')"),
 	'certificate creation validation should run before closing the add dialog');
+assert.ok(views.certificates.includes("method: 'acme_check_dns'") &&
+	views.certificates.match(/callAcmeCheckDns\(/g).length >= 2 &&
+	views.certificates.includes('showDnsCheckError(') &&
+	views.certificates.includes('showDnsCheckNetworkWarning(') &&
+	views.certificates.includes("_('Continue Anyway')") &&
+	views.certificates.includes("_('Back to Edit')") &&
+	views.utils.includes('technicalDetails: technicalDetails'),
+	'certificate DNS-01 create and edit should check credentials before saving and offer continue on network errors');
+assert.ok(views.certificates.includes('function modalActive(button)') &&
+	views.certificates.includes("document.body.classList.contains('modal-overlay-active')") &&
+	views.certificates.includes('editCheckSeq++; ui.hideModal()') &&
+	views.certificates.includes('createCheckSeq++; ui.hideModal()') &&
+	views.certificates.includes('seq !== editCheckSeq || !modalActive(editSaveBtn)') &&
+	views.certificates.includes('createSeq !== createCheckSeq || !modalActive(createBtn)') &&
+	views.certificates.includes("code === 'invalid_domain'") &&
+	views.certificates.includes("code === 'invalid_source_ip' || code === 'invalid_dns_api'") &&
+	views.certificates.includes("code === 'sign_failed' || code === 'internal_error'") &&
+	views.certificates.includes('rate limited, or temporarily unavailable'),
+	'DNS credential checks must ignore stale responses after closing the modal and map provider codes accurately');
+assert.ok(views.certificates.includes("var title = _('DNS credential check failed')") &&
+	views.certificates.includes("title = _('Invalid domain')") &&
+	views.certificates.includes("title = _('Invalid value')") &&
+	views.certificates.includes("ui.addNotification((provider ? provider + ': ' : '') + title") &&
+	!views.certificates.includes("ui.addNotification(provider + ': ' + _('DNS credential check failed')"),
+	'DNS credential error banners should use a code-specific title and avoid duplicated generic wording');
 assert.ok(!views.backups.includes("Restoring...\'), [E('p'") &&
 	views.backups.includes("ui.showModal(_('Confirm Restore')"),
 	'backup restore confirmation should stay open until completion');

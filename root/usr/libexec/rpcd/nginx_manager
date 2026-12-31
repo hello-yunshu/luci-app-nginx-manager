@@ -3072,6 +3072,812 @@ _acme_issue_worker() {
 	_acme_task_write_status "${cert_id}" "success" "" "/etc/init.d/acme renew"
 }
 
+# ---------------------------------------------------------------------------
+# ACME DNS provider credential validation (read-only API probes)
+# ---------------------------------------------------------------------------
+ACME_DNS_CHECK_TIMEOUT="${ACME_DNS_CHECK_TIMEOUT:-10}"
+
+_acme_dns_set_result() {
+	ACME_CHECK_STATUS="$1"
+	ACME_CHECK_CODE="$2"
+	ACME_CHECK_MESSAGE="$3"
+}
+
+_acme_dns_sanitize() {
+	printf '%s' "$1" | tr '\r\n\t' '   ' | cut -c1-300
+}
+
+_acme_json_str() {
+	printf '%s' "$1" | tr ',{}' '\n\n\n' | grep -F "\"$2\"" | head -n 1 \
+		| sed -n "s/.*\"$2\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p"
+}
+
+_acme_xml_tag() {
+	printf '%s' "$1" | tr '\r\n' '  ' | sed -n "s:.*<$2>\([^<]*\)</$2>.*:\1:p" | head -n 1
+}
+
+_acme_json_escape() {
+	printf '%s' "$1" | tr -d '\r\n' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
+}
+
+_acme_cred_value() {
+	printf '%s\n' "$1" | tr -d '\r' | while IFS= read -r _acme_cred_line; do
+		case "$_acme_cred_line" in
+			"$2="*) printf '%s' "${_acme_cred_line#*=}"; break ;;
+		esac
+	done
+}
+
+_acme_dns_candidates() {
+	local d="$1"
+	d="${d#\*.}"
+	d="${d%.}"
+	printf '%s' "$d" | tr 'A-Z' 'a-z' | awk -F. '{
+		for (i = 1; i <= NF; i++) {
+			if (NF - i + 1 < 2) break;
+			s = "";
+			for (j = i; j <= NF; j++) s = s (j > i ? "." : "") $j;
+			print s;
+		}
+	}'
+}
+
+_acme_dns_regex_escape() {
+	printf '%s' "$1" | sed 's/[.[\*^$()+?{}|]/\\&/g'
+}
+
+_acme_urlencode() {
+	printf '%s' "$1" | sed \
+		-e 's/%/%25/g' \
+		-e 's/ /%20/g' \
+		-e 's/+/%2B/g' \
+		-e 's|/|%2F|g' \
+		-e 's/:/%3A/g' \
+		-e 's/&/%26/g' \
+		-e 's/?/%3F/g' \
+		-e 's/#/%23/g' \
+		-e 's/=/%3D/g'
+}
+
+_acme_http() {
+	local method="$1" url="$2"
+	shift 2
+	ACME_HTTP_CODE="000"
+	ACME_HTTP_BODY=""
+	ACME_HTTP_HEADERS=""
+	ACME_HTTP_RC=0
+	ACME_HTTP_ERR=""
+	local body="${ACME_HTTP_TMP}/body" hdr="${ACME_HTTP_TMP}/headers" errf="${ACME_HTTP_TMP}/err" code
+	local i=0 n=$# arg f val name content
+	: > "${body}"
+	: > "${hdr}"
+	: > "${errf}"
+	# Pass credentials through 0600 files instead of curl argv so local
+	# processes cannot read tokens from /proc/*/cmdline.
+	while [ "${n}" -gt 0 ]; do
+		arg="$1"
+		case "${arg}" in
+			-H)
+				i=$((i + 1))
+				f="${ACME_HTTP_TMP}/arg_h${i}"
+				printf '%s\n' "$2" > "${f}"
+				chmod 600 "${f}" 2>/dev/null || :
+				shift 2; n=$((n - 2))
+				set -- "$@" "${arg}" "@${f}" ;;
+			--data-urlencode)
+				i=$((i + 1))
+				val="$2"
+				case "${val}" in
+					*=*)
+						name="${val%%=*}"
+						content="${val#*=}"
+						f="${ACME_HTTP_TMP}/arg_d${i}"
+						printf '%s' "${content}" > "${f}"
+						chmod 600 "${f}" 2>/dev/null || :
+						shift 2; n=$((n - 2))
+						set -- "$@" "${arg}" "${name}@${f}" ;;
+					*)
+						shift 2; n=$((n - 2))
+						set -- "$@" "${arg}" "${val}" ;;
+				esac ;;
+			-d|--data|--data-binary)
+				i=$((i + 1))
+				f="${ACME_HTTP_TMP}/arg_d${i}"
+				printf '%s' "$2" > "${f}"
+				chmod 600 "${f}" 2>/dev/null || :
+				shift 2; n=$((n - 2))
+				set -- "$@" "${arg}" "@${f}" ;;
+			*)
+				shift; n=$((n - 1))
+				set -- "$@" "${arg}" ;;
+		esac
+	done
+	code="$(curl -sS --connect-timeout 5 --max-time "${ACME_DNS_CHECK_TIMEOUT}" \
+		-X "${method}" -D "${hdr}" -o "${body}" -w '%{http_code}' "$@" "${url}" 2>"${errf}")"
+	ACME_HTTP_RC=$?
+	while [ "${i}" -gt 0 ]; do
+		rm -f "${ACME_HTTP_TMP}/arg_h${i}" "${ACME_HTTP_TMP}/arg_d${i}"
+		i=$((i - 1))
+	done
+	if [ "${ACME_HTTP_RC}" -ne 0 ]; then
+		ACME_HTTP_ERR="$(tr '\r\n' '  ' < "${errf}" | cut -c1-200)"
+		[ -n "${ACME_HTTP_ERR}" ] || ACME_HTTP_ERR="curl exit ${ACME_HTTP_RC}"
+		return 1
+	fi
+	case "${code}" in
+		[0-9][0-9][0-9]) ACME_HTTP_CODE="${code}" ;;
+		*) ACME_HTTP_ERR="invalid HTTP response code"; return 1 ;;
+	esac
+	ACME_HTTP_BODY="$(cat "${body}" 2>/dev/null)"
+	ACME_HTTP_HEADERS="$(cat "${hdr}" 2>/dev/null)"
+	return 0
+}
+
+_acme_dns_network_result() {
+	_acme_dns_set_result "network_error" "${1:-${ACME_HTTP_CODE}}" "${2:-${ACME_HTTP_ERR:-connection failed}}"
+}
+
+_acme_dns_json_error() {
+	local code msg
+	code="$(_acme_json_str "$1" code)"
+	[ -n "${code}" ] || code="$(_acme_json_str "$1" Code)"
+	msg="$(_acme_json_str "$1" message)"
+	[ -n "${msg}" ] || msg="$(_acme_json_str "$1" Message)"
+	ACME_DNS_ERROR_CODE="${code}"
+	ACME_DNS_ERROR_MSG="${msg}"
+}
+
+_acme_dns_check_cf() {
+	local creds="$1" domain="$2"
+	local token account zone_id api cand cand_re url
+	token="$(_acme_cred_value "${creds}" CF_Token)"
+	account="$(_acme_cred_value "${creds}" CF_Account_ID)"
+	zone_id="$(_acme_cred_value "${creds}" CF_Zone_ID)"
+	[ -n "${token}" ] || { _acme_dns_set_result "invalid" "missing_credential" "CF_Token"; return; }
+	api="${ACME_DNS_CF_API:-https://api.cloudflare.com/client/v4}"
+
+	_acme_http GET "${api}/user/tokens/verify" -H "Authorization: Bearer ${token}" || {
+		_acme_dns_network_result "network_error"; return
+	}
+	case "${ACME_HTTP_CODE}" in
+		429|5??) _acme_dns_network_result "http_${ACME_HTTP_CODE}" ""; return ;;
+	esac
+	if [ "${ACME_HTTP_CODE}" != "200" ] || ! printf '%s' "${ACME_HTTP_BODY}" | grep -qE '"success"[[:space:]]*:[[:space:]]*true'; then
+		_acme_dns_json_error "${ACME_HTTP_BODY}"
+		_acme_dns_set_result "invalid" "auth_failed" "${ACME_DNS_ERROR_CODE:+${ACME_DNS_ERROR_CODE} }${ACME_DNS_ERROR_MSG:-HTTP ${ACME_HTTP_CODE}}"
+		return
+	fi
+
+	[ -n "${domain}" ] || { _acme_dns_set_result "ok" "" ""; return; }
+
+	if [ -n "${zone_id}" ]; then
+		_acme_http GET "${api}/zones/${zone_id}" -H "Authorization: Bearer ${token}" || {
+			_acme_dns_network_result "network_error"; return
+		}
+		case "${ACME_HTTP_CODE}" in
+			429|5??) _acme_dns_network_result "http_${ACME_HTTP_CODE}" ""; return ;;
+		esac
+		if [ "${ACME_HTTP_CODE}" != "200" ] || ! printf '%s' "${ACME_HTTP_BODY}" | grep -qE '"success"[[:space:]]*:[[:space:]]*true'; then
+			_acme_dns_json_error "${ACME_HTTP_BODY}"
+			_acme_dns_set_result "invalid" "auth_failed" "${ACME_DNS_ERROR_CODE:+${ACME_DNS_ERROR_CODE} }${ACME_DNS_ERROR_MSG:-HTTP ${ACME_HTTP_CODE}}"
+			return
+		fi
+		local zname dnorm
+		zname="$(_acme_json_str "${ACME_HTTP_BODY}" name)"
+		dnorm="$(printf '%s' "${domain#\*.}" | tr 'A-Z' 'a-z')"
+		if [ -n "${zname}" ]; then
+			zname="$(printf '%s' "${zname}" | tr 'A-Z' 'a-z')"
+			case ".${dnorm}" in
+				*".${zname}") _acme_dns_set_result "ok" "" ""; return ;;
+			esac
+		fi
+		_acme_dns_set_result "invalid" "domain_not_found" "${domain} (zone ${zone_id})"
+		return
+	fi
+
+	for cand in $(_acme_dns_candidates "${domain}"); do
+		url="${api}/zones?name=${cand}"
+		[ -n "${account}" ] && url="${url}&account.id=${account}"
+		_acme_http GET "${url}" -H "Authorization: Bearer ${token}" || {
+			_acme_dns_network_result "network_error"; return
+		}
+		case "${ACME_HTTP_CODE}" in
+			429|5??) _acme_dns_network_result "http_${ACME_HTTP_CODE}" ""; return ;;
+		esac
+		if [ "${ACME_HTTP_CODE}" != "200" ] || ! printf '%s' "${ACME_HTTP_BODY}" | grep -qE '"success"[[:space:]]*:[[:space:]]*true'; then
+			_acme_dns_json_error "${ACME_HTTP_BODY}"
+			_acme_dns_set_result "invalid" "auth_failed" "${ACME_DNS_ERROR_CODE:+${ACME_DNS_ERROR_CODE} }${ACME_DNS_ERROR_MSG:-HTTP ${ACME_HTTP_CODE}}"
+			return
+		fi
+		cand_re="$(_acme_dns_regex_escape "${cand}")"
+		if printf '%s' "${ACME_HTTP_BODY}" | grep -qE "\"name\"[[:space:]]*:[[:space:]]*\"${cand_re}\""; then
+			_acme_dns_set_result "ok" "" ""
+			return
+		fi
+	done
+	_acme_dns_set_result "invalid" "domain_not_found" "${domain}"
+}
+
+_acme_dns_check_dp() {
+	local creds="$1" domain="$2"
+	local dp_id dp_key api cand
+	dp_id="$(_acme_cred_value "${creds}" DP_Id)"
+	dp_key="$(_acme_cred_value "${creds}" DP_Key)"
+	[ -n "${dp_id}" ] || { _acme_dns_set_result "invalid" "missing_credential" "DP_Id"; return; }
+	[ -n "${dp_key}" ] || { _acme_dns_set_result "invalid" "missing_credential" "DP_Key"; return; }
+	api="${ACME_DNS_DP_API:-https://dnsapi.cn}"
+
+	_acme_http POST "${api}/Domain.List" \
+		--data-urlencode "login_token=${dp_id},${dp_key}" \
+		--data-urlencode "format=json" --data-urlencode "lang=en" || {
+		_acme_dns_network_result "network_error"; return
+	}
+	case "${ACME_HTTP_CODE}" in
+		429|5??) _acme_dns_network_result "http_${ACME_HTTP_CODE}" ""; return ;;
+	esac
+	local code msg
+	if [ "${ACME_HTTP_CODE}" = "200" ]; then
+		code="$(_acme_json_str "${ACME_HTTP_BODY}" code)"
+		msg="$(_acme_json_str "${ACME_HTTP_BODY}" message)"
+	fi
+	if [ "${code:-}" != "1" ]; then
+		_acme_dns_set_result "invalid" "auth_failed" "${code:+${code} }${msg:-HTTP ${ACME_HTTP_CODE}}"
+		return
+	fi
+	[ -n "${domain}" ] || { _acme_dns_set_result "ok" "" ""; return; }
+
+	for cand in $(_acme_dns_candidates "${domain}"); do
+		_acme_http POST "${api}/Domain.Info" \
+			--data-urlencode "login_token=${dp_id},${dp_key}" \
+			--data-urlencode "format=json" --data-urlencode "lang=en" \
+			--data-urlencode "domain=${cand}" || {
+			_acme_dns_network_result "network_error"; return
+		}
+		case "${ACME_HTTP_CODE}" in
+			429|5??) _acme_dns_network_result "http_${ACME_HTTP_CODE}" ""; return ;;
+		esac
+		if [ "${ACME_HTTP_CODE}" = "200" ]; then
+			code="$(_acme_json_str "${ACME_HTTP_BODY}" code)"
+			if [ "${code:-}" = "1" ] && printf '%s' "${ACME_HTTP_BODY}" | grep -q '"id"'; then
+				_acme_dns_set_result "ok" "" ""
+				return
+			fi
+			case "${code:-}" in
+				10004|10001|10002|10003)
+					msg="$(_acme_json_str "${ACME_HTTP_BODY}" message)"
+					_acme_dns_set_result "invalid" "auth_failed" "${code} ${msg}"
+					return
+					;;
+			esac
+		fi
+	done
+	_acme_dns_set_result "invalid" "domain_not_found" "${domain}"
+}
+
+_acme_ali_encode() {
+	printf '%s' "$1" | sed \
+		-e 's/%/%25/g' \
+		-e 's/ /%20/g' \
+		-e 's/+/%2B/g' \
+		-e 's|/|%2F|g' \
+		-e 's/:/%3A/g' \
+		-e 's/&/%26/g' \
+		-e 's/=/%3D/g'
+}
+
+_acme_ali_query() {
+	local action="$1" domain="$2" key="$3" ts nonce q
+	nonce="$(date +%s)$$"
+	ts="$(date -u +%Y-%m-%dT%H%%3A%M%%3A%SZ)"
+	q="AccessKeyId=${key}&Action=${action}"
+	[ -n "${domain}" ] && q="${q}&DomainName=${domain}"
+	q="${q}&Format=json&SignatureMethod=HMAC-SHA1&SignatureNonce=${nonce}&SignatureVersion=1.0&Timestamp=${ts}&Version=2015-01-09"
+	printf '%s' "${q}"
+}
+
+_acme_ali_request() {
+	local action="$1" domain="$2" key="$3" secret="$4" api="$5" query enc sig
+	query="$(_acme_ali_query "${action}" "${domain}" "${key}")"
+	enc="$(_acme_ali_encode "${query}")"
+	sig="$(printf 'GET&%%2F&%s' "${enc}" | openssl dgst -sha1 -hmac "${secret}&" -binary 2>/dev/null | openssl base64 -A 2>/dev/null)"
+	[ -n "${sig}" ] || { _acme_dns_set_result "invalid" "sign_failed" "openssl request signing failed"; return 1; }
+	sig="$(_acme_ali_encode "${sig}")"
+	_acme_http GET "${api}?${query}&Signature=${sig}" || {
+		_acme_dns_network_result "network_error"; return 1
+	}
+	return 0
+}
+
+_acme_dns_check_ali() {
+	local creds="$1" domain="$2"
+	local key secret api cand msg code
+	key="$(_acme_cred_value "${creds}" Ali_Key)"
+	secret="$(_acme_cred_value "${creds}" Ali_Secret)"
+	[ -n "${key}" ] || { _acme_dns_set_result "invalid" "missing_credential" "Ali_Key"; return; }
+	[ -n "${secret}" ] || { _acme_dns_set_result "invalid" "missing_credential" "Ali_Secret"; return; }
+	api="${ACME_DNS_ALI_API:-https://alidns.aliyuncs.com/}"
+
+	_acme_ali_request "DescribeDomains" "" "${key}" "${secret}" "${api}" || return
+	case "${ACME_HTTP_CODE}" in
+		429|5??) _acme_dns_network_result "http_${ACME_HTTP_CODE}" ""; return ;;
+	esac
+	if [ "${ACME_HTTP_CODE}" != "200" ] || ! printf '%s' "${ACME_HTTP_BODY}" | grep -q '"PageNumber"'; then
+		code="$(_acme_json_str "${ACME_HTTP_BODY}" Code)"
+		msg="$(_acme_json_str "${ACME_HTTP_BODY}" Message)"
+		_acme_dns_set_result "invalid" "auth_failed" "${code:+${code} }${msg:-HTTP ${ACME_HTTP_CODE}}"
+		return
+	fi
+	[ -n "${domain}" ] || { _acme_dns_set_result "ok" "" ""; return; }
+
+	for cand in $(_acme_dns_candidates "${domain}"); do
+		_acme_ali_request "DescribeDomainRecords" "${cand}" "${key}" "${secret}" "${api}" || return
+		case "${ACME_HTTP_CODE}" in
+			429|5??) _acme_dns_network_result "http_${ACME_HTTP_CODE}" ""; return ;;
+		esac
+		if [ "${ACME_HTTP_CODE}" = "200" ] && printf '%s' "${ACME_HTTP_BODY}" | grep -q '"PageNumber"'; then
+			_acme_dns_set_result "ok" "" ""
+			return
+		fi
+		case "${ACME_HTTP_CODE}" in
+			401|403)
+				code="$(_acme_json_str "${ACME_HTTP_BODY}" Code)"
+				msg="$(_acme_json_str "${ACME_HTTP_BODY}" Message)"
+				_acme_dns_set_result "invalid" "auth_failed" "${code:+${code} }${msg:-HTTP ${ACME_HTTP_CODE}}"
+				return
+				;;
+		esac
+	done
+	_acme_dns_set_result "invalid" "domain_not_found" "${domain}"
+}
+
+_acme_dns_check_huaweicloud() {
+	local creds="$1" domain="$2"
+	local user pass domain_name region token iam_api dns_api cand cand_re payload
+	user="$(_acme_cred_value "${creds}" HUAWEICLOUD_Username)"
+	pass="$(_acme_cred_value "${creds}" HUAWEICLOUD_Password)"
+	domain_name="$(_acme_cred_value "${creds}" HUAWEICLOUD_DomainName)"
+	region="$(_acme_cred_value "${creds}" HUAWEICLOUD_Region)"
+	[ -n "${user}" ] || { _acme_dns_set_result "invalid" "missing_credential" "HUAWEICLOUD_Username"; return; }
+	[ -n "${pass}" ] || { _acme_dns_set_result "invalid" "missing_credential" "HUAWEICLOUD_Password"; return; }
+	[ -n "${domain_name}" ] || { _acme_dns_set_result "invalid" "missing_credential" "HUAWEICLOUD_DomainName"; return; }
+	[ -n "${region}" ] || region="ap-southeast-1"
+	iam_api="${ACME_DNS_HW_IAM_API:-https://iam.myhuaweicloud.com}"
+	dns_api="${ACME_DNS_HW_DNS_API:-https://dns.${region}.myhuaweicloud.com}"
+
+	payload="{\"auth\":{\"identity\":{\"methods\":[\"password\"],\"password\":{\"user\":{\"name\":\"$(_acme_json_escape "${user}")\",\"password\":\"$(_acme_json_escape "${pass}")\",\"domain\":{\"name\":\"$(_acme_json_escape "${domain_name}")\"}}}},\"scope\":{\"project\":{\"name\":\"$(_acme_json_escape "${region}")\"}}}}"
+	_acme_http POST "${iam_api}/v3/auth/tokens" \
+		-H "Content-Type: application/json;charset=utf8" -d "${payload}" || {
+		_acme_dns_network_result "network_error"; return
+	}
+	case "${ACME_HTTP_CODE}" in
+		429|5??) _acme_dns_network_result "http_${ACME_HTTP_CODE}" ""; return ;;
+	esac
+	token="$(printf '%s\n' "${ACME_HTTP_HEADERS}" | tr -d '\r' | awk 'tolower($1) == "x-subject-token:" { print $2 }' | tail -n 1)"
+	if [ "${ACME_HTTP_CODE}" != "201" ] && [ "${ACME_HTTP_CODE}" != "200" ] || [ -z "${token}" ]; then
+		_acme_dns_json_error "${ACME_HTTP_BODY}"
+		_acme_dns_set_result "invalid" "auth_failed" "${ACME_DNS_ERROR_CODE:+${ACME_DNS_ERROR_CODE} }${ACME_DNS_ERROR_MSG:-HTTP ${ACME_HTTP_CODE}}"
+		return
+	fi
+	[ -n "${domain}" ] || { _acme_dns_set_result "ok" "" ""; return; }
+
+	for cand in $(_acme_dns_candidates "${domain}"); do
+		_acme_http GET "${dns_api}/v2/zones?name=${cand}" -H "X-Auth-Token: ${token}" || {
+			_acme_dns_network_result "network_error"; return
+		}
+		case "${ACME_HTTP_CODE}" in
+			429|5??) _acme_dns_network_result "http_${ACME_HTTP_CODE}" ""; return ;;
+		esac
+		if [ "${ACME_HTTP_CODE}" = "200" ]; then
+			cand_re="$(_acme_dns_regex_escape "${cand}")"
+			if printf '%s' "${ACME_HTTP_BODY}" | grep -qE "\"name\"[[:space:]]*:[[:space:]]*\"${cand_re}\.\""; then
+				_acme_dns_set_result "ok" "" ""
+				return
+			fi
+			continue
+		fi
+		if [ "${ACME_HTTP_CODE}" = "401" ] || [ "${ACME_HTTP_CODE}" = "403" ]; then
+			_acme_dns_json_error "${ACME_HTTP_BODY}"
+			_acme_dns_set_result "invalid" "auth_failed" "${ACME_DNS_ERROR_CODE:+${ACME_DNS_ERROR_CODE} }${ACME_DNS_ERROR_MSG:-HTTP ${ACME_HTTP_CODE}}"
+			return
+		fi
+	done
+	_acme_dns_set_result "invalid" "domain_not_found" "${domain}"
+}
+
+_acme_sha256_hex() {
+	printf '%s' "$1" | openssl dgst -sha256 2>/dev/null | sed 's/^.* //' | tr -d '\r\n'
+}
+
+_acme_hmac256_hex() {
+	printf '%s' "$2" | openssl dgst -sha256 -hmac "$1" 2>/dev/null | sed 's/^.* //' | tr -d '\r\n'
+}
+
+_acme_hmac256_hexkey() {
+	printf '%s' "$2" | openssl dgst -sha256 -mac HMAC -macopt "hexkey:$1" 2>/dev/null | sed 's/^.* //' | tr -d '\r\n'
+}
+
+_acme_dns_aws_get() {
+	local host="$1" path="$2" query="$3" access="$4" secret="$5" session="$6"
+	shift 6
+	local amzdate datestamp scope canon_headers signed_headers canon_req req_hash sts k_date k_region k_service k_signing signature auth url
+	amzdate="$(date -u +%Y%m%dT%H%M%SZ)"
+	datestamp="${amzdate%%T*}"
+	scope="${datestamp}/us-east-1/route53/aws4_request"
+	if [ -n "${session}" ]; then
+		canon_headers="$(printf 'host:%s\nx-amz-date:%s\nx-amz-security-token:%s\n' "${host}" "${amzdate}" "${session}")"
+		signed_headers="host;x-amz-date;x-amz-security-token"
+	else
+		canon_headers="$(printf 'host:%s\nx-amz-date:%s\n' "${host}" "${amzdate}")"
+		signed_headers="host;x-amz-date"
+	fi
+	canon_req="$(printf 'GET\n/%s\n%s\n%s\n\n%s\n%s' "${path}" "${query}" "${canon_headers}" "${signed_headers}" "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")"
+	req_hash="$(_acme_sha256_hex "${canon_req}")"
+	[ -n "${req_hash}" ] || { _acme_dns_set_result "invalid" "sign_failed" "openssl request signing failed"; return 1; }
+	sts="$(printf 'AWS4-HMAC-SHA256\n%s\n%s\n%s' "${amzdate}" "${scope}" "${req_hash}")"
+	k_date="$(_acme_hmac256_hex "AWS4${secret}" "${datestamp}")"
+	k_region="$(_acme_hmac256_hexkey "${k_date}" "us-east-1")"
+	k_service="$(_acme_hmac256_hexkey "${k_region}" "route53")"
+	k_signing="$(_acme_hmac256_hexkey "${k_service}" "aws4_request")"
+	signature="$(_acme_hmac256_hexkey "${k_signing}" "${sts}")"
+	if [ -z "${signature}" ]; then
+		_acme_dns_set_result "invalid" "sign_failed" "openssl request signing failed"
+		return 1
+	fi
+	auth="AWS4-HMAC-SHA256 Credential=${access}/${scope}, SignedHeaders=${signed_headers}, Signature=${signature}"
+	url="https://${host}/${path}"
+	[ -n "${query}" ] && url="${url}?${query}"
+	if [ -n "${session}" ]; then
+		_acme_http GET "${url}" -H "x-amz-date: ${amzdate}" -H "x-amz-security-token: ${session}" -H "Authorization: ${auth}"
+	else
+		_acme_http GET "${url}" -H "x-amz-date: ${amzdate}" -H "Authorization: ${auth}"
+	fi
+}
+
+_acme_aws_zone_found() {
+	local body="$1" cand="$2" cand_re
+	cand_re="$(_acme_dns_regex_escape "${cand}")"
+	printf '%s' "${body}" | tr -d '\r\n' | tr 'A-Z' 'a-z' \
+		| sed 's#</hostedzone>#</hostedzone>\n#g' \
+		| grep -E "<name>${cand_re}\.</name>" | grep -qF "<privatezone>false</privatezone>"
+}
+
+_acme_dns_check_aws() {
+	local creds="$1" domain="$2"
+	local access secret session host path cand marker next_marker code msg query
+	access="$(_acme_cred_value "${creds}" AWS_ACCESS_KEY_ID)"
+	secret="$(_acme_cred_value "${creds}" AWS_SECRET_ACCESS_KEY)"
+	session="$(_acme_cred_value "${creds}" AWS_SESSION_TOKEN)"
+	[ -n "${access}" ] || { _acme_dns_set_result "invalid" "missing_credential" "AWS_ACCESS_KEY_ID"; return; }
+	[ -n "${secret}" ] || { _acme_dns_set_result "invalid" "missing_credential" "AWS_SECRET_ACCESS_KEY"; return; }
+	host="${ACME_DNS_AWS_HOST:-route53.amazonaws.com}"
+	path="2013-04-01/hostedzone"
+
+	marker=""
+	while :; do
+		query=""
+		[ -n "${marker}" ] && query="marker=$(_acme_urlencode "${marker}")"
+		if ! _acme_dns_aws_get "${host}" "${path}" "${query}" "${access}" "${secret}" "${session}"; then
+			[ -n "${ACME_CHECK_STATUS}" ] && return
+			_acme_dns_network_result "network_error"
+			return
+		fi
+		case "${ACME_HTTP_CODE}" in
+			429|5??) _acme_dns_network_result "http_${ACME_HTTP_CODE}" ""; return ;;
+		esac
+		if [ "${ACME_HTTP_CODE}" != "200" ] || printf '%s' "${ACME_HTTP_BODY}" | grep -q '<ErrorResponse'; then
+			code="$(_acme_xml_tag "${ACME_HTTP_BODY}" Code)"
+			msg="$(_acme_xml_tag "${ACME_HTTP_BODY}" Message)"
+			_acme_dns_set_result "invalid" "auth_failed" "${code:+${code} }${msg:-HTTP ${ACME_HTTP_CODE}}"
+			return
+		fi
+		[ -n "${domain}" ] || { _acme_dns_set_result "ok" "" ""; return; }
+		for cand in $(_acme_dns_candidates "${domain}"); do
+			if _acme_aws_zone_found "${ACME_HTTP_BODY}" "${cand}"; then
+				_acme_dns_set_result "ok" "" ""
+				return
+			fi
+		done
+		next_marker=""
+		if printf '%s' "${ACME_HTTP_BODY}" | grep -q '<IsTruncated>true</IsTruncated>'; then
+			next_marker="$(printf '%s' "${ACME_HTTP_BODY}" | tr '\r\n' '  ' | sed -n 's:.*<NextMarker>\([^<]*\)</NextMarker>.*:\1:p' | head -n 1)"
+		fi
+		[ -n "${next_marker}" ] && [ "${next_marker}" != "${marker}" ] || break
+		marker="${next_marker}"
+	done
+	_acme_dns_set_result "invalid" "domain_not_found" "${domain}"
+}
+
+_acme_dns_check_gd() {
+	local creds="$1" domain="$2"
+	local key secret auth api cand
+	key="$(_acme_cred_value "${creds}" GD_Key)"
+	secret="$(_acme_cred_value "${creds}" GD_Secret)"
+	[ -n "${key}" ] || { _acme_dns_set_result "invalid" "missing_credential" "GD_Key"; return; }
+	[ -n "${secret}" ] || { _acme_dns_set_result "invalid" "missing_credential" "GD_Secret"; return; }
+	auth="Authorization: sso-key ${key}:${secret}"
+	api="${ACME_DNS_GD_API:-https://api.godaddy.com/v1}"
+
+	_acme_http GET "${api}/domains?limit=1" -H "${auth}" || {
+		_acme_dns_network_result "network_error"; return
+	}
+	case "${ACME_HTTP_CODE}" in
+		429|5??) _acme_dns_network_result "http_${ACME_HTTP_CODE}" ""; return ;;
+	esac
+	if [ "${ACME_HTTP_CODE}" = "200" ]; then
+		case "${ACME_HTTP_BODY}" in
+			\[*) ;;
+			*) _acme_dns_set_result "invalid" "auth_failed" "unexpected response (HTTP 200)"; return ;;
+		esac
+	else
+		_acme_dns_json_error "${ACME_HTTP_BODY}"
+		_acme_dns_set_result "invalid" "auth_failed" "${ACME_DNS_ERROR_CODE:+${ACME_DNS_ERROR_CODE} }${ACME_DNS_ERROR_MSG:-HTTP ${ACME_HTTP_CODE}}"
+		return
+	fi
+	[ -n "${domain}" ] || { _acme_dns_set_result "ok" "" ""; return; }
+
+	for cand in $(_acme_dns_candidates "${domain}"); do
+		_acme_http GET "${api}/domains/${cand}/records/TXT/@" -H "${auth}" || {
+			_acme_dns_network_result "network_error"; return
+		}
+		case "${ACME_HTTP_CODE}" in
+			429|5??) _acme_dns_network_result "http_${ACME_HTTP_CODE}" ""; return ;;
+			401|403)
+				_acme_dns_json_error "${ACME_HTTP_BODY}"
+				_acme_dns_set_result "invalid" "auth_failed" "${ACME_DNS_ERROR_CODE:+${ACME_DNS_ERROR_CODE} }${ACME_DNS_ERROR_MSG:-HTTP ${ACME_HTTP_CODE}}"
+				return
+				;;
+			200)
+				case "${ACME_HTTP_BODY}" in
+					\[*) _acme_dns_set_result "ok" "" ""; return ;;
+				esac
+				;;
+		esac
+
+		# Some GoDaddy accounts get UNKNOWN_DOMAIN from record reads even
+		# when the zone exists and writes succeed; fall back to domain details.
+		_acme_http GET "${api}/domains/${cand}" -H "${auth}" || {
+			_acme_dns_network_result "network_error"; return
+		}
+		case "${ACME_HTTP_CODE}" in
+			429|5??) _acme_dns_network_result "http_${ACME_HTTP_CODE}" ""; return ;;
+			401|403)
+				_acme_dns_json_error "${ACME_HTTP_BODY}"
+				_acme_dns_set_result "invalid" "auth_failed" "${ACME_DNS_ERROR_CODE:+${ACME_DNS_ERROR_CODE} }${ACME_DNS_ERROR_MSG:-HTTP ${ACME_HTTP_CODE}}"
+				return
+				;;
+			200)
+				case "${ACME_HTTP_BODY}" in
+					*'"domainId"'*) _acme_dns_set_result "ok" "" ""; return ;;
+				esac
+				;;
+		esac
+	done
+	_acme_dns_set_result "invalid" "domain_not_found" "${domain}"
+}
+
+_acme_namecheap_post() {
+	local user="$1" key="$2" ip="$3" api="$4"
+	shift 4
+	_acme_http POST "${api}" \
+		--data-urlencode "ApiUser=${user}" --data-urlencode "ApiKey=${key}" \
+		--data-urlencode "ClientIp=${ip}" --data-urlencode "UserName=${user}" "$@"
+}
+
+_acme_dns_check_namecheap() {
+	local creds="$1" domain="$2"
+	local user key sourceip ip api body low cand entry page total
+	local sld tld n i
+	user="$(_acme_cred_value "${creds}" NAMECHEAP_USERNAME)"
+	key="$(_acme_cred_value "${creds}" NAMECHEAP_API_KEY)"
+	sourceip="$(_acme_cred_value "${creds}" NAMECHEAP_SOURCEIP)"
+	[ -n "${user}" ] || { _acme_dns_set_result "invalid" "missing_credential" "NAMECHEAP_USERNAME"; return; }
+	[ -n "${key}" ] || { _acme_dns_set_result "invalid" "missing_credential" "NAMECHEAP_API_KEY"; return; }
+	[ -n "${sourceip}" ] || { _acme_dns_set_result "invalid" "missing_credential" "NAMECHEAP_SOURCEIP"; return; }
+	case "${sourceip}" in
+		http://*|https://*) ;;
+		*[!0-9.]*|'') _acme_dns_set_result "invalid" "invalid_source_ip" "${sourceip}"; return ;;
+	esac
+	ip=""
+	if [ "${sourceip#http}" != "${sourceip}" ]; then
+		_acme_http GET "${sourceip}" || { _acme_dns_network_result "network_error"; return; }
+		ip="$(printf '%s' "${ACME_HTTP_BODY}" | tr -d '\r\n' | grep -oE '[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}' | head -n 1)"
+		[ -n "${ip}" ] || { _acme_dns_set_result "invalid" "invalid_source_ip" "${sourceip}"; return; }
+	else
+		ip="${sourceip}"
+	fi
+	api="${ACME_DNS_NAMECHEAP_API:-https://api.namecheap.com/xml.response}"
+
+	page=1
+	while :; do
+		_acme_namecheap_post "${user}" "${key}" "${ip}" "${api}" \
+			--data-urlencode "Command=namecheap.domains.getList" \
+			--data-urlencode "Page=${page}" --data-urlencode "PageSize=100" || {
+			_acme_dns_network_result "network_error"; return
+		}
+		case "${ACME_HTTP_CODE}" in
+			429|5??) _acme_dns_network_result "http_${ACME_HTTP_CODE}" ""; return ;;
+		esac
+		body="${ACME_HTTP_BODY}"
+		if [ "${ACME_HTTP_CODE}" != "200" ]; then
+			_acme_dns_set_result "invalid" "auth_failed" "HTTP ${ACME_HTTP_CODE}"
+			return
+		fi
+		if printf '%s' "${body}" | grep -q 'Status="ERROR"'; then
+			entry="$(printf '%s' "${body}" | tr '\r\n' '  ' | sed -n 's:.*<Error Number="\([0-9]*\)">\([^<]*\)</Error>.*:\1 \2:p' | head -n 1)"
+			low="$(printf '%s' "${entry}" | tr 'A-Z' 'a-z')"
+			case "${low}" in
+				*whitelist*|1011150*) _acme_dns_set_result "invalid" "ip_not_whitelisted" "${entry}"; return ;;
+			esac
+			_acme_dns_set_result "invalid" "auth_failed" "${entry:-HTTP ${ACME_HTTP_CODE}}"
+			return
+		fi
+		if ! printf '%s' "${body}" | grep -q 'Status="OK"'; then
+			_acme_dns_set_result "invalid" "auth_failed" "unexpected response (HTTP 200)"
+			return
+		fi
+		[ -n "${domain}" ] || { _acme_dns_set_result "ok" "" ""; return; }
+		for cand in $(_acme_dns_candidates "${domain}"); do
+			entry="$(printf '%s' "${body}" | tr '<' '\n' | grep -F "Name=\"${cand}\"" | head -n 1)"
+			case "${entry}" in
+				*IsOurDNS=\"true\"*) _acme_dns_set_result "ok" "" ""; return ;;
+			esac
+		done
+		total="$(printf '%s' "${body}" | tr '\r\n' '  ' | sed -n 's:.*<TotalItems>\([0-9]*\)</TotalItems>.*:\1:p' | head -n 1)"
+		if [ -n "${total}" ] && [ "${total}" -gt $((page * 100)) ]; then
+			page=$((page + 1))
+			if [ "${page}" -gt 20 ]; then
+				_acme_dns_set_result "network_error" "pagination_limit" "namecheap domains.getList exceeded 20 pages"
+				return
+			fi
+			continue
+		fi
+		break
+	done
+
+	# Non-owner accounts with administrative access are not returned by
+	# domains.getList; probe domains.dns.getHosts for candidate zones.
+	for cand in $(_acme_dns_candidates "${domain}" | awk '{ lines[NR] = $0 } END { for (i = NR; i >= 1; i--) print lines[i] }'); do
+		case "${cand}" in
+			*.*) ;;
+			*) continue ;;
+		esac
+		n="$(printf '%s' "${cand}" | awk -F. '{ print NF }')"
+		i=2
+		while [ "${i}" -le "${n}" ]; do
+			sld="$(printf '%s' "${cand}" | cut -d. -f "1-$((i - 1))")"
+			tld="$(printf '%s' "${cand}" | cut -d. -f "${i}-100")"
+			_acme_namecheap_post "${user}" "${key}" "${ip}" "${api}" \
+				--data-urlencode "Command=namecheap.domains.dns.getHosts" \
+				--data-urlencode "SLD=${sld}" --data-urlencode "TLD=${tld}" || {
+				_acme_dns_network_result "network_error"; return
+			}
+			case "${ACME_HTTP_CODE}" in
+				429|5??) _acme_dns_network_result "http_${ACME_HTTP_CODE}" ""; return ;;
+				401|403) _acme_dns_set_result "invalid" "auth_failed" "HTTP ${ACME_HTTP_CODE}"; return ;;
+			esac
+			if [ "${ACME_HTTP_CODE}" = "200" ]; then
+				body="${ACME_HTTP_BODY}"
+				if printf '%s' "${body}" | grep -q 'Status="OK"' && printf '%s' "${body}" | grep -q 'DomainDNSGetHostsResult'; then
+					_acme_dns_set_result "ok" "" ""; return
+				fi
+				if printf '%s' "${body}" | grep -q 'Status="ERROR"'; then
+					entry="$(printf '%s' "${body}" | tr '\r\n' '  ' | sed -n 's:.*<Error Number="\([0-9]*\)">\([^<]*\)</Error>.*:\1 \2:p' | head -n 1)"
+					low="$(printf '%s' "${entry}" | tr 'A-Z' 'a-z')"
+					case "${low}" in
+						*whitelist*|1011150*) _acme_dns_set_result "invalid" "ip_not_whitelisted" "${entry}"; return ;;
+						*api*key*invalid*|1011102*|1011103*) _acme_dns_set_result "invalid" "auth_failed" "${entry}"; return ;;
+					esac
+				fi
+			fi
+			i=$((i + 1))
+		done
+	done
+	_acme_dns_set_result "invalid" "domain_not_found" "${domain}"
+}
+
+_acme_dns_check() {
+	local dns_api="$1" creds="$2" domain="$3"
+	ACME_CHECK_STATUS=""
+	ACME_CHECK_CODE=""
+	ACME_CHECK_MESSAGE=""
+	case "${dns_api}" in
+		dns_cf) _acme_dns_check_cf "${creds}" "${domain}" ;;
+		dns_dp) _acme_dns_check_dp "${creds}" "${domain}" ;;
+		dns_ali) _acme_dns_check_ali "${creds}" "${domain}" ;;
+		dns_huaweicloud) _acme_dns_check_huaweicloud "${creds}" "${domain}" ;;
+		dns_aws) _acme_dns_check_aws "${creds}" "${domain}" ;;
+		dns_gd) _acme_dns_check_gd "${creds}" "${domain}" ;;
+		dns_namecheap) _acme_dns_check_namecheap "${creds}" "${domain}" ;;
+		*) _acme_dns_set_result "skipped" "unsupported_provider" "${dns_api}" ;;
+	esac
+	[ -n "${ACME_CHECK_STATUS}" ] || _acme_dns_set_result "invalid" "internal_error" ""
+}
+
+handle_acme_check_dns() {
+	local dns_api credentials domain cert_id stored=""
+	json_get_var dns_api "dns_api"
+	json_get_var credentials "credentials"
+	json_get_var domain "domain"
+	json_get_var cert_id "id"
+
+	if [ -z "${dns_api}" ] || ! validate_acme_dns_api "${dns_api}"; then
+		json_init
+		json_add_string "status" "invalid"
+		json_add_string "provider_code" "invalid_dns_api"
+		json_add_string "provider_message" ""
+		json_dump
+		return
+	fi
+	if [ -n "${domain}" ] && ! validate_domain "${domain}"; then
+		json_init
+		json_add_string "status" "invalid"
+		json_add_string "provider_code" "invalid_domain"
+		json_add_string "provider_message" "${domain}"
+		json_dump
+		return
+	fi
+	case "${dns_api}" in
+		dns_cf|dns_dp|dns_ali|dns_huaweicloud|dns_aws|dns_gd|dns_namecheap) ;;
+		*)
+			json_init
+			json_add_string "status" "skipped"
+			json_add_string "provider" "${dns_api}"
+			json_add_string "provider_code" "unsupported_provider"
+			json_add_string "provider_message" ""
+			json_dump
+			return
+			;;
+	esac
+
+	if [ -z "${credentials}" ] && [ -n "${cert_id}" ] && validate_uci_id "${cert_id}"; then
+		stored="$(uci -q get "acme.${cert_id}.credentials" 2>/dev/null | tr ' ' '\n')"
+		credentials="${stored}"
+	fi
+	if [ -z "${credentials}" ]; then
+		json_init
+		json_add_string "status" "invalid"
+		json_add_string "provider" "${dns_api}"
+		json_add_string "provider_code" "missing_credentials"
+		json_add_string "provider_message" ""
+		json_dump
+		return
+	fi
+	if printf '%s\n' "${credentials}" | tr -d '\r' | while IFS= read -r credential_line; do
+		[ -z "${credential_line}" ] && continue
+		validate_acme_credential "${credential_line}" || exit 1
+	done; then
+		:
+	else
+		json_init
+		json_add_string "status" "invalid"
+		json_add_string "provider" "${dns_api}"
+		json_add_string "provider_code" "invalid_credentials_format"
+		json_add_string "provider_message" ""
+		json_dump
+		return
+	fi
+
+	ACME_HTTP_TMP="$(mktemp -d /tmp/nginx-manager-dnscheck.XXXXXX 2>/dev/null)" || {
+		json_init
+		json_add_string "status" "invalid"
+		json_add_string "provider" "${dns_api}"
+		json_add_string "provider_code" "internal_error"
+		json_add_string "provider_message" ""
+		json_dump
+		return
+	}
+	_acme_dns_check "${dns_api}" "${credentials}" "${domain}"
+	rm -rf "${ACME_HTTP_TMP}"
+
+	json_init
+	json_add_string "status" "${ACME_CHECK_STATUS:-invalid}"
+	json_add_string "provider" "${dns_api}"
+	json_add_string "provider_code" "${ACME_CHECK_CODE:-}"
+	json_add_string "provider_message" "$(_acme_dns_sanitize "${ACME_CHECK_MESSAGE:-}")"
+	json_add_string "http_code" "${ACME_HTTP_CODE:-000}"
+	json_dump
+}
+
 handle_acme_issue() {
 	local cert_name domain account_email validation_method dns_api credentials dns_wait auto_renew cert_id
 
@@ -3672,6 +4478,13 @@ case "$1" in
 		json_add_string "task_id" ""
 		json_close_object
 
+		json_add_object "acme_check_dns"
+		json_add_string "dns_api" ""
+		json_add_string "credentials" ""
+		json_add_string "domain" ""
+		json_add_string "id" ""
+		json_close_object
+
 		json_add_object "list_files"
 		json_add_string "dir" ""
 		json_close_object
@@ -3806,6 +4619,7 @@ case "$1" in
 			acme_update)        handle_acme_update ;;
 			acme_renew)         handle_acme_renew ;;
 			acme_status)        handle_acme_status ;;
+			acme_check_dns)     handle_acme_check_dns ;;
 			list_files)        handle_list_files ;;
 			save_file)         handle_save_file ;;
 			chmod_file)        handle_chmod_file ;;

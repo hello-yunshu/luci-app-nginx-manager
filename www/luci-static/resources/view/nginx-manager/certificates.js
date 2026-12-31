@@ -25,7 +25,8 @@ var DNS_API_INFO = {
 	'dns_huaweicloud': { name: 'Huawei Cloud', keys: [
 		{ key: 'HUAWEICLOUD_Username', desc: _('IAM username from Huawei Cloud console > My Credentials') },
 		{ key: 'HUAWEICLOUD_Password', desc: _('Password for the IAM user') },
-		{ key: 'HUAWEICLOUD_DomainName', desc: _('Account name from Huawei Cloud console > My Credentials') }
+		{ key: 'HUAWEICLOUD_DomainName', desc: _('Account name from Huawei Cloud console > My Credentials') },
+		{ key: 'HUAWEICLOUD_Region', desc: _('Region for Huawei Cloud DNS API (optional, default ap-southeast-1)'), optional: true }
 	] },
 	'dns_aws': { name: 'AWS Route53',      keys: [
 		{ key: 'AWS_ACCESS_KEY_ID', desc: _('AWS IAM Access Key ID with Route53 permissions') },
@@ -90,6 +91,13 @@ var callAcmeStatus = rpc.declare({
 	expect: {}
 });
 
+var callAcmeCheckDns = rpc.declare({
+	object: 'nginx_manager',
+	method: 'acme_check_dns',
+	params: ['dns_api', 'credentials', 'domain', 'id'],
+	expect: {}
+});
+
 var callUploadCert = rpc.declare({
 	object: 'nginx_manager',
 	method: 'upload_cert',
@@ -97,6 +105,83 @@ var callUploadCert = rpc.declare({
 });
 
 var ACME_POLL_INTERVAL = 3000;
+
+var DNS_CHECK_BUTTON_LABEL = _('Checking DNS credentials...');
+
+function modalActive(button) {
+	return !!(button && document.body &&
+		document.body.classList.contains('modal-overlay-active') &&
+		document.body.contains(button));
+}
+
+function dnsProviderName(dnsApi) {
+	var info = DNS_API_INFO[dnsApi];
+	return info ? info.name : dnsApi;
+}
+
+function dnsCheckDetail(result) {
+	var parts = [];
+	if (result && result.provider_code)
+		parts.push('provider_code: ' + result.provider_code);
+	if (result && result.http_code && result.http_code !== '000')
+		parts.push('HTTP ' + result.http_code);
+	if (result && result.provider_message)
+		parts.push(result.provider_message);
+	return parts.join('\n');
+}
+
+function showDnsCheckError(result, dnsApi) {
+	var provider = dnsProviderName(dnsApi);
+	var code = (result && result.provider_code) || '';
+	var providerMessage = (result && result.provider_message) || '';
+	var title = _('DNS credential check failed');
+	var message = '';
+	if (code === 'invalid_domain') {
+		title = _('Invalid domain');
+		message = providerMessage;
+	} else if (code === 'invalid_source_ip' || code === 'invalid_dns_api') {
+		title = _('Invalid value');
+		message = providerMessage;
+	} else if (code === 'missing_credential' || code === 'missing_credentials')
+		message = _('Missing required DNS credentials') + (providerMessage ? ': ' + providerMessage : '');
+	else if (code === 'invalid_credentials_format')
+		message = _('DNS credentials must use KEY=VALUE lines');
+	else if (code === 'ip_not_whitelisted')
+		message = _('The router public IP is not in the Namecheap API whitelist. Add it in Namecheap and try again.');
+	else if (code === 'domain_not_found')
+		message = _('The domain was not found in this DNS provider account') + (providerMessage ? ': ' + providerMessage : '');
+	else if (code === 'sign_failed' || code === 'internal_error')
+		message = providerMessage;
+	else
+		message = _('The DNS provider rejected the credentials') + (providerMessage ? ': ' + providerMessage : '');
+	var children = [];
+	if (message)
+		children.push(E('p', {}, message));
+	var detail = dnsCheckDetail(result);
+	if (detail)
+		children.push(utils.technicalDetails(detail));
+	ui.addNotification((provider ? provider + ': ' : '') + title, E('div', {}, children), 'error');
+}
+
+function showDnsCheckNetworkWarning(result, dnsApi, onContinue) {
+	var provider = dnsProviderName(dnsApi);
+	var children = [
+		E('p', {}, provider + ': ' + _('Could not verify DNS credentials now. The DNS provider API may be unreachable, rate limited, or temporarily unavailable. Try again later or continue to save without verification.')),
+		E('div', { 'class': 'right' }, [
+			E('button', { 'class': 'btn', 'type': 'button', 'click': function() {
+				utils.clearModalNotification();
+			} }, _('Back to Edit')),
+			E('button', { 'class': 'cbi-button cbi-button-apply', 'type': 'button', 'click': function() {
+				utils.clearModalNotification();
+				onContinue();
+			} }, _('Continue Anyway'))
+		])
+	];
+	var detail = dnsCheckDetail(result);
+	if (detail)
+		children.splice(1, 0, utils.technicalDetails(detail));
+	ui.addNotification(null, E('div', {}, children), 'warning');
+}
 
 function certStatusLabel(status) {
 	switch (status) {
@@ -534,13 +619,103 @@ function showEditCertModal(cert) {
 	dnsApiCustomInput.addEventListener('input', checkReissueNeeded);
 
 	var editSaving = false;
+	var editChecking = false;
+	var editCheckSeq = 0;
 	var editSaveBtn;
+	var pendingEdit = null;
+
 	function resetEditSaveBtn() {
 		editSaving = false;
+		editChecking = false;
 		if (editSaveBtn) {
 			editSaveBtn.disabled = false;
 			editSaveBtn.textContent = _('Save');
 		}
+	}
+
+	function proceedEditSave() {
+		if (editSaving)
+			return;
+		editSaving = true;
+		editChecking = false;
+		editSaveBtn.disabled = true;
+		editSaveBtn.textContent = _('Saving...');
+
+		callAcmeUpdate(cert.id, pendingEdit.domain, pendingEdit.email, pendingEdit.method, pendingEdit.dnsApi, pendingEdit.credentials, pendingEdit.dnsWait, pendingEdit.autoRenew).then(function(result) {
+			if (result && result.error) {
+				resetEditSaveBtn();
+				ui.addNotification(null, E('p', {}, _('Failed to update certificate') + ': ' + rpcError.formatRpcError(result)), 'error');
+				return;
+			}
+			resetEditSaveBtn();
+
+			if (result && result.needs_reissue === '1') {
+				ui.hideModal();
+				ui.showModal(_('Re-issue Required'), [
+					E('p', {}, _('The changes you made require re-issuing the certificate. Would you like to re-issue now?')),
+					E('div', { 'class': 'right' }, [
+						E('button', { 'class': 'btn', 'click': function() {
+							ui.hideModal();
+							ui.addNotification(null, E('p', {}, _('Settings saved. Certificate will be re-issued on next renewal.')), 'info');
+							setTimeout(function() { location.reload(); }, 500);
+						} }, _('Later')),
+						E('button', {
+							'class': 'cbi-button cbi-button-apply',
+							'click': function() {
+								ui.hideModal();
+								requestAcmeRenew(cert);
+							}
+						}, '\u21BB ' + _('Re-issue Now'))
+					])
+				]);
+			} else {
+				ui.hideModal();
+				ui.addNotification(null, E('p', {}, _('Certificate settings updated')), 'info');
+				setTimeout(function() { location.reload(); }, 500);
+			}
+		}).catch(function(err) {
+			resetEditSaveBtn();
+			ui.addNotification(null, E('p', {}, _('Failed to update certificate') + ': ' + ((err && err.message) || err)), 'error');
+		});
+	}
+
+	function checkEditDnsCredentials() {
+		if (editSaving || editChecking)
+			return;
+		editChecking = true;
+		editSaveBtn.disabled = true;
+		editSaveBtn.textContent = DNS_CHECK_BUTTON_LABEL;
+		var seq = ++editCheckSeq;
+		callAcmeCheckDns(pendingEdit.dnsApi, pendingEdit.credentials || '', pendingEdit.domain, cert.id).then(function(result) {
+			if (seq !== editCheckSeq || !modalActive(editSaveBtn))
+				return;
+			if (!result || result.error) {
+				resetEditSaveBtn();
+				ui.addNotification(null, E('p', {}, _('Failed to update certificate') + ': ' + rpcError.formatRpcError(result)), 'error');
+				return;
+			}
+			if (result.status === 'ok' || result.status === 'skipped') {
+				proceedEditSave();
+				return;
+			}
+			resetEditSaveBtn();
+			if (result.status === 'network_error') {
+				showDnsCheckNetworkWarning(result, pendingEdit.dnsApi, function() {
+					if (seq === editCheckSeq && modalActive(editSaveBtn))
+						proceedEditSave();
+				});
+				return;
+			}
+			showDnsCheckError(result, pendingEdit.dnsApi);
+		}).catch(function(err) {
+			if (seq !== editCheckSeq || !modalActive(editSaveBtn))
+				return;
+			resetEditSaveBtn();
+			showDnsCheckNetworkWarning({ provider_message: (err && err.message) || String(err) }, pendingEdit.dnsApi, function() {
+				if (seq === editCheckSeq && modalActive(editSaveBtn))
+					proceedEditSave();
+			});
+		});
 	}
 
 	ui.showModal(_('Edit Certificate'), [
@@ -588,11 +763,11 @@ function showEditCertModal(cert) {
 		]),
 		reissueNote,
 		E('div', { 'class': 'right' }, [
-			E('button', { 'class': 'btn', 'click': function() { ui.hideModal(); } }, _('Cancel')),
+			E('button', { 'class': 'btn', 'click': function() { editCheckSeq++; ui.hideModal(); } }, _('Cancel')),
 			editSaveBtn = E('button', {
 				'class': 'cbi-button cbi-button-apply',
 				'click': function() {
-					if (editSaving)
+					if (editSaving || editChecking)
 						return;
 					utils.clearModalNotification();
 					var newDomain = domainInput.value.trim();
@@ -635,51 +810,24 @@ function showEditCertModal(cert) {
 						}
 					}
 
-					editSaving = true;
-					editSaveBtn.disabled = true;
-					editSaveBtn.textContent = _('Saving...');
-
-					callAcmeUpdate(cert.id, newDomain, newEmail, newMethod, newDnsApi, newCredentials, newDnsWait, autoRenewInput.checked ? '1' : '0').then(function(result) {
-						if (result && result.error) {
-							resetEditSaveBtn();
-							ui.addNotification(null, E('p', {}, _('Failed to update certificate') + ': ' + rpcError.formatRpcError(result)), 'error');
-							return;
-						}
-						resetEditSaveBtn();
-
-						if (result && result.needs_reissue === '1') {
-							ui.hideModal();
-							ui.showModal(_('Re-issue Required'), [
-								E('p', {}, _('The changes you made require re-issuing the certificate. Would you like to re-issue now?')),
-								E('div', { 'class': 'right' }, [
-									E('button', { 'class': 'btn', 'click': function() {
-										ui.hideModal();
-										ui.addNotification(null, E('p', {}, _('Settings saved. Certificate will be re-issued on next renewal.')), 'info');
-										setTimeout(function() { location.reload(); }, 500);
-									} }, _('Later')),
-									E('button', {
-										'class': 'cbi-button cbi-button-apply',
-										'click': function() {
-											ui.hideModal();
-											requestAcmeRenew(cert);
-										}
-									}, '\u21BB ' + _('Re-issue Now'))
-								])
-							]);
-						} else {
-							ui.hideModal();
-							ui.addNotification(null, E('p', {}, _('Certificate settings updated')), 'info');
-							setTimeout(function() { location.reload(); }, 500);
-						}
-					}).catch(function(err) {
-						resetEditSaveBtn();
-						ui.addNotification(null, E('p', {}, _('Failed to update certificate') + ': ' + ((err && err.message) || err)), 'error');
-					});
+					pendingEdit = {
+						domain: newDomain,
+						email: newEmail,
+						method: newMethod,
+						dnsApi: newDnsApi,
+						credentials: newCredentials,
+						dnsWait: newDnsWait,
+						autoRenew: autoRenewInput.checked ? '1' : '0'
+					};
+					if (newMethod === 'dns' && DNS_API_INFO[newDnsApi]) {
+						checkEditDnsCredentials();
+						return;
+					}
+					proceedEditSave();
 				}
 			}, _('Save'))
 		])
 	]);
-
 	updateMethodRows();
 	checkReissueNeeded();
 }
@@ -874,6 +1022,16 @@ return view.extend({
 				acmeMethodSelect.addEventListener('change', updateAcmeRows);
 				dnsApiSelect.addEventListener('change', updateDnsCredsFields);
 
+				var createChecking = false;
+				var createCheckSeq = 0;
+				var createBtn = null;
+				function resetCreateBtn() {
+					createChecking = false;
+					if (createBtn) {
+						createBtn.disabled = false;
+						createBtn.textContent = '\u271A ' + _('Create');
+					}
+				}
 				ui.showModal(_('Add Certificate'), [
 					E('div', { 'class': 'cbi-value' }, [
 						E('label', { 'class': 'cbi-value-title' }, _('Certificate Name')),
@@ -935,10 +1093,12 @@ return view.extend({
 						])
 					]),
 					E('div', { 'class': 'right' }, [
-						E('button', { 'class': 'btn', 'click': function() { ui.hideModal(); } }, _('Cancel')),
-						E('button', {
+						E('button', { 'class': 'btn', 'click': function() { createCheckSeq++; ui.hideModal(); } }, _('Cancel')),
+						createBtn = E('button', {
 							'class': 'cbi-button cbi-button-apply',
 							'click': function() {
+								if (createChecking)
+									return;
 								utils.clearModalNotification();
 								var certName = certNameInput.value.trim();
 								var certType = certTypeSelect.value;
@@ -1011,6 +1171,24 @@ return view.extend({
 									}
 								}
 
+				function submitAcmeCreate(certName, certDomain, acmeAccountEmail, acmeMethod, dnsApi, dnsCredentials, dnsWait, acmeAutoRenew) {
+					createChecking = false;
+					ui.hideModal();
+					ui.showModal(_('Requesting...'), [E('p', {}, _('Please wait, ACME certificate issuance may take a while...'))]);
+					callAcmeIssue(certName, certDomain, acmeAccountEmail, acmeMethod, dnsApi, dnsCredentials, dnsWait, acmeAutoRenew).then(function(result) {
+						ui.hideModal();
+						if (result && result.error) {
+							utils.showErrorModal(_('Failed to issue ACME certificate'), rpcError.formatRpcError(result));
+							return;
+						}
+						ui.addNotification(null, E('p', {}, _('ACME certificate requested')), 'info');
+						setTimeout(function() { location.reload(); }, 500);
+					}).catch(function(err) {
+						ui.hideModal();
+						utils.showErrorModal(_('Failed to issue ACME certificate'), (err && err.message) || String(err));
+					});
+				}
+
 								if (certType === 'self_signed') {
 									ui.hideModal();
 									ui.showModal(_('Generating...'), [E('p', {}, _('Please wait...'))]);
@@ -1027,20 +1205,44 @@ return view.extend({
 										utils.showErrorModal(_('Failed to generate self-signed certificate'), (err && err.message) || String(err));
 									});
 								} else if (certType === 'acme') {
-									ui.hideModal();
-									ui.showModal(_('Requesting...'), [E('p', {}, _('Please wait, ACME certificate issuance may take a while...'))]);
-									callAcmeIssue(certName, certDomain, acmeAccountEmail, acmeMethod, dnsApi, dnsCredentials, dnsWait, acmeAutoRenew).then(function(result) {
-										ui.hideModal();
-										if (result && result.error) {
-											utils.showErrorModal(_('Failed to issue ACME certificate'), rpcError.formatRpcError(result));
-											return;
-										}
-										ui.addNotification(null, E('p', {}, _('ACME certificate requested')), 'info');
-										setTimeout(function() { location.reload(); }, 500);
-									}).catch(function(err) {
-										ui.hideModal();
-										utils.showErrorModal(_('Failed to issue ACME certificate'), (err && err.message) || String(err));
-									});
+									if (acmeMethod === 'dns' && DNS_API_INFO[dnsApi]) {
+										createChecking = true;
+										createBtn.disabled = true;
+										createBtn.textContent = DNS_CHECK_BUTTON_LABEL;
+										var createSeq = ++createCheckSeq;
+										callAcmeCheckDns(dnsApi, dnsCredentials, certDomain, '').then(function(result) {
+											if (createSeq !== createCheckSeq || !modalActive(createBtn))
+												return;
+											if (!result || result.error) {
+												resetCreateBtn();
+												ui.addNotification(null, E('p', {}, _('Failed to issue ACME certificate') + ': ' + rpcError.formatRpcError(result)), 'error');
+												return;
+											}
+											if (result.status === 'ok' || result.status === 'skipped') {
+												submitAcmeCreate(certName, certDomain, acmeAccountEmail, acmeMethod, dnsApi, dnsCredentials, dnsWait, acmeAutoRenew);
+												return;
+											}
+											resetCreateBtn();
+											if (result.status === 'network_error') {
+												showDnsCheckNetworkWarning(result, dnsApi, function() {
+													if (createSeq === createCheckSeq && modalActive(createBtn))
+														submitAcmeCreate(certName, certDomain, acmeAccountEmail, acmeMethod, dnsApi, dnsCredentials, dnsWait, acmeAutoRenew);
+												});
+												return;
+											}
+											showDnsCheckError(result, dnsApi);
+										}).catch(function(err) {
+											if (createSeq !== createCheckSeq || !modalActive(createBtn))
+												return;
+											resetCreateBtn();
+											showDnsCheckNetworkWarning({ provider_message: (err && err.message) || String(err) }, dnsApi, function() {
+												if (createSeq === createCheckSeq && modalActive(createBtn))
+													submitAcmeCreate(certName, certDomain, acmeAccountEmail, acmeMethod, dnsApi, dnsCredentials, dnsWait, acmeAutoRenew);
+											});
+										});
+										return;
+									}
+									submitAcmeCreate(certName, certDomain, acmeAccountEmail, acmeMethod, dnsApi, dnsCredentials, dnsWait, acmeAutoRenew);
 								} else {
 									ui.hideModal();
 									var certPemInput = E('textarea', { 'id': 'cert-pem', 'class': 'cbi-input-textarea nm-modal-textarea', 'rows': 10 });

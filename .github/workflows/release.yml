@@ -113,6 +113,7 @@ jobs:
         run: |
           bash tests/log-stderr-bounded.sh
           bash tests/gen-rpc-behaviour.sh
+          bash tests/acme-dns-check.sh
           python3 tests/test_watch_openwrt_releases.py
           node tests/onboarding-behaviour.cjs
           node tests/rpc-error-behaviour.cjs
@@ -184,7 +185,7 @@ jobs:
           if [ "${{ steps.cache-feeds.outputs.cache-hit }}" != "true" ]; then
             ./scripts/feeds update base packages luci
           fi
-          ./scripts/feeds install luci-base nginx-ssl rpcd rpcd-mod-file openssl-util acme acme-acmesh-dnsapi diffutils flock
+          ./scripts/feeds install luci-base nginx-ssl rpcd rpcd-mod-file openssl-util acme acme-acmesh-dnsapi diffutils flock curl
 
       - name: Prepare package source
         working-directory: ${{ env.SDKDIR }}
@@ -311,7 +312,7 @@ jobs:
 
             ## Requirements
             - OpenWrt 24.10.x (ipk) or 25.12.x (apk)
-            - nginx (provided by nginx-ssl or nginx-full), rpcd, rpcd-mod-file, openssl-util, acme, acme-acmesh-dnsapi, diffutils, flock installed
+            - nginx (provided by nginx-ssl or nginx-full), rpcd, rpcd-mod-file, openssl-util, acme, acme-acmesh-dnsapi, diffutils, flock, curl installed
           files: |
             release/ipk/*.ipk
             release/apk/*.apk

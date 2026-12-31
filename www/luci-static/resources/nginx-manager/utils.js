@@ -1145,6 +1145,7 @@ return baseclass.extend({
 	loadSharedCSS: loadSharedCSS,
 	errorPanel: errorPanel,
 	showErrorModal: showErrorModal,
+	technicalDetails: technicalDetails,
 	codePanel: codePanel,
 	clearModalNotification: clearModalNotification,
 	classifyTestOutput: classifyTestOutput,
