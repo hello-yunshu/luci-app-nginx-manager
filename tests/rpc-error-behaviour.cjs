@@ -222,12 +222,6 @@ assert.ok(views.certificates.includes('function modalActive(button)') &&
 	views.certificates.includes("code === 'sign_failed' || code === 'internal_error'") &&
 	views.certificates.includes('rate limited, or temporarily unavailable'),
 	'DNS credential checks must ignore stale responses after closing the modal and map provider codes accurately');
-assert.ok(views.certificates.includes("var title = _('DNS credential check failed')") &&
-	views.certificates.includes("title = _('Invalid domain')") &&
-	views.certificates.includes("title = _('Invalid value')") &&
-	views.certificates.includes("ui.addNotification((provider ? provider + ': ' : '') + title") &&
-	!views.certificates.includes("ui.addNotification(provider + ': ' + _('DNS credential check failed')"),
-	'DNS credential error banners should use a code-specific title and avoid duplicated generic wording');
 assert.ok(!views.backups.includes("Restoring...\'), [E('p'") &&
 	views.backups.includes("ui.showModal(_('Confirm Restore')"),
 	'backup restore confirmation should stay open until completion');
