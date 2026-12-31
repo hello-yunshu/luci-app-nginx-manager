@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.1-r4
+
+- Certificates: validate DNS API credentials and domain ownership online before saving or issuing ACME DNS-01 certificates, covering Cloudflare, DNSPod, Alibaba Cloud, Huawei Cloud, AWS Route53, GoDaddy and Namecheap.
+- Certificates: block saving on rejected credentials or invalid domains, show provider error details, allow continuing after network errors/rate limits, and ignore stale validation responses after closing the edit/create dialog.
+- DNS checks: canonicalize AWS SigV4 request signing, support GoDaddy `domainId` fallback, paginate Namecheap host records, use the admin `getHosts` fallback, and remove the fixed page cap when looking up AWS hosted zones.
+- Packaging and CI: require `curl`, install `curl` in the OpenWrt SDK build workflow, and run the DNS credential validation regression suite.
+
 ## 1.9.1-r3
 
 - Add the missing Spanish and Russian copy strings.
