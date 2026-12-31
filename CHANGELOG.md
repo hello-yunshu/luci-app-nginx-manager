@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.1-r3
+
+- Add the missing Spanish and Russian copy strings.
+- Packaging: only run `uci commit luci` in postinst when the LuCI language option is missing, so unrelated pending `luci` config changes are not committed.
+
 ## 1.9.1-r2
 
 - Use native danger button styling (`cbi-button-negative` / `cbi-button-remove`) for Clear, Delete, Remove and destructive actions in Logs, Certificates, Backups and Sites so their labels render red consistently across Bootstrap, Aurora and Vantage.
