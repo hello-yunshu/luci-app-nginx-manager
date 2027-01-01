@@ -46,8 +46,9 @@ jobs:
         with:
           path: ${{ env.REPO_NAME }}
 
-      - name: Install exact OpenWrt SDK release
+      - name: Resolve exact OpenWrt SDK release
         if: matrix.sdk_swap == true
+        id: exact-sdk
         shell: bash
         env:
           OPENWRT_BRANCH: ${{ matrix.branch }}
@@ -55,19 +56,48 @@ jobs:
           set -euo pipefail
           version="${OPENWRT_BRANCH#v}"
           index="https://downloads.openwrt.org/releases/${version}/targets/x86/64/"
-          tmp="$RUNNER_TEMP/openwrt-sdk"
-          rm -rf "$tmp"
-          mkdir -p "$tmp"
-          curl -fsSL "${index}sha256sums" -o "$tmp/sha256sums"
-          file=$(awk -v ver="$version" '$2 ~ ("^\\*?openwrt-sdk-" ver "-x86-64_.*\\.tar\\.zst$") {sub(/^\*/, "", $2); print $2}' "$tmp/sha256sums" | head -1)
+          sums="$RUNNER_TEMP/openwrt-sdk-sha256sums"
+          curl -fsSL --retry 3 --connect-timeout 30 --max-time 120 "${index}sha256sums" -o "$sums"
+          file=$(awk -v ver="$version" '$2 ~ ("^\\*?openwrt-sdk-" ver "-x86-64_.*\\.tar\\.zst$") {sub(/^\*/, "", $2); print $2}' "$sums" | head -1)
           test -n "$file"
-          curl -fsSL "${index}${file}" -o "$tmp/$file"
-          digest=$(awk -v f="$file" '$2 == f || $2 == "*" f {print $1}' "$tmp/sha256sums" | head -1)
-          test -n "$digest"
-          (cd "$tmp" && printf '%s  %s\n' "$digest" "$file" | sha256sum -c -)
+          digest=$(awk -v f="$file" '$2 == f || $2 == "*" f {print $1}' "$sums" | head -1)
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          {
+            echo "file=$file"
+            echo "sha256=$digest"
+            echo "index=$index"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore exact OpenWrt SDK archive
+        if: matrix.sdk_swap == true
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .cache/openwrt-sdk/${{ steps.exact-sdk.outputs.file }}
+          key: openwrt-exact-sdk-${{ runner.os }}-${{ runner.arch }}-${{ matrix.branch }}-${{ steps.exact-sdk.outputs.sha256 }}
+
+      - name: Install exact OpenWrt SDK release
+        if: matrix.sdk_swap == true
+        shell: bash
+        env:
+          SDK_FILE: ${{ steps.exact-sdk.outputs.file }}
+          SDK_SHA256: ${{ steps.exact-sdk.outputs.sha256 }}
+          SDK_INDEX: ${{ steps.exact-sdk.outputs.index }}
+        run: |
+          set -euo pipefail
+          archive=".cache/openwrt-sdk/$SDK_FILE"
+          mkdir -p "$(dirname "$archive")"
+          if [ -f "$archive" ] && ! printf '%s  %s\n' "$SDK_SHA256" "$archive" | sha256sum -c - >/dev/null 2>&1; then
+            echo "Cached SDK archive failed checksum; redownloading" >&2
+            rm -f "$archive"
+          fi
+          if [ ! -f "$archive" ]; then
+            curl -fsSL --retry 3 --retry-all-errors --connect-timeout 30 --max-time 900 "${SDK_INDEX}${SDK_FILE}" -o "$archive.tmp"
+            mv "$archive.tmp" "$archive"
+          fi
+          printf '%s  %s\n' "$SDK_SHA256" "$archive" | sha256sum -c -
           command -v zstd >/dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq zstd; }
           find /builder -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
-          tar --zstd -xf "$tmp/$file" -C /builder --strip-components=1
+          tar --zstd -xf "$archive" -C /builder --strip-components=1
           test -f /builder/Makefile
 
       - name: Fix SDK paths
